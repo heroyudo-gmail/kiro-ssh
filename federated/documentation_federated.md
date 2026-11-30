@@ -35,6 +35,78 @@
 
 ---
 
+# HASIL PERCOBAAN FSFM (jG_00 + jG_01) — selesai, hasil negatif
+
+> **Bagian ini adalah hasil terbaru.** Bagian Paper 4/SFM dan run-1/run-2 di bawahnya adalah riwayat.
+> Angka dari eksekusi nyata di SageMaker (28 Nov 2026) dan DIULANG 30 Nov 2026: keempat file hasil
+> identik byte demi byte (selisih MCC/AUC = 0,000000 pada 135 baris), jadi hasilnya deterministik.
+> Desain dan kriteria (disepakati SEBELUM melihat angka): `fsfm-design.md`.
+
+**Pertanyaan.** Apakah pemetaan fitur bertingkat dengan agregasi sadar-tingkat (FSFM; 9 fitur inti
+diagregasi atas semua klien, 67 fitur ekstensi hanya atas klien pemilik) lebih baik daripada metode FL yang sudah ada?
+
+**Setup.** Notebook `notebooks/02_survey-tanpaSFM/jG_00_fed_audit` dan `jG_01_fsfm_compare`. Tiga klien: cic2017 (76 fitur),
+cic2018 (76 fitur), unsw (9 fitur). MLP numpy 128-64, log1p bertanda + z-score per klien, Adam lr 1e-3, 30 ronde,
+1 epoch lokal, 5 seed {42,13,101,202,303}. Metrik: MCC ambang 0,5 pada test tiap klien sendiri, dirata-rata
+tiga klien per seed; CI 95% t berpasangan per seed.
+**Lokasi hasil:** S3 `federated_journal/fsfm/audit/` dan `.../results/`; salinan lokal `federated/_fsfm_out/` (diabaikan git).
+
+## Hasil utama (rata-rata MCC tiga klien)
+
+| Kode | Metode | MCC | CI 95% |
+|---|---|---:|---|
+| M0 | local-only | 0,870 | 0,866–0,874 |
+| M1 | centralized-pad (acuan, melanggar privasi) | 0,864 | 0,857–0,872 |
+| M4 | FedPer-ownlayer | 0,840 | 0,829–0,851 |
+| M7 | FedProx-pad76 | 0,811 | 0,792–0,830 |
+| M8 | FedProx-FSFMtier | 0,802 | 0,766–0,837 |
+| M3 | FedAvg-pad76 | 0,769 | 0,742–0,796 |
+| **M5** | **FedAvg-FSFMtier (usulan)** | **0,764** | 0,756–0,773 |
+| M6 | FedProx-int9 | 0,653 | 0,541–0,765 |
+| M2 | FedAvg-int9 | 0,608 | 0,530–0,685 |
+
+MCC per klien (rata-rata seed): M5 = cic2017 0,948 / cic2018 0,685 / unsw 0,660; M3 = 0,947 / 0,701 / 0,660;
+M4 = 0,977 / 0,883 / 0,660; M2 = 0,894 / 0,600 / 0,329; M0 = 0,970 / 0,883 / 0,757.
+
+## Kriteria yang disepakati sebelum melihat angka
+
+| Kriteria | Hasil | Status |
+|---|---|---|
+| H1: M5 − M2 ≥ 0,05, batas bawah CI > 0, UNSW tidak turun > 0,02 | +0,157 [0,084; 0,229]; UNSW +0,331 | **LOLOS** |
+| H2: M5 − M3 ≥ 0,02 | −0,005 [−0,026; +0,016] | **GAGAL** |
+| H2: M5 − M4 ≥ 0,02 | −0,076 [−0,094; −0,057] | **GAGAL** |
+| H3: label audit 7 pasangan satuan-eksak = Tabel 2 paper1 | 5 dari 7 sama (`duration` dan `bwd_pkts`: audit "aligned", paper1 "scale-mismatch"); hitungan dari CSV | **belum terpenuhi** |
+
+Kontras tambahan (selisih berpasangan per seed, dihitung dari `fsfm_compare_raw.csv`):
+M3 − M2 = +0,161 [0,109; 0,214]; M8 − M7 = −0,010 [−0,032; +0,013]; M7 − M5 = +0,047 [0,032; 0,062];
+M5 − M0 = −0,106 [−0,118; −0,094]; M1 − M5 = +0,100 [0,085; 0,116]. Per klien, M5 − M3 = +0,001 (cic2017),
+−0,016 [−0,071; +0,039] (cic2018), +0,000 [−0,016; +0,017] (unsw).
+
+## Audit (jG_00)
+
+- Kestabilan label terhadap derau multiplikatif pada ringkasan (median, p99): σ = 0,1 → 94,7% (cic2018–unsw) dan 99,9% (cic2017–cic2018) label tidak berubah; σ = 0,5 → 81,8% dan 94,7%; σ = 1,0 → 71,0% dan 83,6%. Ini BUKAN jaminan privasi diferensial formal.
+- Biaya komunikasi audit: 144–1.216 byte per klien, sekitar 2 × 10⁻⁵ dari ukuran data latih mentah.
+- Label bergantung pada pasangan data: `fwd_bytes` "aligned" untuk cic2017–unsw tetapi "scale-mismatch" untuk cic2018–unsw.
+
+## Kesimpulan
+
+1. **FSFM sebagai metode tidak didukung.** Keuntungan atas irisan 9 fitur (M2) nyata, tetapi seluruhnya datang dari memakai semua fitur dengan isi-nol: M3 (isi-nol biasa) setara M5, di semua klien dan juga dengan FedProx (M8 vs M7). Tidak ada nilai tambah dari agregasi bertingkat.
+2. **Metode federated terbaik adalah yang sudah ada:** FedPer (0,840) dan FedProx isi-nol (0,811); keduanya mengalahkan M5.
+3. **Irisan 9 fitur tidak stabil untuk UNSW** (MCC 0,10–0,52 antar seed, simpangan baku 0,200 pada M2); isi-nol menstabilkan (simpangan baku 0,011). Dugaan (BELUM diuji): bendera "punya ekstensi" pada input bekerja sebagai penanda domain. Ablasi tanpa bendera akan mengujinya.
+4. **Local-only terbaik pada test klien sendiri** (0,870, setara terpusat 0,864). Ini TIDAK bertentangan dengan Paper 6: Paper 6 menilai local-only pada gabungan test dua klien (gagal ditransfer), sedangkan `jG_01` menilai tiap klien pada datanya sendiri. Nilai federasi untuk transfer lintas-domain tidak diukur di sini.
+5. Sesuai pembacaan yang disepakati di `fsfm-design.md` ("H1 lolos, H2 gagal"): tingkat tidak lebih baik dari pad/FedPer. Klaim cadangan "setara, dengan biaya komunikasi/privasi lebih baik" TIDAK terukur oleh percobaan ini, jadi tidak boleh diklaim.
+
+## Batasan percobaan
+
+Tiga klien saja, dua dari alat yang sama (CICFlowMeter); satu konfigurasi MLP numpy; faktor satuan tidak diterapkan pada data latih; simulasi dalam satu proses (bukan deployment AWS); privasi dan komunikasi agregasi bertingkat tidak diukur.
+
+## Dampak ke Paper 6
+
+`paper6-federated.tex` tetap TANPA SFM/FSFM; naskah tidak diubah oleh hasil ini. FSFM tidak bisa menjadi kontribusi keamanan utama. Hasil ini hanya layak dilaporkan sebagai hasil negatif yang jujur
+("agregasi bertingkat tidak menambah nilai di atas zero-padding dan FedPer pada setup ini"), dan terpisah dari klaim Paper 6.
+
+---
+
 # PETA FILE `.tex` DI FOLDER INI (ringkasan isi)
 
 > Tiga berkas `.tex` ada di `federated/`. Dua membahas riset Paper 4 (versi berbeda),
