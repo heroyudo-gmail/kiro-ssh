@@ -1,7 +1,6 @@
 %==============================================================================
-%  Paper 6 (JOURNAL) - Federated Learning for Cross-Dataset Network Intrusion
-%  Detection: Evaluation Protocol, the Price of Federation, and Adversarial Robustness
-%  on a Cloud Testbed.
+%  Paper 6 (JOURNAL) - Cross-Dataset Federated Learning for Network Intrusion
+%  Detection: Performance, Normalization, and Heterogeneity Analysis.
 %  Target venue: to be decided (Scopus Q3 / SINTA 1); convert to the journal template at submission time.
 %  Scope fit: Network Security, Cloud Computing, Distributed Systems, Deep Learning.
 %  NOTE: this paper does NOT use SFM (semantic feature mapping). Feature alignment
@@ -24,8 +23,7 @@
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 \begin{document}
 
-\title{Federated Learning for Cross-Dataset Network Intrusion Detection:
-Evaluation Protocol, the Price of Federation, and Adversarial Robustness on a Cloud Testbed}
+\title{Cross-Dataset Federated Learning for Network Intrusion Detection: Performance, Normalization, and Heterogeneity Analysis}
 
 \author{\IEEEauthorblockN{Hero Yudo Martono}
 \IEEEauthorblockA{\textit{Dept. of Informatics and Computer Eng.} \\
@@ -69,8 +67,7 @@ one extractor under the stronger setup. A shared extractor does not make federat
 richness helps only modestly (0.10 MCC from 9 to 76 features). Fourth, under the baseline model,
 adversarial training helps one domain but breaks another; we describe the shift in the global decision
 score that coincides with it but have not shown it to be the cause, and we did not repeat the adversarial
-experiments with the stronger model. Cloud cost is small (about 300 KB and 16 seconds per round for two
-clients). All numbers come from real executions; scripts and cloud configurations are provided for
+experiments with the stronger model. Communication and execution overhead is small (about 300 KB and 16 seconds per round for two clients; no financial cost was measured). All numbers come from real executions; scripts and cloud configurations are provided for
 reproducibility.
 \end{abstract}
 
@@ -121,7 +118,7 @@ which we list as a threat; (3) a \emph{feature-controlled comparison} of two dat
 shared extractor does not make federation easier and that feature richness helps only modestly; (4) an
 observation, under the baseline model, of how adversarial training helps one domain but breaks another,
 together with the shift of the global decision score that coincides with it (we do not establish it as the
-cause); and (5) a uniform, reproducible AWS testbed with measured cloud cost, released as a baseline. The remainder of the paper covers related work (Section~\ref{sec:related}),
+cause); and (5) a uniform, reproducible AWS testbed with measured communication and execution overhead, released as a baseline. The remainder of the paper covers related work (Section~\ref{sec:related}),
 the problem setup and consistent-normalization protocol (Section~\ref{sec:setup}), results
 (Section~\ref{sec:results}), discussion and threats (Section~\ref{sec:discuss}), and conclusions.
 
@@ -223,7 +220,7 @@ hidden units, sigmoid output, binary cross-entropy loss), trained with mini-batc
 learning rate 0.003) for five local epochs per round over 100 rounds; $d$ is 9 (far) or 76 (near).
 This shallow MLP is a deliberate \emph{controlled backbone} rather than a performance-maximizing
 choice. A small model keeps the per-round payload tiny (about 76.8~KB per client), which is essential
-for a cross-silo deployment and is itself the object of the R4 cost measurement; it also isolates the
+for a cross-silo deployment and is itself the object of the R4 overhead measurement; it also isolates the
 effects we study---aggregation (FedAvg vs FedProx), non-IID degree, cross-domain transfer, and the
 adversarial decision-score shift---from the confounding training dynamics of large, high-capacity
 models, such as latent-representation overfitting, whose behavior under federated aggregation is
@@ -233,7 +230,7 @@ model capacity. The primary metric is the Matthews correlation coefficient (MCC)
 class imbalance; we
 also report recall and attack success rate (ASR), the share of attacks detected before a perturbation
 that evade detection afterwards. We verify six claims: R1 FedAvg vs FedProx; R2 non-IID impact
-(Dirichlet $\alpha$ sweep); R3 cross-dataset feasibility; R4 cloud cost; R5 evasion (FGSM, PGD, JSMA,
+(Dirichlet $\alpha$ sweep); R3 cross-dataset feasibility; R4 communication and execution overhead; R5 evasion (FGSM, PGD, JSMA,
 evaluated in feature space as an upper-bound vulnerability analysis rather than packet-level wire
 transmission); and R6 adversarial training as a defense. We use five seeds $\{13,42,101,202,303\}$ for R3/R5/R6 and
 the near-domain runs, and three seeds for R1/R2, reporting mean and 95\% confidence interval. The data
@@ -262,6 +259,8 @@ and how its test data is normalized; it is not a check for leakage between train
 dataset is split at random into training and test partitions, duplicate flows were not removed, no
 time-based split was used, and we did not check for overlap between CIC-IDS2017 and CSE-CIC-IDS2018 or
 audit label quality. Within-dataset figures may therefore be optimistic (Section~\ref{sec:discuss}).
+
+Likewise, the union test set consists of held-out flows from the two networks that took part in training. It measures how well one model serves several known networks, not generalization to a network that did not participate in training; we do not evaluate that case.
 
 \section{Results}
 \label{sec:results}
@@ -315,8 +314,8 @@ to transfer: trained on CIC they reach $0.226$ on the union set, trained on UNSW
 Crucially, the same federated model evaluated with pooled statistics inconsistent with its training
 falls to $0.229 \pm 0.228$, erratic across seeds---an evaluation artifact, not a model failure (Fig.~\ref{fig:results}). Under the stronger setup the comparison with centralized training reverses (Section~\ref{sec:reval}).
 
-\textit{R4 (cloud cost): measured.} Each client upload is 76.8~KB, so aggregator traffic is about
-300~KB per round; 100 rounds take about 27 minutes (about 16 seconds per round including S3 sync).
+\textit{R4 (communication and execution overhead): measured.} Each client upload is 76.8~KB, so aggregator traffic is about
+300~KB per round; 100 rounds take about 27 minutes (about 16 seconds per round including S3 sync). We did not measure financial cost.
 
 \textit{R5 (evasion): holds.} We state the threat model explicitly: the attack operates in the
 tabular flow-feature space under a white-box assumption, and perturbations are clipped per feature to
@@ -738,7 +737,7 @@ CIC-IDS2017 and CSE-CIC-IDS2018 was not checked, and label quality was not audit
 may be optimistic. Seventh, the reported $p$-values are uncorrected for multiple comparisons, and R1/R2 use
 only three seeds. Eighth, the stronger-setup experiments use one MLP configuration and two clients per
 condition; the budget analysis shows that training rounds are not the cause of the gap to centralized
-training, but personalization and other federated optimizers were not explored beyond FedProx.
+training, but personalization and other federated optimizers were not explored beyond FedProx. Ninth, the union test set contains held-out flows of the training networks, so our results do not show generalization to an unseen network.
 
 \subsection{Research Directions}
 The most pressing directions are standardized normalization and evaluation protocols for cross-dataset FL, including de-duplicated and time-based splits; domain-aware evasion defenses instead of static adversarial training; re-validation of the adversarial results (R5, R6) under the stronger setting; personalization and drift-aware aggregation to narrow the gap to centralized training, motivated by the loss that concentrates on one client; semantic-aware feature alignment (which we pursue separately); and validation at
@@ -758,44 +757,42 @@ measured performance strongly across extractors and little within one, so protoc
 extractor did not make federation easier, and feature richness helped only modestly. Under the baseline model,
 a healthy detector is highly vulnerable to evasion (ASR 0.91 at budget 0.1) and adversarial training helped
 one domain while breaking the other, coinciding with a uniform shift of the global decision score, although we
-have not shown that shift to be the cause and did not repeat these experiments with the stronger model. Cloud
-cost is small (about 300 KB and 16 seconds per round for two clients). The contribution is evidence and
-protocol rather than a new method. The most important next steps are to repeat the adversarial experiments
+have not shown that shift to be the cause and did not repeat these experiments with the stronger model. Communication and execution overhead is small (about 300 KB and 16 seconds per round for two clients); we did not measure financial cost. The contribution is evidence and protocol rather than a new method. The most important next steps are to repeat the adversarial experiments
 under the stronger setup, to test personalization and drift-aware aggregation against the gap to centralized
 training, and to add leakage checks (deduplication and time-based splits). Scripts and cloud configurations
 are provided for reproducibility.
 
 \begin{thebibliography}{00}
-\bibitem{b1} A. Khraisat, A. Alazab, T. Jan, and A. Gopez, ``Survey on federated learning for intrusion detection system,'' \textit{ACM Comput. Surv.}, 2024, doi: 10.1145/3687124.
-\bibitem{b2} J. L. Hern\'andez-Ramos \textit{et al.}, ``Intrusion detection based on federated learning: a systematic review,'' \textit{ACM Comput. Surv.}, vol. 57, 2025, doi: 10.1145/3731596.
-\bibitem{b3} A. A. Wardana and P. Sukarno, ``Taxonomy and survey of collaborative intrusion detection system using federated learning,'' \textit{ACM Comput. Surv.}, 2024, doi: 10.1145/3701724.
-\bibitem{b4} E. V. Fedorchenko, E. Novikova, and A. N. Shulepov, ``Comparative review of the intrusion detection systems based on federated learning,'' \textit{Algorithms}, vol. 15, no. 7, p. 247, 2022, doi: 10.3390/a15070247.
-\bibitem{b5} L. Lavaur, Y. Busnel, and F. Autrel, ``Demo: highlighting the limits of federated learning in intrusion detection,'' in \textit{Proc. IEEE ICDCS}, 2024, pp. 1416--1419, doi: 10.1109/ICDCS60910.2024.00135.
-\bibitem{b6} J. Zhang \textit{et al.}, ``Combating exacerbated heterogeneity for robust models in federated learning,'' \textit{arXiv:2303.00250}, 2023, doi: 10.48550/arXiv.2303.00250.
-\bibitem{b7} S. Saha, M. I. Sayed, M. Faezipour, and S. Bhatt, ``Resilient federated learning for DDoS detection with multi-Krum aggregation,'' in \textit{Proc. IEEE SmartNets}, 2025, doi: 10.1109/SmartNets65254.2025.11106859.
-\bibitem{b8} S. Saini, A. Chennamaneni, and B. A. Sawyerr, ``A review of the duality of adversarial learning in network intrusion,'' \textit{arXiv:2412.13880}, 2024, doi: 10.48550/arXiv.2412.13880.
-\bibitem{b9} Y. Hu, J. Wu, G. Li, J. Li, and J. Cheng, ``Privacy-preserving few-shot traffic detection against advanced persistent threats via federated meta learning,'' \textit{IEEE Trans. Netw. Sci. Eng.}, vol. 11, pp. 2549--2560, 2024.
-\bibitem{b10} O. Ceviz, S. Sen, and P. Sadioglu, ``Distributed intrusion detection in dynamic networks of UAVs using few-shot federated learning,'' \textit{arXiv:2501.13213}, 2025.
-\bibitem{b11} J. Xu, C. Li, Y. Zheng, and Z. Li, ``Entente: cross-silo intrusion detection on network log graphs with federated learning,'' \textit{arXiv:2503.14284}, 2025.
-\bibitem{b12} Z. Chen, N. Lv, P. Li, Y. Fang, K. Chen, and W. Pan, ``Intrusion detection for wireless edge networks based on federated learning,'' \textit{IEEE Access}, vol. 8, pp. 217463--217472, 2020.
-\bibitem{b13} J. Mao, Z. Wei, B. Li, R. Zhang, and L. Song, ``FedIn-NID: a federated learning framework for network intrusion detection in large-scale heterogeneous industrial IoT,'' \textit{IEEE Trans. Inf. Forensics Security}, 2025 (early access).
-\bibitem{b14} R. Doriguzzi-Corin and D. Siracusa, ``FLAD: adaptive federated learning for DDoS attack detection,'' \textit{Comput. Secur.}, vol. 138, art. no. 103661, 2024, doi: 10.1016/j.cose.2023.103661.
-\bibitem{b15} R. Doriguzzi-Corin, S. Cretti, and D. Siracusa, ``Resource-efficient federated learning for network intrusion detection,'' in \textit{Proc. IEEE NetSoft}, 2024.
-\bibitem{b16} G. Singh, K. Singh, P. Rajalakshmi, and Y. Xong, ``Sentinel: dynamic knowledge distillation for personalized federated intrusion detection in heterogeneous IoT networks,'' \textit{arXiv:2510.23019}, 2025.
-\bibitem{b17} Y.-C. Lee, W.-C. Chien, and Y.-C. Chang, ``FedDB: a federated learning approach using DBSCAN for DDoS attack detection,'' \textit{Appl. Sci.}, vol. 14, no. 22, art. no. 10236, 2024, doi: 10.3390/app142210236.
-\bibitem{b18} M. Khalid, U. Zukaib, M. Al-Rakhami, and A. M. Alamri, ``FedCross-VAN: federated cross-domain behavior alignment for VANET intrusion detection,'' \textit{Trans. Emerg. Telecommun. Technol.}, vol. 37, 2025.
-\bibitem{b19} S. Ali, R. Alireza, and A. Mahmood, ``Mist-assisted federated learning for intrusion detection in heterogeneous IoT networks,'' \textit{arXiv:2511.00271}, 2025.
-\bibitem{b20} M. Benkaddour, ``Enhancing federated learning for privacy preserving intrusion detection in IoT networks,'' \textit{Przeglad Elektrotechniczny}, 2025.
-\bibitem{b21} E. M. Ennaji, S. E. Hajla, Y. Maleh, and S. Mounir, ``Adversarially robust federated deep learning models for intrusion detection in IoT,'' \textit{Indones. J. Electr. Eng. Comput. Sci.}, vol. 37, no. 2, p. 937, 2024.
-\bibitem{b22} G. Chandu, T. S. Karthik, and B. Parag, ``Federated learning for distributed IoT security: a privacy-preserving approach to intrusion detection,'' \textit{IEEE Access}, 2025.
-\bibitem{b23} S. K. Ghimire and S. Lodh, ``FedSecIoT: a federated learning framework for collaborative and privacy-preserving botnet detection in IoT with adversarial robustness,'' in \textit{Proc. IEEE SILCON}, 2025.
-\bibitem{b24} A. Al Mazroa \textit{et al.}, ``FORT-IDS: a federated, optimized, robust and trustworthy intrusion detection system for IIoT security,'' \textit{Sci. Rep.}, vol. 15, 2025, doi: 10.1038/s41598-025-31025-x.
-\bibitem{b25} M. S. I. Sajid \textit{et al.}, ``GADoT: GAN-based adversarial training for robust DDoS attack detection,'' \textit{arXiv:2201.13102}, 2022.
-\bibitem{b26} H. Dadhwal, M. de Abreu, N. Parvizi, and S. Saha, ``Benchmarking the adversarial resilience of machine learning models for DDoS detection,'' \textit{Array}, vol. 29, p. 100664, 2026.
-\bibitem{b27} I. Debicha, T. Debatty, J.-M. Dricot, and W. Mees, ``Adversarial training for deep learning-based intrusion detection systems,'' \textit{arXiv:2104.09852}, 2021.
-\bibitem{b28} Q. Mao, X. Lin, G. Li, and J. Li, ``FeCoGraph: label-aware federated graph contrastive learning for few-shot network intrusion detection,'' \textit{IEEE Trans. Inf. Forensics Security}, 2025.
-\bibitem{b29} K. Yin, J. Zhang, Z. Xia, and C. Yu, ``FedPKT: robust cross-domain few-shot intrusion detection via prototypical knowledge transfer,'' \textit{IEEE Trans.} (early access), 2025.
-\bibitem{b30} K. S, V. Malathi, B. J. Lakshmi, A. V. Sriharsha, T. D. Kumar, and T. Lakshmibai, ``Federated and explainable intrusion detection systems for large-scale heterogeneous networks using ensemble deep learning,'' in \textit{Proc. IEEE ICACRS}, 2025.
+\bibitem{b1} A. Khraisat, A. Alazab, S. Singh, T. Jan, and A. Gomez Jr., ``Survey on Federated Learning for Intrusion Detection System: Concept, Architectures, Aggregation Strategies, Challenges, and Future Directions,'' \textit{ACM Computing Surveys}, vol. 57, no. 1, pp. 1--38, 2024, doi: 10.1145/3687124.
+\bibitem{b2} J. L. Hern\'andez-Ramos \textit{et al.}, ``Intrusion Detection Based on Federated Learning: A Systematic Review,'' \textit{ACM Computing Surveys}, vol. 57, no. 12, pp. 1--65, 2025, doi: 10.1145/3731596.
+\bibitem{b3} A. A. Wardana and P. Sukarno, ``Taxonomy and Survey of Collaborative Intrusion Detection System using Federated Learning,'' \textit{ACM Computing Surveys}, vol. 57, no. 4, pp. 1--36, 2024, doi: 10.1145/3701724.
+\bibitem{b4} E. Fedorchenko, E. Novikova, and A. Shulepov, ``Comparative Review of the Intrusion Detection Systems Based on Federated Learning: Advantages and Open Challenges,'' \textit{Algorithms}, vol. 15, no. 7, art. no. 247, 2022, doi: 10.3390/a15070247.
+\bibitem{b5} L. Lavaur, Y. Busnel, and F. Autrel, ``Demo: Highlighting the Limits of Federated Learning in Intrusion Detection,'' in \textit{Proc. 2024 IEEE 44th International Conference on Distributed Computing Systems (ICDCS)}, 2024, pp. 1416--1419, doi: 10.1109/icdcs60910.2024.00135.
+\bibitem{b6} J. Zhu, J. Yao, T. Liu, Q. Yao, J. Xu, and B. Han, ``Combating Exacerbated Heterogeneity for Robust Models in Federated Learning,'' \textit{arXiv:2303.00250}, 2023, doi: 10.48550/arXiv.2303.00250.
+\bibitem{b7} S. Saha, M. Sayed, M. M. Rahman, M. Faezipour, and S. Bhatt, ``Resilient Federated Learning for DDoS Detection with Multi-Krum Aggregation and Anomaly Detection,'' in \textit{Proc. 2025 International Conference on Smart Applications, Communications and Networking (SmartNets)}, 2025, pp. 1--6, doi: 10.1109/smartnets65254.2025.11106859.
+\bibitem{b8} S. Saini, A. Chennamaneni, and B. Sawyerr, ``A Review of the Duality of Adversarial Learning in Network Intrusion: Attacks and Countermeasures,'' \textit{arXiv:2412.13880}, 2024, doi: 10.48550/arXiv.2412.13880.
+\bibitem{b9} Y. Hu, J. Wu, G. Li, J. Li, and J. Cheng, ``Privacy-Preserving Few-Shot Traffic Detection Against Advanced Persistent Threats via Federated Meta Learning,'' \textit{IEEE Transactions on Network Science and Engineering}, vol. 11, no. 3, pp. 2549--2560, 2024, doi: 10.1109/tnse.2023.3304556.
+\bibitem{b10} O. Ceviz, S. Sen, and P. Sadioglu, ``Distributed Intrusion Detection in Dynamic Networks of UAVs using Few-Shot Federated Learning,'' \textit{arXiv:2501.13213}, 2025, doi: 10.48550/arXiv.2501.13213.
+\bibitem{b11} J. Xu, C. Li, Y. Zheng, and Z. Li, ``Entente: Cross-silo Intrusion Detection on Network Log Graphs with Federated Learning,'' \textit{arXiv:2503.14284}, 2025, doi: 10.48550/arXiv.2503.14284.
+\bibitem{b12} Z. Chen, N. Lv, P. Liu, Y. Fang, K. Chen, and W. Pan, ``Intrusion Detection for Wireless Edge Networks Based on Federated Learning,'' \textit{IEEE Access}, vol. 8, pp. 217463--217472, 2020, doi: 10.1109/access.2020.3041793.
+\bibitem{b13} J. Mao, Z. Wei, B. Li, R. Zhang, and L. Song, ``FedIn-NID: A Federated Learning Framework for Network Intrusion Detection in Large-Scale Heterogeneous Industrial IoT,'' \textit{IEEE Transactions on Information Forensics and Security}, vol. 20, pp. 9250--9262, 2025, doi: 10.1109/tifs.2025.3602226.
+\bibitem{b14} R. Doriguzzi-Corin and D. Siracusa, ``FLAD: Adaptive Federated Learning for DDoS attack detection,'' \textit{Computers \& Security}, vol. 137, art. no. 103597, 2024, doi: 10.1016/j.cose.2023.103597.
+\bibitem{b15} R. Doriguzzi-Corin, S. Cretti, and D. Siracusa, ``Resource-Efficient Federated Learning for Network Intrusion Detection,'' in \textit{Proc. 2024 IEEE 10th International Conference on Network Softwarization (NetSoft)}, 2024, pp. 357--362, doi: 10.1109/netsoft60951.2024.10588938.
+\bibitem{b16} G. Singh, K. Sood, P. Rajalakshmi, and Y. Xiang, ``Sentinel: Dynamic Knowledge Distillation for Personalized Federated Intrusion Detection in Heterogeneous IoT Networks,'' \textit{arXiv:2510.23019}, 2025, doi: 10.48550/arXiv.2510.23019.
+\bibitem{b17} Y.-C. Lee, W.-C. Chien, and Y.-C. Chang, ``FedDB: A Federated Learning Approach Using DBSCAN for DDoS Attack Detection,'' \textit{Applied Sciences}, vol. 14, no. 22, art. no. 10236, 2024, doi: 10.3390/app142210236.
+\bibitem{b18} M. Khalid, U. Zukaib, M. S. Al-Rakhami, and A. M. Alamri, ``FedCross-VAN: Federated Cross-Domain Behavior Alignment for VANET Intrusion Detection,'' \textit{Transactions on Emerging Telecommunications Technologies}, vol. 37, no. 1, art. no. e70309, 2025, doi: 10.1002/ett.70309.
+\bibitem{b19} S. Izadi, S. Komasi, A. Salimi, A. Rezaei, and M. Ahmadi, ``Mist-Assisted Federated Learning for Intrusion Detection in Heterogeneous IoT Networks,'' \textit{arXiv:2511.00271}, 2025, doi: 10.48550/arXiv.2511.00271.
+\bibitem{b20} M. Benkaddour, ``Enhancing Federated Learning for Privacy Preserving Intrusion Detection in IoT Networks,'' \textit{Przegl\k{a}d Elektrotechniczny}, no. 9, pp. 129--135, 2025, doi: 10.15199/48.2025.09.21.
+\bibitem{b21} E. M. Ennaji, S. El Hajla, Y. Maleh, and S. Mounir, ``Adversarially robust federated deep learning models for intrusion detection in IoT,'' \textit{Indonesian Journal of Electrical Engineering and Computer Science}, vol. 37, no. 2, pp. 937--947, 2025, doi: 10.11591/ijeecs.v37.i2.pp937-947.
+\bibitem{b22} C. Gutti, K. Thumula, and P. Balbudhe, ``Federated Learning for Distributed IoT Security: A Privacy-Preserving Approach to Intrusion Detection,'' \textit{IEEE Access}, vol. 13, pp. 135863--135875, 2025, doi: 10.1109/access.2025.3592481.
+\bibitem{b23} S. K. Ghimire and S. Lodh, ``FedSecIoT: A Federated Learning Framework for Collaborative and Privacy-Preserving Botnet Detection in IoT Networks with Adversarial Robustness,'' in \textit{Proc. 2025 IEEE Silchar Subsection Conference (SILCON)}, 2025, pp. 1--6, doi: 10.1109/silcon67893.2025.11327096.
+\bibitem{b24} A. Al Mazroa, ``FORT-IDS: a federated, optimized, robust and trustworthy intrusion detection system for IIoT security,'' \textit{Scientific Reports}, vol. 16, no. 1, art. no. 1483, 2025, doi: 10.1038/s41598-025-31025-x.
+\bibitem{b25} M. Abdelaty, S. Scott-Hayward, R. Doriguzzi-Corin, and D. Siracusa, ``GADoT: GAN-based Adversarial Training for Robust DDoS Attack Detection,'' \textit{arXiv:2201.13102}, 2022, doi: 10.48550/arXiv.2201.13102.
+\bibitem{b26} H. Dadhwal, M. de Abreu, N. Parvizi, and S. Saha, ``Benchmarking the adversarial resilience of machine learning models for DDoS detection,'' \textit{Array}, vol. 29, art. no. 100664, 2026, doi: 10.1016/j.array.2025.100664.
+\bibitem{b27} I. Debicha, T. Debatty, J.-M. Dricot, and W. Mees, ``Adversarial Training for Deep Learning-based Intrusion Detection Systems,'' \textit{arXiv:2104.09852}, 2021, doi: 10.48550/arXiv.2104.09852.
+\bibitem{b28} Q. Mao \textit{et al.}, ``FeCoGraph: Label-Aware Federated Graph Contrastive Learning for Few-Shot Network Intrusion Detection,'' \textit{IEEE Transactions on Information Forensics and Security}, vol. 20, pp. 2266--2280, 2025, doi: 10.1109/tifs.2025.3541890.
+\bibitem{b29} K. Yin, J. Zhang, Z. Xia, and C. Yu, ``FedPKT: Robust Cross-Domain Few-Shot Intrusion Detection via Prototypical Knowledge Transfer,'' in \textit{Proc. 2025 5th International Conference on Computer, Internet of Things and Control Engineering (CITCE)}, 2025, pp. 65--68, doi: 10.1109/citce67565.2025.11360061.
+\bibitem{b30} K. S, V. Malathi, B. J. Lakshmi, A. V. Sriharsha, T. D. Kumar, and T. Lakshmibai, ``Federated and Explainable Intrusion Detection Systems for Large-Scale Heterogeneous Networks using Ensemble Deep Learning,'' in \textit{Proc. 2025 4th International Conference on Automation, Computing and Renewable Systems (ICACRS)}, 2025, pp. 1133--1139, doi: 10.1109/icacrs67045.2025.11324277.
 \end{thebibliography}
 
 \end{document}
