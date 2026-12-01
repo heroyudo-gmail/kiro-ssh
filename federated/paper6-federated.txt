@@ -14,7 +14,6 @@ Notes:
   - Regenerate this file whenever paper6-federated.tex changes.
 ================================================================================
 
-
 TITLE
 ================================================================================
 Federated Learning for Cross-Dataset Network Intrusion Detection: Evaluation
@@ -31,27 +30,33 @@ hero@pens.ac.id, iwanarif@pens.ac.id, ferryas@pens.ac.id
 ABSTRACT
 ================================================================================
 Federated learning (FL) lets organizations train a network intrusion detection
-system (NIDS) collaboratively without centralizing sensitive traffic, but results
-across the FL-NIDS literature are hard to compare because datasets, aggregation,
-and evaluation protocols differ. This paper studies when cross-dataset FL-NIDS
-actually works, using two dataset pairs: clients that share one extractor
-(CIC-IDS2017 and CSE-CIC-IDS2018, 76 aligned features) and clients that use
-different extractors (CSE-CIC-IDS2018 and UNSW-NB15, 9 aligned features). We
-verify six representative claims on a uniform Amazon Web Services testbed and add
-three contributions. First, a leakage-free evaluation protocol that normalizes
-each test set with its owner client's training statistics; an inconsistent pooled
-evaluation makes the same federated model look far worse (union Matthews
-correlation coefficient, MCC, drops from 0.65 to 0.23 on the different-extractor
-pair and from 0.85 to 0.54 on the same-extractor pair). Second, federated learning
-does not collapse and beats single-network models in every setting we test, but
-its quality is governed mainly by feature richness rather than by how close the
-domains are: restricting the same-extractor pair to the same nine features lowers
-MCC from 0.85 to 0.54, below the 0.65 of the different-extractor pair. Third, we
-explain why adversarial training helps one domain but breaks another: it shifts
-the global decision boundary in one uniform direction that cannot serve
-heterogeneous clients at once. Cloud cost is small (about 300 KB and 16 seconds
-per round). All numbers come from real executions; the protocol is released for
-reproducibility.
+system (NIDS) collaboratively without centralizing sensitive traffic, but
+results across the FL-NIDS literature are hard to compare because datasets,
+aggregation, and evaluation protocols differ. This paper studies when
+cross-dataset FL-NIDS works, using two dataset pairs: clients that share one
+extractor (CIC-IDS2017 and CSE-CIC-IDS2018, 76 aligned features) and clients
+that use different extractors (CSE-CIC-IDS2018 and UNSW-NB15, 9 aligned
+features). We verify six representative claims on a uniform Amazon Web Services
+testbed and report four findings. First, how the test data is normalized
+matters: an evaluation that is inconsistent with training makes the same
+federated model look far worse (union Matthews correlation coefficient, MCC,
+drops from 0.65 to 0.23 on the different-extractor pair and from 0.85 to 0.54 on
+the same-extractor pair). Second, federated learning does not collapse and beats
+single-network models on the union test set in every setting we test, but under
+our baseline training setup its quality is governed mainly by feature richness
+rather than by domain closeness: restricting the same-extractor pair to the same
+nine features lowers MCC from 0.85 to 0.54, below the 0.65 of the
+different-extractor pair. Third, a check on three clients with stronger
+preprocessing and optimization keeps the direction of the feature effect but
+reverses two baseline conclusions: centralized training then exceeds FedAvg by
+about 0.10 MCC, and FedProx outperforms FedAvg, while local-only models stay as
+accurate as any federated method on their own domain. Fourth, adversarial
+training helps one domain but breaks another, coinciding with a uniform shift of
+the global decision score that we show but have not established as the cause.
+Cloud cost is small (about 300 KB and 16 seconds per round). All numbers come
+from real executions; several conclusions are specific to a weak baseline, and
+repeating the main experiments under the stronger setting is the main open item.
+Scripts and cloud configurations are provided for reproducibility.
 
 Keywords: federated learning, network intrusion detection, cross-dataset generalization,
 non-IID data, adversarial robustness, evaluation protocol, cloud deployment,
@@ -64,83 +69,90 @@ Machine-learning based network intrusion detection systems (NIDS) are a core
 component of cyber defense, yet accurate models demand large and representative
 traffic data that organizations are rarely allowed to share for privacy and
 compliance reasons. Federated learning (FL) offers a way out: each client trains
-on its own data and exchanges only model updates, so raw traffic never leaves its
-owner [1]. FL for NIDS has grown quickly and has been summarized by several
+on its own data and exchanges only model updates, so raw traffic never leaves
+its owner [1]. FL for NIDS has grown quickly and has been summarized by several
 surveys and taxonomies [1], [2], [3], [4].
 
 Despite this progress, FL-NIDS performance claims are hard to compare across
-papers because each study uses different datasets, models, aggregation strategies,
-and evaluation protocols, so reported numbers are not equivalent. Three challenges
-recur. First, data heterogeneity (non-IID): FedAvg, the default aggregator, is
-known to degrade when client distributions diverge, and is reported to fail in
-cross-dataset scenarios [4], [5]. Second, adversarial and Byzantine vulnerability:
-detection models can be fooled by small input perturbations (evasion), and
-defenses such as adversarial training carry an unresolved robustness-accuracy
-trade-off [6], [7], [8]. Third, scarce evidence of scalable public-cloud
-deployment: most validations run on small edge testbeds or simulations, so real
-communication and latency costs are poorly documented.
+papers because each study uses different datasets, models, aggregation
+strategies, and evaluation protocols, so reported numbers are not equivalent.
+Three challenges recur. First, data heterogeneity (non-IID): FedAvg, the default
+aggregator, is known to degrade when client distributions diverge, and is
+reported to fail in cross-dataset scenarios [4], [5]. Second, adversarial and
+Byzantine vulnerability: detection models can be fooled by small input
+perturbations (evasion), and defenses such as adversarial training carry an
+unresolved robustness-accuracy trade-off [6], [7], [8]. Third, scarce evidence
+of scalable public-cloud deployment: most validations run on small edge testbeds
+or simulations, so real communication and latency costs are poorly documented.
 
-This paper asks a focused question: when does cross-dataset FL-NIDS actually work,
-and why does it sometimes appear not to? We answer it with two dataset pairs. In
-the near-domain pair both clients are extracted with the same tool (CICFlowMeter),
-so the reliable feature intersection is large (76 features); the clients are
-CIC-IDS2017 and CSE-CIC-IDS2018. In the far-domain pair the clients use different
-extractors (CICFlowMeter vs Argus/Bro), so only nine features align; the clients
-are CSE-CIC-IDS2018 and UNSW-NB15. Because the two pairs differ both in domain and
-in the number of aligned features, we add a feature-controlled ablation that
-restricts the near-domain pair to the same nine features. Together with a
-leakage-free evaluation protocol, this separates "FL is hard across datasets" from
-"our evaluation was inconsistent" and from "the shared feature space was poor." We
-stress that this paper does not propose a feature-mapping method; feature
-alignment here is plain column-name intersection, treated as experimental setup,
-common in cross-dataset work [5].
+This paper asks a focused question: when does cross-dataset FL-NIDS actually
+work, and why does it sometimes appear not to? We answer it with two dataset
+pairs. In the near-domain pair both clients are extracted with the same tool
+(CICFlowMeter), so the reliable feature intersection is large (76 features); the
+clients are CIC-IDS2017 and CSE-CIC-IDS2018. In the far-domain pair the clients
+use different extractors (CICFlowMeter vs Argus/Bro), so only nine features
+align; the clients are CSE-CIC-IDS2018 and UNSW-NB15. Because the two pairs
+differ both in domain and in the number of aligned features, we add a
+feature-controlled ablation that restricts the near-domain pair to the same nine
+features. Together with a consistent-normalization evaluation protocol, this
+separates "FL is hard across datasets" from "our evaluation was inconsistent"
+and from "the shared feature space was poor." We stress that this paper does not
+propose a feature-mapping method; feature alignment here is plain column-name
+intersection, treated as experimental setup, common in cross-dataset work [5].
 
-Our contributions are: (1) a leakage-free evaluation protocol in which each
-client's test set is normalized with that client's own training statistics,
-matching how the federated model is trained, and a demonstration that an
-inconsistent pooled evaluation severely and misleadingly deflates the measured
-performance; (2) a feature-controlled comparison of two dataset pairs showing that
-cross-dataset FL does not collapse and beats single-network models in every
-setting, and that its quality tracks feature richness rather than domain
-proximity; (3) an explanation of a previously open finding, namely why adversarial
-training helps one domain but breaks another; and (4) a uniform, reproducible AWS
-testbed with measured cloud cost, released as a baseline. The remainder of the
-paper covers related work (Section 2), the problem setup and leakage-free protocol
-(Section 3), results (Section 4), discussion and threats (Section 5), and
-conclusions.
+Our contributions are: (1) an evaluation protocol with consistent normalization,
+in which each client's test set is normalized with that client's own training
+statistics, matching how the federated model is trained, and a demonstration
+that an inconsistent pooled evaluation severely deflates the measured
+performance (the protocol concerns normalization consistency; it does not test
+for leakage between training and test data, which we list as a threat); (2) a
+feature-controlled comparison of two dataset pairs showing that cross-dataset FL
+does not collapse and beats single-network models on the union test set, and
+that under our baseline setup its quality tracks feature richness rather than
+domain proximity, together with a three-client check under stronger
+preprocessing and optimization that keeps the direction of the feature effect
+but reverses two baseline conclusions; (3) a description of a previously open
+finding, namely how adversarial training helps one domain but breaks another,
+traced to a uniform shift of the global decision score that we show but do not
+establish as the cause; and (4) a uniform, reproducible AWS testbed with
+measured cloud cost, released as a baseline. The remainder of the paper covers
+related work (Section 2), the problem setup and consistent-normalization
+protocol (Section 3), results (Section 4), discussion and threats (Section 5),
+and conclusions.
 
 2. RELATED WORK
 ================================================================================
 
 We organize recent FL-NIDS literature into four themes.
 
-Architectures and aggregation. The dominant architecture is horizontal cross-silo,
-in which organizations jointly train without sharing raw data [1], [11], with
-FedAvg as the baseline aggregator [1]. Advanced variants include Entente [11]
-(adaptive contribution scaling and graph sketching), FedAGRU [12] (attention-based
-aggregation), FedIn-NID [13] (dynamic global aggregation for IIoT), FLAD [14]
-(adaptive FedAvg for DDoS detection), and resource-efficient FL [15]. Most are
-evaluated within one network and rarely cross-dataset.
+Architectures and aggregation. The dominant architecture is horizontal
+cross-silo, in which organizations jointly train without sharing raw data [1],
+[11], with FedAvg as the baseline aggregator [1]. Advanced variants include
+Entente [11] (adaptive contribution scaling and graph sketching), FedAGRU [12]
+(attention-based aggregation), FedIn-NID [13] (dynamic global aggregation for
+IIoT), FLAD [14] (adaptive FedAvg for DDoS detection), and resource-efficient FL
+[15]. Most are evaluated within one network and rarely cross-dataset.
 
 Heterogeneity and non-IID data. Lavaur et al. [5] show FL-NIDS degrading in
-cross-dataset scenarios spanning UNSW-NB15, Bot-IoT, ToN_IoT, and CSE-CIC-IDS2018.
-Remedies include personalization and clustering (Sentinel [16]; FedDB [17]),
-feature or behavior alignment [18], [11], hierarchical designs [19], and explicit
-IID-versus-non-IID studies [20].
+cross-dataset scenarios spanning UNSW-NB15, Bot-IoT, ToN_IoT, and
+CSE-CIC-IDS2018. Remedies include personalization and clustering (Sentinel [16];
+FedDB [17]), feature or behavior alignment [18], [11], hierarchical designs
+[19], and explicit IID-versus-non-IID studies [20].
 
 Adversarial robustness and Byzantine/poisoning. Adversarial training is the most
-proposed evasion defense: Ennaji et al. [21] and SFAT [6] target robustness under
-heterogeneity, and HADA [22] reports accuracy under FGSM/PGD. Byzantine defenses
-reject malicious updates (FedSecIoT [23], Saha et al. [7], FORT-IDS [24]); GADoT
-[25] uses a GAN for adversarial examples. Benchmarks and reviews survey this
-landscape [26], [8], [27]. Integrating adversarial evaluation with a cross-dataset
-setting remains rare.
+proposed evasion defense: Ennaji et al. [21] and SFAT [6] target robustness
+under heterogeneity, and HADA [22] reports accuracy under FGSM/PGD. Byzantine
+defenses reject malicious updates (FedSecIoT [23], Saha et al. [7], FORT-IDS
+[24]); GADoT [25] uses a GAN for adversarial examples. Benchmarks and reviews
+survey this landscape [26], [8], [27]. Integrating adversarial evaluation with a
+cross-dataset setting remains rare.
 
 Few-shot, meta-learning, and cross-domain transfer. Ceviz et al. [10] apply
-few-shot FL; FeCoGraph [28] uses graph contrastive learning; Hu et al. [9] design
-federated meta-learning; FedPKT [29] uses prototypical knowledge transfer; and an
-ensemble of CNN, LSTM, and Transformer [30] reports high accuracy at high cost.
-Combining alignment with truly cross-dataset evaluation is still uncommon.
+few-shot FL; FeCoGraph [28] uses graph contrastive learning; Hu et al. [9]
+design federated meta-learning; FedPKT [29] uses prototypical knowledge
+transfer; and an ensemble of CNN, LSTM, and Transformer [30] reports high
+accuracy at high cost. Combining alignment with truly cross-dataset evaluation
+is still uncommon.
 
 Table 1 compares representative frameworks. The performance column is not
 comparable across rows because each work uses different metrics and datasets,
@@ -156,7 +168,7 @@ HADA [22]	HADA + SHAP + DP	No	Edge
 Ensemble+XAI [30]	CNN+LSTM+Transformer	Multi	No
 Hu et al. [9]	federated meta-learning	Partial	No
 
-3. PROBLEM SETUP AND LEAKAGE-FREE PROTOCOL
+3. PROBLEM SETUP AND CONSISTENT-NORMALIZATION PROTOCOL
 ================================================================================
 
 3.1 Dataset Pairs and Feature Alignment
@@ -164,17 +176,17 @@ Hu et al. [9]	federated meta-learning	Partial	No
 
 We study two configurations. In the far-domain configuration the clients are
 CSE-CIC-IDS2018 (CIC, CICFlowMeter, about 80 features) and UNSW-NB15 (UNSW,
-Argus/Bro, 42 features); because the extractors differ, only nine features have a
-one-to-one counterpart in both schemas (flow duration, forward/backward packet
+Argus/Bro, 42 features); because the extractors differ, only nine features have
+a one-to-one counterpart in both schemas (flow duration, forward/backward packet
 counts and volumes, mean packet sizes, and load), so the shared space is nine
 features (Fig. 1). In the near-domain configuration both clients are
 CICFlowMeter-based (CIC-IDS2017 and CSE-CIC-IDS2018), so the reliable name
 intersection is 76 features. The number of shared features is therefore a
 consequence of the extractor intersection, not a design choice; such manual name
 alignment is common in cross-dataset work [5] and we treat it as setup, not a
-contribution. The two pairs therefore differ in more than one respect (extractor,
-number of aligned features, and dataset difficulty), which is why Section 4 adds a
-feature-controlled ablation on the near-domain pair.
+contribution. The two pairs therefore differ in more than one respect
+(extractor, number of aligned features, and dataset difficulty), which is why
+Section 4 adds a feature-controlled ablation on the near-domain pair.
 
 [FIGURE 1. Far-domain feature alignment (9-feature intersection).]
 (file: figure-fed/fig_feature_alignment.png)
@@ -182,17 +194,18 @@ feature-controlled ablation on the near-domain pair.
 3.2 Federated Architecture
 --------------------------------------------------------------------------------
 
-Our federation follows a horizontal cross-silo pattern with one aggregator and two
-clients, each holding one dataset (Fig. 2). Each client trains on its own data and
-returns only weight updates; feature normalization (z-score) is computed locally
-per client, so no data statistics leak between clients. Each round the aggregator
-sends the global model, each client trains locally, and the aggregator combines
-updates with FedAvg (weighted by data size) for 100 rounds. In the far-domain runs
-the three nodes are three t3.medium Amazon EC2 instances exchanging weights via
-Amazon S3; the near-domain and non-IID sweeps are run as controlled simulations
-with identical FedAvg, z-score, and model code. Run on the far-domain pair with
-the same seeds, the simulation reproduces the EC2 result exactly (union MCC 0.647
-± 0.020 in both), so the two pipelines are functionally equivalent.
+Our federation follows a horizontal cross-silo pattern with one aggregator and
+two clients, each holding one dataset (Fig. 2). Each client trains on its own
+data and returns only weight updates; feature normalization (z-score) is
+computed locally per client, so no data statistics leak between clients. Each
+round the aggregator sends the global model, each client trains locally, and the
+aggregator combines updates with FedAvg (weighted by data size) for 100 rounds.
+In the far-domain runs the three nodes are three t3.medium Amazon EC2 instances
+exchanging weights via Amazon S3; the near-domain and non-IID sweeps are run as
+controlled simulations with identical FedAvg, z-score, and model code. Run on
+the far-domain pair with the same seeds, the simulation reproduces the EC2
+result exactly (union MCC 0.647 ± 0.020 in both), so the two pipelines are
+functionally equivalent.
 
 [FIGURE 2. Federated learning architecture.]
 (file: figure-fed/fig_fl_architecture.png)
@@ -225,21 +238,29 @@ for R3/R5/R6 and the near-domain runs, and three seeds for R1/R2, reporting mean
 and 95% confidence interval. The data partition is fixed, so variation reflects
 training randomness only.
 
-3.4 Leakage-Free Evaluation Protocol
+3.4 Consistent-Normalization Evaluation Protocol
 --------------------------------------------------------------------------------
 
 A central methodological point is how test data is normalized. In the EC2
 federated runs, z-score statistics are fit per client on its own training split
-and never shared; to be consistent, each client's test set is normalized with its
-owner's training statistics, and results are reported per client and on the union
-of both test sets. This is the leakage-free protocol. For contrast we also report
-a pooled evaluation, where all test data is normalized with statistics pooled
-across clients; this is internally inconsistent with how the federated model was
-trained and does not preserve statistic privacy. The centralized baseline is
-reported with both pooled and per-domain (local) normalization, to separate the
-effect of normalization from the effect of federation. As we show next, failing to
-state the evaluation protocol can make the same federated model look like a
-failure.
+and never shared; to be consistent, each client's test set is normalized with
+its owner's training statistics, and results are reported per client and on the
+union of both test sets. This is the consistent-normalization protocol. For
+contrast we also report a pooled evaluation, where all test data is normalized
+with statistics pooled across clients; this is internally inconsistent with how
+the federated model was trained and does not preserve statistic privacy. The
+centralized baseline is reported with both pooled and per-domain (local)
+normalization, to separate the effect of normalization from the effect of
+federation. As we show next, failing to state the evaluation protocol can make
+the same federated model look like a failure.
+
+We stress what this protocol does not do. It addresses consistency between how a
+model is trained and how its test data is normalized; it is not a check for
+leakage between training and test data. Each dataset is split at random into
+training and test partitions, duplicate flows were not removed, no time-based
+split was used, and we did not check for overlap between CIC-IDS2017 and
+CSE-CIC-IDS2018 or audit label quality. Within-dataset figures may therefore be
+optimistic (Section 5).
 
 4. RESULTS
 ================================================================================
@@ -261,50 +282,51 @@ R6 adv. training	CIC up; UNSW breaks	Domain dep.
 R1 (FedProx vs FedAvg): does not hold. FedAvg and FedProx are statistically
 indistinguishable (MCC 0.572 vs 0.571), both converging in 7–11 rounds.
 
-R2 (non-IID impact): domain dependent. On Client-CIC, MCC is stable at high α and
-falls to 0.387 at α=0.1 with a large standard deviation; on Client-UNSW it stays
-flat or rises. The CIC mean is driven by a single run: at α=0.1 two of three seeds
-score 0.57–0.59 and one collapses to MCC 0 (a degenerate model that predicts a
-single class). A follow-up that swapped the attack ratios (CIC raised to 55%, UNSW
-lowered to 17%, same protocol, three seeds) did not reproduce the asymmetry as a
-difference in mean decline: the drop from α=100 to α=0.1 was 0.07 for CIC at 55%
-and 0.02 for UNSW at 17%. Collapsed runs (MCC below 0.1) occurred only at the low
-attack ratio (3 of 24 runs versus 0 of 24; Fisher p=0.23), which is suggestive but
-not significant with three seeds. We therefore report the CIC–UNSW asymmetry as an
-observation of occasional collapse under extreme non-IID, and we do not establish
-the attack ratio as its cause.
+R2 (non-IID impact): domain dependent. On Client-CIC, MCC is stable at high α
+and falls to 0.387 at α=0.1 with a large standard deviation; on Client-UNSW it
+stays flat or rises. The CIC mean is driven by a single run: at α=0.1 two of
+three seeds score 0.57–0.59 and one collapses to MCC 0 (a degenerate model that
+predicts a single class). A follow-up that swapped the attack ratios (CIC raised
+to 55%, UNSW lowered to 17%, same protocol, three seeds) did not reproduce the
+asymmetry as a difference in mean decline: the drop from α=100 to α=0.1 was 0.07
+for CIC at 55% and 0.02 for UNSW at 17%. Collapsed runs (MCC below 0.1) occurred
+only at the low attack ratio (3 of 24 runs versus 0 of 24; Fisher p=0.23), which
+is suggestive but not significant with three seeds. We therefore report the
+CIC–UNSW asymmetry as an observation of occasional collapse under extreme
+non-IID, and we do not establish the attack ratio as its cause.
 
 R3 (cross-dataset FL is hard): does not hold under a consistent protocol. Under
-the leakage-free protocol the federated model reaches a union-test MCC of 0.647 ±
-0.020 (five seeds; CIC 0.533, UNSW 0.610). A centralized model reaches 0.565 ±
-0.028 (pooled norm) and 0.616 ± 0.012 (per-domain norm), so at matched
-normalization the federated model is slightly but consistently better (difference
-+0.031, Welch p=0.009). Single-network (local-only) models fail to transfer:
-trained on CIC they reach 0.226 on the union set, trained on UNSW only 0.010.
-Crucially, the same federated model evaluated with pooled statistics inconsistent
-with its training falls to 0.229 ± 0.228, erratic across seeds—an evaluation
-artifact, not a model failure (Fig. 3).
+the consistent-normalization protocol the federated model reaches a union-test
+MCC of 0.647 ± 0.020 (five seeds; CIC 0.533, UNSW 0.610). A centralized model
+reaches 0.565 ± 0.028 (pooled norm) and 0.616 ± 0.012 (per-domain norm), so at
+matched normalization the federated model is slightly but consistently better
+(difference +0.031, Welch p=0.009). Single-network (local-only) models fail to
+transfer: trained on CIC they reach 0.226 on the union set, trained on UNSW only
+0.010. Crucially, the same federated model evaluated with pooled statistics
+inconsistent with its training falls to 0.229 ± 0.228, erratic across seeds—an
+evaluation artifact, not a model failure (Fig. 3).
 
-R4 (cloud cost): measured. Each client upload is 76.8 KB, so aggregator traffic is
-about 300 KB per round; 100 rounds take about 27 minutes (about 16 seconds per
-round including S3 sync).
+R4 (cloud cost): measured. Each client upload is 76.8 KB, so aggregator traffic
+is about 300 KB per round; 100 rounds take about 27 minutes (about 16 seconds
+per round including S3 sync).
 
-R5 (evasion): holds. We state the threat model explicitly: the attack operates in
-the tabular flow-feature space under a white-box assumption, and perturbations are
-clipped per feature to its 1st–99th training percentile but are not constrained to
-preserve cross-feature protocol consistency (for example, changing flow duration
-without re-deriving the corresponding byte and packet counts). Our ASR is
-therefore a measure of feature-space vulnerability as a worst-case upper bound,
-not of packet-level deliverability; we do not claim the perturbed flows could be
-transmitted on the wire. This framing is intentional: it isolates how fragile the
-learned decision surface is, independent of the engineering effort an attacker
-would need to realize such a flow. On a healthy base (recall 0.61, MCC 0.647), at
-ε=0.1 ASR reaches 0.89 (FGSM) and 0.91 (PGD); for ε≥0.2 ASR is at least 0.98 and
-MCC turns negative. JSMA, changing only two features, is weaker (ASR 0.37–0.91).
+R5 (evasion): holds. We state the threat model explicitly: the attack operates
+in the tabular flow-feature space under a white-box assumption, and
+perturbations are clipped per feature to its 1st–99th training percentile but
+are not constrained to preserve cross-feature protocol consistency (for example,
+changing flow duration without re-deriving the corresponding byte and packet
+counts). Our ASR is therefore a measure of feature-space vulnerability as a
+worst-case upper bound, not of packet-level deliverability; we do not claim the
+perturbed flows could be transmitted on the wire. This framing is intentional:
+it isolates how fragile the learned decision surface is, independent of the
+engineering effort an attacker would need to realize such a flow. On a healthy
+base (recall 0.61, MCC 0.647), at ε=0.1 ASR reaches 0.89 (FGSM) and 0.91 (PGD);
+for ε≥0.2 ASR is at least 0.98 and MCC turns negative. JSMA, changing only two
+features, is weaker (ASR 0.37–0.91).
 
 R6 (adversarial training): domain dependent. On CIC it helps (MCC under PGD
 0.149→0.500, ASR 0.74→0.13), but on UNSW the clean MCC drops from 0.610 to 0.170
-and recall from 0.70 to 0.10. We explain this in Section 5.
+and recall from 0.70 to 0.10. We examine this in Section 5.
 
 [FIGURE 3. Far-domain: (a) non-IID impact differs by domain (R2); (b) cross-dataset FL on the union test set (R3). Error bars: standard deviation (a), 95% CI (b).]
 (file: figure-fed/fig_results.png)
@@ -314,25 +336,26 @@ and recall from 0.70 to 0.10. We explain this in Section 5.
 
 When both clients share an extractor (CIC-IDS2017 and CSE-CIC-IDS2018, 76
 features), the feature space is far richer and the attack ratios are similar
-(19.3% vs 23.8%), unlike the far-domain case (16.9% vs 55.1%). Table 3 reports the
-partitions and Table 4 the results, with the same leakage-free protocol.
+(19.3% vs 23.8%), unlike the far-domain case (16.9% vs 55.1%). Table 3 reports
+the partitions and Table 4 the results, with the same consistent-normalization
+protocol.
 
 [TABLE 3. Near-domain partitions (CICFlowMeter 2017 vs 2018, 76 features).]
 Client (split)	Total	Attack	Ratio
-CIC2017 (train)	100,000	19,261	0.193
-CIC2017 (test)	239,997	46,226	0.193
-CIC2018 (train)	100,000	23,829	0.238
-CIC2018 (test)	299,997	71,487	0.238
+CIC2017 (train)	100{,}000	19{,}261	0.193
+CIC2017 (test)	239{,}997	46{,}226	0.193
+CIC2018 (train)	100{,}000	23{,}829	0.238
+CIC2018 (test)	299{,}997	71{,}487	0.238
 
 The federated model reaches a union-test MCC of 0.851 ± 0.010, above the
 far-domain value (0.647; Section 4.3 shows this gap is not due to domain
 proximity) and slightly above the centralized baseline (0.828), while local-only
 models again fail to transfer (0.433 and 0.598 on the union set, despite about
 0.86 on their own domain). The same federated model under a pooled evaluation
-falls to 0.536—the leakage artifact reappears. Fig. 4(a) visualizes this. On
-non-IID, Fig. 4(b) shows both datasets stay stable down to α=0.5 and then fall at
-α≤0.1, with variance exploding at the extreme; the effect is more uniform across
-datasets than in far-domain.
+falls to 0.536—the normalization artifact reappears. Fig. 4(a) visualizes this.
+On non-IID, Fig. 4(b) shows both datasets stay stable down to α=0.5 and then
+fall at α≤0.1, with variance exploding at the extreme; the effect is more
+uniform across datasets than in far-domain.
 
 [TABLE 4. Near-domain union-test MCC (mean ± 95% CI, five seeds).]
 Model	Union	CIC2017	CIC2018
@@ -354,7 +377,7 @@ pairs differ in both domain and feature count (76 vs 9). To separate the two
 factors we rerun the near-domain federation using only the nine features that
 define the far-domain space (the same column names after alias matching); every
 other setting is identical: model, FedAvg, 100 rounds, five seeds, and the
-leakage-free protocol. Table 5 reports the result.
+consistent-normalization protocol. Table 5 reports the result.
 
 [TABLE 5. Feature-controlled ablation: union-test MCC (mean ± 95% CI, five seeds). Local-only: the two single-client models.]
 Pair	Feat.	Federated	Central.	Local-only
@@ -363,23 +386,109 @@ Near (2017+2018)	9	0.537 ± 0.022	0.435 ± 0.012	0.444 / 0.430
 Far (2018+UNSW)	9	0.647 ± 0.020	0.565 ± 0.028	0.226 / 0.010
 Far, UNSW at 17%	9	0.614 ± 0.002	–	–
 
-Reducing the near-domain pair from 76 to 9 features lowers the federated union MCC
-from 0.851 to 0.537 ± 0.022 (Welch p<10^-7 over five seeds). At the same nine
-features the near-domain pair is below the far-domain pair (0.537 vs 0.647,
+Reducing the near-domain pair from 76 to 9 features lowers the federated union
+MCC from 0.851 to 0.537 ± 0.022 (Welch p<10^-7 over five seeds). At the same
+nine features the near-domain pair is below the far-domain pair (0.537 vs 0.647,
 p<10^-5). Feature richness therefore explains the 0.65→0.85 gap, whereas domain
 proximity, as measured by a shared extractor, does not. Federation keeps its
-advantage at nine features: it exceeds centralized training (0.435 with pooled and
-0.372 with local normalization) and both local-only models (0.444 and 0.430). The
-pairs also differ in class balance: UNSW-NB15 is attack-majority (55.1%). To test
-whether this explains the far-domain advantage, we reran the far-domain federation
-in simulation with UNSW resampled to 17% attacks (train and test), close to the
-near-domain pair (last row of Table 5). The union MCC fell only from 0.647 to
-0.614 ± 0.002 (-0.033, p=0.01), which accounts for about 30% of the 0.11 gap to
-the near-domain pair at nine features. The remaining 0.077 (p<10^-3) is not
-explained by the attack ratio; we attribute it provisionally to differences in
-separability between the datasets, which we did not test. Per client, the lower
-UNSW ratio even raised CIC (0.533 to 0.610), so a partner's class balance affects
-the other client.
+advantage at nine features: it exceeds centralized training (0.435 with pooled
+and 0.372 with local normalization) and both local-only models (0.444 and
+0.430). The pairs also differ in class balance: UNSW-NB15 is attack-majority
+(55.1%). To test whether this explains the far-domain advantage, we reran the
+far-domain federation in simulation with UNSW resampled to 17% attacks (train
+and test), close to the near-domain pair (last row of Table 5). The union MCC
+fell only from 0.647 to 0.614 ± 0.002 (-0.033, p=0.01), which accounts for about
+30% of the 0.11 gap to the near-domain pair at nine features. The remaining
+0.077 (p<10^-3) is not explained by the attack ratio. Nor is it explained by
+within-dataset separability: a per-client gradient-boosted tree separates
+attacks from benign flows almost equally well on every client at nine features
+(AUC 0.957–0.998; UNSW 0.983 against 0.998 and 0.957 on the two near-domain
+clients), so the gap remains unexplained. Per client, the lower UNSW ratio even
+raised CIC (0.533 to 0.610), so a partner's class balance affects the other
+client.
+
+To replace the near/far labels with a measurement, we computed the mean
+per-feature Wasserstein-1 distance between the two clients' training sets
+(winsorized at the 1st–99th percentile and standardized with pooled statistics).
+At the same nine features the far-domain pair is about twice as distant as the
+near-domain pair (0.455 against 0.235; 0.205 with 76 features), yet the
+far-domain federation scores higher. Measured distance therefore does not
+predict federated quality here. A domain classifier separates every pair almost
+perfectly (AUC 0.978–1.000), so even the near-domain pair is far from
+identically distributed and this statistic does not discriminate between pairs.
+
+4.4 Backbone Sensitivity Probe
+--------------------------------------------------------------------------------
+
+Section 5 notes that a gradient-boosted tree reaches a much higher in-domain MCC
+than our local-only MLP. To test whether the MLP is simply undertrained, we
+trained the same MLP within a single client, without federation, under five
+settings on the four clients at nine features (one seed), and compared it with a
+gradient-boosted tree (Table 6). The baseline setting reproduces the earlier
+local-only values (0.644 and 0.594 on CIC2017 and CIC2018, against 0.645 and
+0.592). Longer SGD training adds 0.01–0.07 and Adam adds 0.08–0.21. A signed
+logarithmic transform of the heavy-tailed flow features before standardization
+adds a further 0.02–0.27, and a deeper network adds at most 0.01. With the
+transform and Adam, the MLP comes within 0.025 of the tree on every client. The
+weakness of the baseline is therefore one of preprocessing and optimization
+rather than of model capacity or feature information. The federated results
+above use the baseline setting (z-score, SGD) and have not been repeated with
+the stronger one on the same dataset pairs; Section 4.5 reports a smaller
+federated check with the stronger setting. Absolute MCC values, and possibly the
+size of the effects reported above, are therefore specific to the baseline
+setup.
+
+[TABLE 6. In-domain MCC of the MLP under five training settings and of a gradient-boosted tree (nine features, one seed, no federation). S0: z-score, SGD, 100 epochs; S1: S0 with 300 epochs; S2: z-score, Adam; S3: signed log transform, Adam; S4: S3 with a deeper network.]
+Pair	Client	S0	S1	S2	S3	S4	Tree
+Far	CIC	0.537	0.604	0.634	0.902	0.903	0.911
+Far	UNSW	0.662	0.705	0.749	0.771	0.778	0.789
+Near	CIC2017	0.644	0.655	0.857	0.935	0.934	0.956
+Near	CIC2018	0.594	0.630	0.677	0.828	0.836	0.842
+
+4.5 Strong-Setup Check on Three Clients
+--------------------------------------------------------------------------------
+
+Section 4.4 shows that the baseline training setup underfits. To see which
+conclusions depend on it, we ran a smaller federated experiment under the
+stronger setting: a signed logarithmic transform followed by z-score with each
+client's own training statistics, Adam (learning rate 10^-3), 30 rounds of one
+local epoch, and the same MLP (d→128→64→1). It uses three clients, CIC-IDS2017
+and CSE-CIC-IDS2018 (76 features) and UNSW-NB15 (nine features), five seeds
+{42,13,101,202,303}, and reports MCC on each client's own test set, averaged
+over the three clients. This differs from the union-set results above (different
+metric, three clients, different optimizer), so the numbers are not directly
+comparable to Tables 4 and 5. Two input views are used: the nine-feature
+intersection, and a zero-padded view in which UNSW inputs are padded with zeros
+to 76 features plus one indicator input that equals 1 for the CIC clients and 0
+for UNSW. Table 7 reports the results.
+
+[TABLE 7. Strong-setup check: MCC on each client's own test set (five seeds). The first column is the three-client mean with 95% CI.]
+Method	Mean (95% CI)	CIC2017	CIC2018	UNSW
+Local-only (own features)	0.870 (0.866–0.874)	0.970	0.883	0.757
+Centralized (zero-padded)	0.864 (0.857–0.872)	0.969	0.881	0.743
+FedAvg, 9-feature intersection	0.608 (0.530–0.685)	0.894	0.600	0.329
+FedAvg, zero-padded	0.769 (0.742–0.796)	0.947	0.701	0.660
+FedPer (first layer local)	0.840 (0.829–0.851)	0.977	0.883	0.660
+FedProx, 9-feature intersection	0.653 (0.541–0.765)	0.874	0.637	0.448
+FedProx, zero-padded	0.811 (0.792–0.830)	0.943	0.787	0.704
+
+Four observations follow. First, local-only models are as accurate as
+centralized training on each client's own test set (0.870 against 0.864), and no
+federated method exceeds local-only (the best, FedPer, reaches 0.840). Second,
+centralized training exceeds zero-padded FedAvg by 0.095 (95% CI 0.062–0.129),
+the opposite of the baseline-setup result in Section 4.3; FedPer is 0.024 below
+centralized training. Third, FedProx exceeds FedAvg on zero-padded inputs by
+0.042 (0.020–0.064), so the R1 conclusion that FedProx does not help does not
+carry over to this setting. Fourth, zero-padding to 76 features beats the
+nine-feature intersection by 0.161 (0.109–0.214), and the nine-feature
+federation is unstable on UNSW (MCC 0.10–0.52 across seeds, standard deviation
+0.200, against 0.011 when zero-padded). This comparison adds the extra CIC
+features and the indicator input together, so it does not separate feature
+richness from the ability to tell clients apart. A further variant that averaged
+the weights of the extra features only over the clients that own them gave no
+gain over zero-padding (difference -0.005, 95% CI -0.026 to +0.016) and is not
+pursued here. This check uses three clients, one MLP configuration, and
+per-client test sets; it does not measure transfer to a client's unseen domain.
 
 5. DISCUSSION AND THREATS TO VALIDITY
 ================================================================================
@@ -387,45 +496,71 @@ the other client.
 5.1 What Governs Cross-Dataset FL Quality
 --------------------------------------------------------------------------------
 
-Across both dataset pairs and the feature-controlled ablation, four lessons are
-robust. (i) Cross-dataset FL does not collapse: it matches or exceeds centralized
-training wherever we measured both, and the same holds at nine features. (ii)
-Single-network local-only models always fail to transfer, so federation gives a
-real benefit in every setting. (iii) The conclusion is sensitive to the evaluation
-protocol: the same federated model scores 0.65/0.85 under the leakage-free
-protocol but only 0.23/0.54 under an inconsistent pooled evaluation (and 0.54/0.34
-at nine features on the near-domain pair). The claim that cross-dataset FL is hard
-[5] therefore cannot be assessed without stating the normalization protocol and a
-matched baseline. (iv) Quality is governed mainly by feature richness rather than
-by domain proximity: with the feature count held at nine, the shared-extractor
-pair is not better than the different-extractor pair (Table 5), and moving that
-pair from nine to 76 features raises the union MCC by 0.31.
+Across both dataset pairs, the feature-controlled ablation, and the three-client
+check, five lessons emerge; each is stated together with the setup under which
+it was measured. (i) Cross-dataset FL does not collapse: on the union test set
+it beats single-network local-only models in every setting we measured, and
+under the baseline setup it matches or exceeds centralized training. (ii) The
+comparison with centralized training does not survive stronger training: in the
+three-client check centralized training exceeds FedAvg by 0.095 MCC (95% CI
+0.062–0.129) on each client's own test set, and only a personalized variant
+(FedPer) comes within 0.024. We therefore do not claim that federation matches
+centralized training in general. (iii) Federation did not improve in-domain
+accuracy in the three-client check: local-only models are at least as good as
+every federated method on a client's own test data (0.870 against at most
+0.840), so any benefit of federation lies in transfer across clients, which we
+measured only under the baseline setup. (iv) The conclusion is sensitive to how
+test data is normalized: the same federated model scores 0.65/0.85 under
+consistent normalization but only 0.23/0.54 under an inconsistent pooled
+evaluation (and 0.54/0.34 at nine features on the near-domain pair). The claim
+that cross-dataset FL is hard [5] therefore cannot be assessed without stating
+the normalization protocol and a matched baseline. (v) Under the baseline setup,
+quality tracks feature richness more than domain proximity: with the feature
+count held at nine, the shared-extractor pair is not better than the
+different-extractor pair (Table 5), and moving that pair from nine to 76
+features raises the union MCC by 0.31. The three-client check supports the
+direction (zero-padding to 76 features beats the nine-feature intersection by
+0.161), but that comparison also adds an indicator input that distinguishes
+clients, so richness and the indicator are not separated. The size of every
+effect measured under the baseline setup is specific to that setup, because
+Section 4.4 shows the baseline to underfit.
 
-We therefore do not claim that FL improves as domains get closer. Our data cannot
-isolate a pure domain-proximity effect: equalizing the attack ratio closes only
-about 30% of the remaining gap, and the pairs still differ in dataset difficulty.
-A cleaner test would use pairs with the same extractor, the same feature set, and
-matched difficulty, for example datasets re-extracted with one standardized flow
-exporter; we leave this to future work.
+We also tested whether a simple index of the mismatch between each client's
+statistics and the pooled statistics (mean shift plus scale shift) predicts the
+MCC drop under inconsistent normalization. It did not (Spearman ρ=0.54 over
+six clients, below the 0.89 needed for significance at n=6), so the size of the
+artifact cannot be forecast from simple moments, and the protocol has to be
+fixed by construction rather than corrected afterwards.
+
+We therefore do not claim that FL improves as domains get closer. Our data
+cannot isolate a pure domain-proximity effect: equalizing the attack ratio
+closes only about 30% of the remaining gap, and the pairs still differ in
+dataset difficulty. A cleaner test would use pairs with the same extractor, the
+same feature set, and matched difficulty, for example datasets re-extracted with
+one standardized flow exporter; we leave this to future work.
 
 5.2 Why Adversarial Training Breaks One Domain
 --------------------------------------------------------------------------------
 
-R6 is domain dependent, and we traced the cause by comparing decision-score
-distributions of the clean and adversarially trained models over five seeds (Fig.
-5). Adversarial training shifts the global decision score uniformly toward
-"attack," which helps CIC but harms UNSW because the two domains start from
-different points. On CIC the mean attack score rises from 0.534 to 0.751, pushing
-attacks past the 0.5 threshold and raising recall from 0.48 to 0.91. On UNSW the
-mean attack score instead falls from 0.687 to 0.325, crossing the threshold the
-other way, so recall collapses from 0.70 to 0.10 and the fraction of flows flagged
-as attacks drops from 0.49 to 0.07. Because FGSM examples from both clients are
-aggregated into one global model via FedAvg while each client uses its own local
-z-score, the direction that improves CIC opposes the one UNSW needs; the global
-model cannot satisfy both and favors CIC, whose attacks are harder to detect. The
-degradation is thus not random instability (it is consistent across seeds) but a
-cross-domain update-direction conflict under a static, uniform defense—direct
-evidence that domain-aware adversarial defenses are needed in heterogeneous FL.
+R6 is domain dependent, and we examined its mechanism by comparing
+decision-score distributions of the clean and adversarially trained models over
+five seeds (Fig. 5). Adversarial training shifts the global decision score
+uniformly toward "attack," which helps CIC but harms UNSW because the two
+domains start from different points. On CIC the mean attack score rises from
+0.534 to 0.751, pushing attacks past the 0.5 threshold and raising recall from
+0.48 to 0.91. On UNSW the mean attack score instead falls from 0.687 to 0.325,
+crossing the threshold the other way, so recall collapses from 0.70 to 0.10 and
+the fraction of flows flagged as attacks drops from 0.49 to 0.07. A plausible
+reason is that FGSM examples from both clients are aggregated into one global
+model via FedAvg while each client uses its own local z-score, so the direction
+that improves CIC may oppose the one UNSW needs, and the global model may favor
+CIC, whose attacks are harder to detect. The degradation is therefore not random
+instability: it is consistent across seeds and coincides with the score shift
+above. We interpret it as a cross-domain update-direction conflict under a
+static, uniform defense, but we have not tested this explanation by ablation
+(for example, adversarial training applied to only one client, or varied
+adversarial ratio and budget), so it remains a hypothesis supported by the score
+distributions rather than a demonstrated cause.
 
 [FIGURE 5. Decision-score distributions (benign vs attack), clean vs adversarially trained, per domain. After adversarial training the UNSW attack scores shift below the 0.5 threshold and are no longer detected.]
 (file: figure-fed/fig_unsw_degradation.png)
@@ -433,65 +568,91 @@ evidence that domain-aware adversarial defenses are needed in heterogeneous FL.
 5.3 Threats to Validity
 --------------------------------------------------------------------------------
 
-First, we measure whether the direction of a claim holds on a uniform testbed, not
-an exact replication, so absolute differences from the original papers are
+First, we measure whether the direction of a claim holds on a uniform testbed,
+not an exact replication, so absolute differences from the original papers are
 expected. Second, the scope is intentionally narrow: two datasets per
 configuration and two clients, with three seeds for R1/R2 and five for the rest;
-the confidence intervals capture training randomness only, since the partition is
-fixed. The decision-score explanation of the UNSW degradation is based on one
+the confidence intervals capture training randomness only, since the partition
+is fixed. The decision-score explanation of the UNSW degradation is based on one
 dataset pair and should be tested on more pairs. Third, normalization and the
-evaluation protocol strongly affect results, and the EC2 (per-client z-score) and
-simulation (shared global z-score for R1/R2) figures should not be compared
+evaluation protocol strongly affect results, and the EC2 (per-client z-score)
+and simulation (shared global z-score for R1/R2) figures should not be compared
 directly. Fourth, the adversarial experiments act on the tabular flow-feature
 space, not raw packets, and this is a deliberate scoping choice rather than an
 oversight: perturbations are clipped to the 1st–99th percentile of each feature
-but do not enforce cross-feature protocol or functional constraints (for instance,
-byte, packet, and duration relationships), so a perturbed flow need not be
-physically realizable on a real network. We therefore interpret the results as a
-feature-space, worst-case robustness baseline under a white-box threat model,
-deliberately separate from packet-level deliverability; demonstrating that such
-perturbations can be realized as sendable traffic is a distinct problem we do not
-address. Finally, ASR is computed only over attacks detected before the
-perturbation and is not comparable across models with different recall. Fifth, we
-deliberately fix a single shallow MLP as a controlled backbone (Section 3), so our
-findings characterize federated behavior at a fixed, low model capacity; whether
-the cross-domain performance gap and the adversarial decision-score shift persist
-under deeper architectures (for example 1D-CNN or transformer encoders) is not
-established here and is left to future work, which would separate model-capacity
-limits from genuinely federated effects.
+but do not enforce cross-feature protocol or functional constraints (for
+instance, byte, packet, and duration relationships), so a perturbed flow need
+not be physically realizable on a real network. We therefore interpret the
+results as a feature-space, worst-case robustness baseline under a white-box
+threat model, deliberately separate from packet-level deliverability;
+demonstrating that such perturbations can be realized as sendable traffic is a
+distinct problem we do not address. Finally, ASR is computed only over attacks
+detected before the perturbation and is not comparable across models with
+different recall. Fifth, we deliberately fix a single shallow MLP as a
+controlled backbone (Section 3), so our findings characterize federated behavior
+at a fixed, low model capacity; whether the cross-domain performance gap and the
+adversarial decision-score shift persist under deeper architectures (for example
+1D-CNN or transformer encoders) is not established here and is left to future
+work, which would separate model-capacity limits from genuinely federated
+effects. The gap to simpler learners is large: at nine features a per-client
+gradient-boosted tree reaches an in-domain MCC of 0.84–0.95 on the two
+near-domain clients, versus 0.59–0.65 for the local-only MLP. Section 4.4 shows
+that this gap is mostly a preprocessing and optimizer effect rather than a
+capacity or information limit: a signed log transform and Adam bring the same
+MLP within 0.025 of the tree. The headline federated experiments use the weaker
+baseline setting. The three-client check of Section 4.5 used the stronger
+setting and reversed two baseline conclusions (centralized training versus
+FedAvg, and FedAvg versus FedProx), so the absolute MCC values, and possibly the
+size of the feature-richness and normalization effects, are specific to the
+baseline setup. Repeating the near-76, near-9, and far-9 experiments under the
+stronger setting remains the most important open item of this study. Sixth, the
+data split is random within each dataset, duplicate flows were not removed, no
+time-based split was used, overlap between CIC-IDS2017 and CSE-CIC-IDS2018 was
+not checked, and label quality was not audited, so within-dataset figures may be
+optimistic. Seventh, the reported p-values are uncorrected for multiple
+comparisons, and R1/R2 use only three seeds.
 
 5.4 Research Directions
 --------------------------------------------------------------------------------
 
-The most pressing directions are standardized, leakage-free normalization and
-evaluation protocols for cross-dataset FL; domain-aware evasion defenses instead
-of static adversarial training; verification of the reported phenomena under
-deeper architectures (1D-CNN, transformer) to test whether they are
-capacity-independent; semantic-aware feature alignment (which we pursue
-separately); and validation at a client and traffic scale closer to production,
-including IoT traffic domains.
+The most pressing directions are standardized normalization and evaluation
+protocols for cross-dataset FL, including de-duplicated and time-based splits;
+domain-aware evasion defenses instead of static adversarial training;
+re-validation of the reported phenomena under the stronger preprocessing and
+optimizer setting of Section 4.4 and with tree-based learners, since model
+capacity is not the limiting factor; semantic-aware feature alignment (which we
+pursue separately); and validation at a client and traffic scale closer to
+production, including IoT traffic domains.
 
 6. CONCLUSION
 ================================================================================
 
 We studied when cross-dataset federated learning works for network intrusion
-detection on two dataset pairs, under a leakage-free evaluation protocol and with
-a feature-controlled ablation. Cross-dataset FL does not collapse and consistently
-beats single-network models, which fail to transfer. Its quality is governed
-mainly by feature richness rather than domain proximity: the same-extractor pair
-reaches a union MCC of 0.85 with 76 features but only 0.54 with the nine features
-of the different-extractor pair, which reaches 0.65. The apparent collapse
-reported for cross-dataset FL can be an evaluation artifact: the same federated
-model falls to 0.23–0.54 when normalized inconsistently with its training. A
+detection on two dataset pairs, with a consistent-normalization evaluation
+protocol and a feature-controlled ablation, and checked the main conclusions on
+three clients under stronger preprocessing and optimization. Cross-dataset FL
+does not collapse and consistently beats single-network models on the union test
+set. The apparent collapse reported for cross-dataset FL can be an evaluation
+artifact: the same federated model falls to 0.23–0.54 when its test data is
+normalized inconsistently with its training. Under our baseline training setup,
+quality is governed mainly by feature richness rather than domain proximity: the
+same-extractor pair reaches a union MCC of 0.85 with 76 features but only 0.54
+with the nine features of the different-extractor pair, which reaches 0.65. The
+three-client check keeps the direction of this effect, but it also shows that
+the baseline overstates federation: with stronger training, centralized training
+exceeds FedAvg by about 0.10 MCC, FedProx outperforms FedAvg, and local-only
+models are as accurate on their own domain as any federated method, so the value
+of federation lies in transfer across clients rather than in-domain accuracy. A
 healthy model remains highly vulnerable to evasion (ASR 0.91 at budget 0.1), and
-adversarial training is domain dependent because it shifts the global decision
-boundary in a single direction that cannot serve heterogeneous clients at
-once—helping one domain while breaking another. Cloud cost is small (about 300 KB
-and 16 seconds per round). The main contribution is evidence and protocol rather
-than a new method: a reproducible, reasonably priced baseline that shows which
-FL-NIDS claims are robust, which are domain dependent, and which are sensitive to
-the evaluation protocol. All protocols, scripts, and cloud configurations are
-released so others can reproduce and build on them.
+adversarial training is domain dependent: it helps CIC and breaks UNSW, which
+coincides with a uniform shift of the global decision score, although we have
+not shown that shift to be the cause. Cloud cost is small (about 300 KB and 16
+seconds per round for two clients). The contribution is evidence and protocol
+rather than a new method, and several conclusions are specific to a weak
+baseline. The most important next steps are to repeat the near-76, near-9, and
+far-9 experiments under the stronger setting and to add leakage checks
+(deduplication and time-based splits). Scripts and cloud configurations are
+provided for reproducibility.
 
 
 REFERENCES
@@ -504,22 +665,22 @@ REFERENCES
     detection system using federated learning," ACM Comput. Surv., 2024, doi:
     10.1145/3701724.
 [4] E. V. Fedorchenko, E. Novikova, and A. N. Shulepov, "Comparative review of the
-    intrusion detection systems based on federated learning," Algorithms, vol. 15,
-    no. 7, p. 247, 2022, doi: 10.3390/a15070247.
+    intrusion detection systems based on federated learning," Algorithms, vol. 15, no.
+    7, p. 247, 2022, doi: 10.3390/a15070247.
 [5] L. Lavaur, Y. Busnel, and F. Autrel, "Demo: highlighting the limits of federated
-    learning in intrusion detection," in Proc. IEEE ICDCS, 2024, pp. 1416–1419,
-    doi: 10.1109/ICDCS60910.2024.00135.
-[6] J. Zhang et al., "Combating exacerbated heterogeneity for robust models in
-    federated learning," arXiv:2303.00250, 2023, doi: 10.48550/arXiv.2303.00250.
-[7] S. Saha, M. I. Sayed, M. Faezipour, and S. Bhatt, "Resilient federated learning
-    for DDoS detection with multi-Krum aggregation," in Proc. IEEE SmartNets,
-    2025, doi: 10.1109/SmartNets65254.2025.11106859.
+    learning in intrusion detection," in Proc. IEEE ICDCS, 2024, pp. 1416–1419, doi:
+    10.1109/ICDCS60910.2024.00135.
+[6] J. Zhang et al., "Combating exacerbated heterogeneity for robust models in federated
+    learning," arXiv:2303.00250, 2023, doi: 10.48550/arXiv.2303.00250.
+[7] S. Saha, M. I. Sayed, M. Faezipour, and S. Bhatt, "Resilient federated learning for
+    DDoS detection with multi-Krum aggregation," in Proc. IEEE SmartNets, 2025, doi:
+    10.1109/SmartNets65254.2025.11106859.
 [8] S. Saini, A. Chennamaneni, and B. A. Sawyerr, "A review of the duality of
     adversarial learning in network intrusion," arXiv:2412.13880, 2024, doi:
     10.48550/arXiv.2412.13880.
 [9] Y. Hu, J. Wu, G. Li, J. Li, and J. Cheng, "Privacy-preserving few-shot traffic
-    detection against advanced persistent threats via federated meta learning,"
-    IEEE Trans. Netw. Sci. Eng., vol. 11, pp. 2549–2560, 2024.
+    detection against advanced persistent threats via federated meta learning," IEEE
+    Trans. Netw. Sci. Eng., vol. 11, pp. 2549–2560, 2024.
 [10] O. Ceviz, S. Sen, and P. Sadioglu, "Distributed intrusion detection in dynamic
     networks of UAVs using few-shot federated learning," arXiv:2501.13213, 2025.
 [11] J. Xu, C. Li, Y. Zheng, and Z. Li, "Entente: cross-silo intrusion detection on
@@ -528,32 +689,31 @@ REFERENCES
     wireless edge networks based on federated learning," IEEE Access, vol. 8, pp.
     217463–217472, 2020.
 [13] J. Mao, Z. Wei, B. Li, R. Zhang, and L. Song, "FedIn-NID: a federated learning
-    framework for network intrusion detection in large-scale heterogeneous
-    industrial IoT," IEEE Trans. Inf. Forensics Security, 2025 (early access).
+    framework for network intrusion detection in large-scale heterogeneous industrial
+    IoT," IEEE Trans. Inf. Forensics Security, 2025 (early access).
 [14] R. Doriguzzi-Corin and D. Siracusa, "FLAD: adaptive federated learning for DDoS
     attack detection," Comput. Secur., vol. 138, art. no. 103661, 2024, doi:
     10.1016/j.cose.2023.103661.
 [15] R. Doriguzzi-Corin, S. Cretti, and D. Siracusa, "Resource-efficient federated
     learning for network intrusion detection," in Proc. IEEE NetSoft, 2024.
 [16] G. Singh, K. Singh, P. Rajalakshmi, and Y. Xong, "Sentinel: dynamic knowledge
-    distillation for personalized federated intrusion detection in heterogeneous
-    IoT networks," arXiv:2510.23019, 2025.
+    distillation for personalized federated intrusion detection in heterogeneous IoT
+    networks," arXiv:2510.23019, 2025.
 [17] Y.-C. Lee, W.-C. Chien, and Y.-C. Chang, "FedDB: a federated learning approach
     using DBSCAN for DDoS attack detection," Appl. Sci., vol. 14, no. 22, art. no.
     10236, 2024, doi: 10.3390/app142210236.
 [18] M. Khalid, U. Zukaib, M. Al-Rakhami, and A. M. Alamri, "FedCross-VAN: federated
     cross-domain behavior alignment for VANET intrusion detection," Trans. Emerg.
     Telecommun. Technol., vol. 37, 2025.
-[19] S. Ali, R. Alireza, and A. Mahmood, "Mist-assisted federated learning for
-    intrusion detection in heterogeneous IoT networks," arXiv:2511.00271, 2025.
+[19] S. Ali, R. Alireza, and A. Mahmood, "Mist-assisted federated learning for intrusion
+    detection in heterogeneous IoT networks," arXiv:2511.00271, 2025.
 [20] M. Benkaddour, "Enhancing federated learning for privacy preserving intrusion
     detection in IoT networks," Przeglad Elektrotechniczny, 2025.
-[21] E. M. Ennaji, S. E. Hajla, Y. Maleh, and S. Mounir, "Adversarially robust
-    federated deep learning models for intrusion detection in IoT," Indones. J.
-    Electr. Eng. Comput. Sci., vol. 37, no. 2, p. 937, 2024.
+[21] E. M. Ennaji, S. E. Hajla, Y. Maleh, and S. Mounir, "Adversarially robust federated
+    deep learning models for intrusion detection in IoT," Indones. J. Electr. Eng.
+    Comput. Sci., vol. 37, no. 2, p. 937, 2024.
 [22] G. Chandu, T. S. Karthik, and B. Parag, "Federated learning for distributed IoT
-    security: a privacy-preserving approach to intrusion detection," IEEE Access,
-    2025.
+    security: a privacy-preserving approach to intrusion detection," IEEE Access, 2025.
 [23] S. K. Ghimire and S. Lodh, "FedSecIoT: a federated learning framework for
     collaborative and privacy-preserving botnet detection in IoT with adversarial
     robustness," in Proc. IEEE SILCON, 2025.
@@ -568,12 +728,11 @@ REFERENCES
 [27] I. Debicha, T. Debatty, J.-M. Dricot, and W. Mees, "Adversarial training for deep
     learning-based intrusion detection systems," arXiv:2104.09852, 2021.
 [28] Q. Mao, X. Lin, G. Li, and J. Li, "FeCoGraph: label-aware federated graph
-    contrastive learning for few-shot network intrusion detection," IEEE Trans.
-    Inf. Forensics Security, 2025.
+    contrastive learning for few-shot network intrusion detection," IEEE Trans. Inf.
+    Forensics Security, 2025.
 [29] K. Yin, J. Zhang, Z. Xia, and C. Yu, "FedPKT: robust cross-domain few-shot
     intrusion detection via prototypical knowledge transfer," IEEE Trans. (early
     access), 2025.
 [30] K. S, V. Malathi, B. J. Lakshmi, A. V. Sriharsha, T. D. Kumar, and T. Lakshmibai,
-    "Federated and explainable intrusion detection systems for large-scale
-    heterogeneous networks using ensemble deep learning," in Proc. IEEE ICACRS,
-    2025.
+    "Federated and explainable intrusion detection systems for large-scale heterogeneous
+    networks using ensemble deep learning," in Proc. IEEE ICACRS, 2025.
