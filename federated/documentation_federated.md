@@ -159,11 +159,26 @@ di far9 E5 turun dari 0,677 (ronde 60) ke 0,633 (ronde 100). Kerugian terhadap t
 
 ## Status naskah dan batasan
 
-- `paper6-federated.tex`: judul diganti menjadi "...Evaluation Protocol, the Price of Federation, and Adversarial Robustness on a Cloud Testbed"; abstrak, kontribusi, bagian 4.5 (re-validasi), 4.6 (anggaran), diskusi, ancaman validitas, dan kesimpulan ditulis ulang. `paper6-federated.txt` (plain-text untuk Word) dan `paper6-federated.md` (versi Indonesia) dibuat dari `.tex`; sinkronkan ulang bila `.tex` berubah.
+- `paper6-federated.tex`: judul diganti menjadi "Cross-Dataset Federated Learning for Network Intrusion Detection: Performance, Normalization, and Heterogeneity Analysis" (alternatif 1 dari review); abstrak, kontribusi, bagian 4.5 (re-validasi), 4.6 (anggaran), diskusi, ancaman validitas, dan kesimpulan ditulis ulang. `paper6-federated.txt` (plain-text untuk Word) dan `paper6-federated.md` (versi Indonesia) dibuat dari `.tex`; sinkronkan ulang bila `.tex` berubah.
 - **Eksperimen adversarial (R5, R6) belum diuji ulang dengan model setelan kuat**; naskah menyatakannya sebagai batasan.
 - **TODO sebelum submit:** pilih jurnal dan cek kuartilnya sendiri di Scimago/Scopus Sources; konversi ke templat jurnal; abstrak ~330 kata mungkin perlu dipangkas.
 - Belum dikerjakan: sumber data ketiga, pemeriksaan kebocoran (deduplikasi, split waktu), sapuan jumlah klien, personalisasi.
 - Penilaian saya (bukan jaminan): SINTA 1 dan Q3 realistis; Q2 kecil kemungkinannya tanpa kontribusi konstruktif.
+
+## Gelombang 1 setelah review (verifikasi referensi, istilah, duplikasi)
+
+Dari dua review pembaca (skor rata-rata 7,2 dari 10; skor terendah validitas data 5/10) dan rencana revisi 4 tahap. Yang sudah dikerjakan:
+
+- **Judul** diganti ke alternatif 1: *Cross-Dataset Federated Learning for Network Intrusion Detection: Performance, Normalization, and Heterogeneity Analysis*. "Adversarial Robustness" dan "Cloud Testbed" keluar dari judul karena hasil adversarial baru pada model baseline dan cloud hanya pada far-domain.
+- **"Cloud cost" menjadi "communication and execution overhead"** (hanya byte dan detik per ronde yang diukur; biaya finansial tidak diukur).
+- **Uji gabungan = jaringan yang ikut pelatihan**, bukan jaringan yang belum dilihat; ditegaskan di protokol dan ancaman validitas (butir kesembilan).
+- **Verifikasi 30 referensi** terhadap Crossref dan arXiv (judul, penulis, tahun, jurnal, volume, halaman, DOI). Kesalahan yang ditemukan dan sudah diperbaiki di `.tex`, `.txt`, `.md`:
+  b1 penulis (S. Singh hilang, "Gopez" seharusnya A. Gomez Jr.); b6 penulis pertama Zhu, bukan Zhang; b7 penulis (M. M. Rahman hilang); b12 penulis ketiga P. Liu; b14 FLAD DOI dan volume salah (benar 10.1016/j.cose.2023.103597, vol. 137);
+  b16 penulis (K. Sood, Y. Xiang); b19 penulis salah total (benar: Izadi dkk.); b21 tahun 2025, halaman 937-947; b22 penulis tertukar nama depan dan belakang (benar: Gutti, Thumula, Balbudhe); b24 volume 16, art. 1483, satu penulis;
+  b25 penulis salah (benar: Abdelaty dkk.); b29 adalah makalah konferensi, bukan jurnal IEEE; DOI ditambahkan untuk b9, b12, b13, b15, b18, b20-b23, b26, b28-b30; b13 kini terbit (vol. 20).
+  **Batas:** yang diverifikasi adalah metadata bibliografi. Kesesuaian uraian tiap karya di Karya Terkait dengan isi aslinya belum diperiksa.
+- **jH_03_dedup_check.ipynb** (pemeriksaan duplikasi dan uji ulang dengan data bersih) sudah dibuat dan lolos uji kering; **BELUM dijalankan**. Kriteria D2-D5 ditetapkan sebelum angka. Split berbasis waktu tidak termasuk (partisi tidak menyimpan waktu).
+- Belum dikerjakan: baseline normalisasi bersama yang adil, uji leave-one-client-out, penyusunan ulang bagian Hasil, tabel sintesis Karya Terkait, ulang adversarial pada setelan kuat.
 
 ---
 
