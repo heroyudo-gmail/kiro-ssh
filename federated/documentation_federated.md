@@ -107,6 +107,66 @@ Tiga klien saja, dua dari alat yang sama (CICFlowMeter); satu konfigurasi MLP nu
 
 ---
 
+# HASIL RE-VALIDASI PAPER 6 (jH_01 + jH_02) — setelan kuat, tanpa SFM
+
+> **Bagian ini adalah hasil terbaru untuk Paper 6** (`paper6-federated.tex`, sudah ditulis ulang sesuai hasil ini).
+> Angka dari eksekusi nyata di SageMaker (1 Des 2026), 3 kondisi x 5 seed {13,42,101,202,303}, bukan data uji kering.
+> Notebook: `notebooks/02_survey-tanpaSFM/jH_01_revalidate_strong.ipynb` dan `jH_02_budget_sensitivity.ipynb`.
+> Hasil di S3: `federated_journal/reval/results/` (jH_01) dan `federated_journal/reval2/results/` (jH_02); salinan lokal
+> `federated/_reval_out/` dan `_reval2_out/` (diabaikan git). Jangan percaya `reval_criteria.json` jH_01 di S3: kuncinya
+> bertabrakan antar kondisi (sudah diperbaiki di notebook); pakai `reval_long.csv`.
+
+**Setup.** Dua klien per kondisi: `near76` (CIC-2017 + CIC-2018, 76 fitur), `near9` (baris SAMA, 9 fitur), `far9` (CIC-2018 + UNSW, 9 fitur).
+Setelan kuat: log bertanda + z-score per klien, Adam 1e-3, MLP 128-64, FedAvg 30 ronde x 1 epoch (jH_01); jH_02: 100 ronde dengan 5 dan 1 epoch lokal.
+Kriteria ditetapkan SEBELUM melihat angka (ambang usulan); tidak diubah setelahnya.
+
+## jH_01 — kriteria (union MCC, selisih berpasangan per seed, CI 95%)
+
+| Kriteria | near76 | near9 | far9 | Verdict |
+|---|---|---|---|---|
+| C1 federated site − pooled (>= 0,10) | +0,091 [0,048; 0,133] | −0,013 [−0,124; 0,099] | +0,820 [0,692; 0,948] | near76 GAGAL tipis, far9 LOLOS |
+| C2 near76 − near9 (>= 0,10) | +0,098 [0,025; 0,170] | | | GAGAL tipis |
+| C3 near9 − far9 (<= +0,02) | | −0,002 [−0,092; 0,089] | | LOLOS |
+| C4 federated − local-only terbaik, norm site (>= 0,10) | +0,255 | +0,110 | +0,254 | LOLOS di ketiganya |
+| C4 dengan norm milik model | +0,220 | +0,065 [−0,001; 0,131] | +0,314 | near9 borderline |
+| C5 federated − terpusat 2x (>= −0,02) | −0,114 | −0,158 | −0,155 | GAGAL di ketiganya |
+| C6 pohon terpusat − federated (>= 0,10) | +0,126 | +0,166 | +0,173 | LOLOS (MLP federated bukan pembanding kuat) |
+| C7 FedProx 0,1 − FedAvg (>= 0,02, CI > 0) | +0,062 | +0,045 | +0,061 | hanya near76 LOLOS |
+
+Union MCC (mean): FedAvg site 0,807 / 0,709 / 0,711; terpusat 60 epoch 0,921 / 0,867 / 0,866; pohon terpusat 0,933 / 0,875 / 0,884;
+local-only terbaik (site) 0,551 / 0,599 / 0,448. Pooled eval pada far9: FedAvg −0,110; terpusat dengan statistik lokal −0,152.
+
+## jH_02 — sensitivitas anggaran (FedAvg 100 ronde; terpusat 60 epoch)
+
+| Kriteria | near76 | near9 | far9 |
+|---|---|---|---|
+| B1 E5 ronde 100 − terpusat (>= −0,02) | −0,144 [−0,184; −0,105] GAGAL | −0,111 [−0,153; −0,068] GAGAL | −0,239 [−0,346; −0,132] GAGAL |
+| E1 ronde 100 − terpusat | −0,100 | −0,084 | −0,128 |
+| B2 ronde 100 − ronde 30, E5 | +0,014 | +0,049 | −0,032 |
+| B2 ronde 100 − ronde 30, E1 | +0,011 | +0,024 | +0,027 |
+
+Semua B1 dan B2 GAGAL (tidak ada selang yang mengecualikan 0 untuk B2). E5 < E1 pada ronde 100 di ketiga kondisi (signifikan di near76: −0,045 [−0,087; −0,002]);
+di far9 E5 turun dari 0,677 (ronde 60) ke 0,633 (ronde 100). Kerugian terhadap terpusat (E1, ronde 100): near76 klien 1 −0,008 / klien 2 −0,163; near9 −0,012 / −0,134; far9 −0,116 / −0,126.
+
+## Kesimpulan
+
+1. **Federated jauh mengungguli local-only** pada gabungan test di ketiga kondisi (C4); margin near9 tipis dan borderline bila local-only memakai statistik pemiliknya.
+2. **Federated tertinggal dari terpusat 0,08–0,24 MCC** dan jurang itu BUKAN karena kurang ronde (B1, B2 gagal); lebih banyak epoch lokal memperburuk (dugaan client drift, belum diuji langsung).
+   Kesan "FL menyamai terpusat" di setelan baseline berasal dari baseline terpusat yang kurang terlatih (jF_01).
+3. **Artefak normalisasi bergantung ekstraktor dan praproses:** besar lintas ekstraktor (far9), kecil di near76, hilang di near9 pada setelan kuat.
+4. **Kedekatan domain (ekstraktor sama) tidak membantu**; kekayaan fitur membantu modest (0,098, sebelumnya 0,31 di setelan baseline).
+5. **FedProx tidak konsisten.** Pohon terpusat setara MLP terpusat (selisih < 0,02): yang tertinggal adalah MLP federated, bukan keluarga model.
+
+## Status naskah dan batasan
+
+- `paper6-federated.tex`: judul diganti menjadi "...Evaluation Protocol, the Price of Federation, and Adversarial Robustness on a Cloud Testbed"; abstrak, kontribusi, bagian 4.5 (re-validasi), 4.6 (anggaran), diskusi, ancaman validitas, dan kesimpulan ditulis ulang. `paper6-federated.txt` (plain-text untuk Word) dan `paper6-federated.md` (versi Indonesia) dibuat dari `.tex`; sinkronkan ulang bila `.tex` berubah.
+- **Eksperimen adversarial (R5, R6) belum diuji ulang dengan model setelan kuat**; naskah menyatakannya sebagai batasan.
+- **TODO sebelum submit:** pilih jurnal dan cek kuartilnya sendiri di Scimago/Scopus Sources; konversi ke templat jurnal; abstrak ~330 kata mungkin perlu dipangkas.
+- Belum dikerjakan: sumber data ketiga, pemeriksaan kebocoran (deduplikasi, split waktu), sapuan jumlah klien, personalisasi.
+- Penilaian saya (bukan jaminan): SINTA 1 dan Q3 realistis; Q2 kecil kemungkinannya tanpa kontribusi konstruktif.
+
+---
+
 # PETA FILE `.tex` DI FOLDER INI (ringkasan isi)
 
 > Tiga berkas `.tex` ada di `federated/`. Dua membahas riset Paper 4 (versi berbeda),
