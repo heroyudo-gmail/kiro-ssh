@@ -2,7 +2,7 @@
 
 Status: rencana, belum ada angka. Disusun dari saran reviewer (target Q3) dan pertimbangan tambahan di bawah.
 Notebook: `notebooks/02_survey-tanpaSFM/jI_01_threenode_pooled.ipynb` (RQ1, RQ2, RQ3 bagian fitur, RQ4).
-`notebooks/02_survey-tanpaSFM/jI_02_threenode_norm.ipynb`: normalisasi lokal vs bersama pada tiga node (RQ3 bagian normalisasi). Urutan jalan: `jI_01` dulu, lalu `jI_02` (ada pemeriksaan kewajaran terhadap `jI_01`). `notebooks/02_survey-tanpaSFM/jI_03_crossclient_dup_audit.ipynb`: audit duplikasi lintas-klien (uji satu klien vs latih klien lain), tanpa melatih model; ambang material 5% dikunci sebelum angka.
+`notebooks/02_survey-tanpaSFM/jI_02_threenode_norm.ipynb`: normalisasi lokal vs bersama pada tiga node (RQ3 bagian normalisasi). Urutan jalan: `jI_01` dulu, lalu `jI_02` (ada pemeriksaan kewajaran terhadap `jI_01`). `notebooks/02_survey-tanpaSFM/jI_03_crossclient_dup_audit.ipynb`: audit duplikasi lintas-klien (uji satu klien vs latih klien lain), tanpa melatih model; ambang material 5% dikunci sebelum angka. Hasil: tidak material pada data bersih (maks. 4.16%), material pada data asli (maks. 14.23%). `notebooks/02_survey-tanpaSFM/jI_04_f9_crossclient_sensitivity.ipynb`: latih ulang identik dengan `jI_01` (F9, bersih) dan hitung ulang metrik tanpa aliran uji yang identik dengan latih klien lain (`excl_other`) dan klien mana pun (`excl_any`); kriteria (perubahan material > 0.02, sembilan kontras kunci kokoh, reproduksi `jI_01` persis) dikunci sebelum angka.
 
 ## 1. Tujuan
 
