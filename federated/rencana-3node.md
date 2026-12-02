@@ -2,7 +2,7 @@
 
 Status: rencana, belum ada angka. Disusun dari saran reviewer (target Q3) dan pertimbangan tambahan di bawah.
 Notebook: `notebooks/02_survey-tanpaSFM/jI_01_threenode_pooled.ipynb` (RQ1, RQ2, RQ3 bagian fitur, RQ4).
-`notebooks/02_survey-tanpaSFM/jI_02_threenode_norm.ipynb`: normalisasi lokal vs bersama pada tiga node (RQ3 bagian normalisasi). Urutan jalan: `jI_01` dulu, lalu `jI_02` (ada pemeriksaan kewajaran terhadap `jI_01`).
+`notebooks/02_survey-tanpaSFM/jI_02_threenode_norm.ipynb`: normalisasi lokal vs bersama pada tiga node (RQ3 bagian normalisasi). Urutan jalan: `jI_01` dulu, lalu `jI_02` (ada pemeriksaan kewajaran terhadap `jI_01`). `notebooks/02_survey-tanpaSFM/jI_03_crossclient_dup_audit.ipynb`: audit duplikasi lintas-klien (uji satu klien vs latih klien lain), tanpa melatih model; ambang material 5% dikunci sebelum angka.
 
 ## 1. Tujuan
 
