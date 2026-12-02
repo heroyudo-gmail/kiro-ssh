@@ -37,8 +37,7 @@ clients that share one extractor (CIC-IDS2017 and CSE-CIC-IDS2018, 76 aligned
 features) and clients that use different extractors (CSE-CIC-IDS2018 and
 UNSW-NB15, 9 aligned features). We verify six representative claims on a uniform
 Amazon Web Services testbed, then repeat the main comparisons under a stronger
-training setup, because a probe showed that our baseline setup underfits. Four
-findings stand. First, federated learning beats single-network models by a wide
+training setup, because a probe showed that our baseline setup underfits. Three findings stand. First, federated learning beats single-network models by a wide
 margin on the union test set under both setups (for example, 0.81 against at
 most 0.59 Matthews correlation coefficient, MCC, on the same-extractor pair
 under the stronger setup). Second, federation has a price: under the stronger
@@ -51,7 +50,7 @@ on preprocessing and extractors: an inconsistent pooled evaluation collapses the
 same federated model across different extractors (0.71 to -0.11) and has little
 or no effect within one extractor under the stronger setup. A shared extractor
 does not make federation easier, and feature richness helps only modestly (0.10
-MCC from 9 to 76 features). Fourth, under the baseline model, adversarial
+MCC from 9 to 76 features). As a secondary observation, under the baseline model, adversarial
 training helps one domain but breaks another; we describe the shift in the
 global decision score that coincides with it but have not shown it to be the
 cause, and we did not repeat the adversarial experiments with the stronger
@@ -114,8 +113,7 @@ across extractors, little within one extractor under the stronger setup); the
 protocol concerns normalization consistency, not leakage between training and
 test data, which we list as a threat; (3) a feature-controlled comparison of two
 dataset pairs showing that a shared extractor does not make federation easier
-and that feature richness helps only modestly; (4) an observation, under the
-baseline model, of how adversarial training helps one domain but breaks another,
+and that feature richness helps only modestly; (4) a secondary observation, under the baseline model, of how adversarial training helps one domain but breaks another,
 together with the shift of the global decision score that coincides with it (we
 do not establish it as the cause); and (5) a uniform, reproducible AWS testbed
 with measured communication and execution overhead, released as a baseline. The
@@ -245,12 +243,11 @@ transmission); and R6 adversarial training as a defense. We use five seeds
 R1/R2, reporting mean and 95% confidence interval. The data partition is fixed,
 so variation reflects training randomness only.
 
-Two training setups are used. R1–R6 and the ablations of the first three result
-subsections were run first, with the baseline setup described above (z-score,
-SGD). Because a probe (Section 4.4) showed that this setup underfits, we
+Two training setups are used. R1–R6 and the ablations of the baseline-setup results (Section 4.5) were run first, with the baseline setup described above (z-score,
+SGD). Because a probe (Section 4.1) showed that this setup underfits, we
 repeated the main comparison with a stronger setup (a signed logarithmic
-transform before z-score and Adam with learning rate 10^-3; Section 4.5) and
-tested its sensitivity to the training budget (Section 4.6). Every result is
+transform before z-score and Adam with learning rate 10^-3; Section 4.2) and
+tested its sensitivity to the training budget (Section 4.3). Every result is
 labeled with its setup.
 
 3.4 Consistent-Normalization Evaluation Protocol
@@ -288,170 +285,14 @@ we do not evaluate that case.
 ================================================================================
 
 
-The first three subsections report results under the baseline setup (z-score,
-SGD, 100 rounds of five local epochs); Sections 4.5 and 4.6 repeat the main
-comparisons under the stronger setup.
+We first examine the backbone and training configuration (Section 4.1). The main
+results use the resulting strong setup (Sections 4.2–4.4). The baseline-setup results
+(z-score, SGD, 100 rounds of five local epochs) follow as a reference and
+sensitivity analysis (Section 4.5). Adversarial robustness (Section 4.6) is a
+secondary observation measured on the baseline model, and Section 4.7 reports
+communication and execution overhead.
 
-4.1 Far-Domain Verification (R1–R6)
---------------------------------------------------------------------------------
-
-
-Table 2 summarizes the six claims in the far-domain configuration.
-
-[TABLE 2. Far-domain verification of six FL-NIDS claims (baseline setup).]
-Claim	Our lab result	Holds?
-R1 FedProx>FedAvg	0.572 vs. 0.571, n.s.	No
-R2 non-IID harms FL	CIC drops; UNSW flat	Domain dep.
-R3 cross-dataset hard	fed. 0.65 vs. cen. 0.62	No
-R4 comm. cost	300 KB, 16 s / round	—
-R5 evasion	ASR 0.91 at budget 0.1	Yes
-R6 adv. training	CIC up; UNSW breaks	Domain dep.
-
-R1 (FedProx vs FedAvg): does not hold. FedAvg and FedProx are statistically
-indistinguishable (MCC 0.572 vs 0.571), both converging in 7–11 rounds (baseline
-setup; under the stronger setup FedProx helps inconsistently, Section 4.5).
-
-R2 (non-IID impact): domain dependent. On Client-CIC, MCC is stable at high α
-and falls to 0.387 at α=0.1 with a large standard deviation; on Client-UNSW it
-stays flat or rises. The CIC mean is driven by a single run: at α=0.1 two of
-three seeds score 0.57–0.59 and one collapses to MCC 0 (a degenerate model that
-predicts a single class). A follow-up that swapped the attack ratios (CIC raised
-to 55%, UNSW lowered to 17%, same protocol, three seeds) did not reproduce the
-asymmetry as a difference in mean decline: the drop from α=100 to α=0.1 was 0.07
-for CIC at 55% and 0.02 for UNSW at 17%. Collapsed runs (MCC below 0.1) occurred
-only at the low attack ratio (3 of 24 runs versus 0 of 24; Fisher p=0.23), which
-is suggestive but not significant with three seeds. We therefore report the
-CIC–UNSW asymmetry as an observation of occasional collapse under extreme
-non-IID, and we do not establish the attack ratio as its cause.
-
-R3 (cross-dataset FL is hard): does not hold under a consistent protocol. Under
-the consistent-normalization protocol the federated model reaches a union-test
-MCC of 0.647 ± 0.020 (five seeds; CIC 0.533, UNSW 0.610). A centralized model
-reaches 0.565 ± 0.028 (pooled norm) and 0.616 ± 0.012 (per-domain norm), so at
-matched normalization the federated model is slightly but consistently better
-(difference +0.031, Welch p=0.009). Single-network (local-only) models fail to
-transfer: trained on CIC they reach 0.226 on the union set, trained on UNSW only
-0.010. Crucially, the same federated model evaluated with pooled statistics
-inconsistent with its training falls to 0.229 ± 0.228, erratic across seeds—an
-evaluation artifact, not a model failure (Fig. 3). Under the stronger setup the
-comparison with centralized training reverses (Section 4.5).
-
-R4 (communication and execution overhead): measured. Each client upload is 76.8
-KB, so aggregator traffic is about 300 KB per round; 100 rounds take about 27
-minutes (about 16 seconds per round including S3 sync). We did not measure
-financial cost.
-
-R5 (evasion): holds. We state the threat model explicitly: the attack operates
-in the tabular flow-feature space under a white-box assumption, and
-perturbations are clipped per feature to its 1st–99th training percentile but
-are not constrained to preserve cross-feature protocol consistency (for example,
-changing flow duration without re-deriving the corresponding byte and packet
-counts). Our ASR is therefore a measure of feature-space vulnerability as a
-worst-case upper bound, not of packet-level deliverability; we do not claim the
-perturbed flows could be transmitted on the wire. This framing is intentional:
-it isolates how fragile the learned decision surface is, independent of the
-engineering effort an attacker would need to realize such a flow. On a healthy
-base (recall 0.61, MCC 0.647), at ε=0.1 ASR reaches 0.89 (FGSM) and 0.91 (PGD);
-for ε≥0.2 ASR is at least 0.98 and MCC turns negative. JSMA, changing only two
-features, is weaker (ASR 0.37–0.91).
-
-R6 (adversarial training): domain dependent. On CIC it helps (MCC under PGD
-0.149→0.500, ASR 0.74→0.13), but on UNSW the clean MCC drops from 0.610 to 0.170
-and recall from 0.70 to 0.10. We examine this in Section 5.
-
-[FIGURE 3. Far-domain: (a) non-IID impact differs by domain (R2); (b) cross-dataset FL on the union test set (R3). Error bars: standard deviation (a), 95% CI (b).]
-(file: figure-fed/fig_results.png)
-
-4.2 Near-Domain Pair: Shared Extractor, Richer Features
---------------------------------------------------------------------------------
-
-
-When both clients share an extractor (CIC-IDS2017 and CSE-CIC-IDS2018, 76
-features), the feature space is far richer and the attack ratios are similar
-(19.3% vs 23.8%), unlike the far-domain case (16.9% vs 55.1%). Table 3 reports
-the partitions and Table 4 the results, with the same consistent-normalization
-protocol.
-
-[TABLE 3. Near-domain partitions (CICFlowMeter 2017 vs 2018, 76 features).]
-Client (split)	Total	Attack	Ratio
-CIC2017 (train)	100{,}000	19{,}261	0.193
-CIC2017 (test)	239{,}997	46{,}226	0.193
-CIC2018 (train)	100{,}000	23{,}829	0.238
-CIC2018 (test)	299{,}997	71{,}487	0.238
-
-The federated model reaches a union-test MCC of 0.851 ± 0.010, above the
-far-domain value (0.647; Section 4.3 shows this gap is not due to domain
-proximity) and slightly above the centralized baseline (0.828), while local-only
-models again fail to transfer (0.433 and 0.598 on the union set, despite about
-0.86 on their own domain). The same federated model under a pooled evaluation
-falls to 0.536—the normalization artifact reappears. Fig. 4(a) visualizes this.
-On non-IID, Fig. 4(b) shows both datasets stay stable down to α=0.5 and then
-fall at α≤0.1, with variance exploding at the extreme; the effect is more
-uniform across datasets than in far-domain.
-
-[TABLE 4. Near-domain union-test MCC (mean ± 95% CI, five seeds).]
-Model	Union	CIC2017	CIC2018
-Federated (local norm)	0.851 ± 0.010	0.895	0.821
-Centralized (pooled norm)	0.828 ± 0.017	0.847	0.815
-Centralized (local norm)	0.572 ± 0.122	0.806	0.421
-Local-only [CIC2017]	0.433 ± 0.085	0.865	0.076
-Local-only [CIC2018]	0.598 ± 0.025	0.047	0.837
-Federated (pooled eval)	0.536 ± 0.038	0.732	0.380
-
-[FIGURE 4. Near-domain: (a) federated vs centralized vs local-only on the union test set; (b) non-IID impact (MCC vs Dirichlet concentration). Error bars: 95% CI (a), standard deviation (b).]
-(file: figure-fed/fig_neardomain.png)
-
-4.3 Feature-Controlled Ablation
---------------------------------------------------------------------------------
-
-
-The near-domain pair reaches a higher MCC than the far-domain pair, but the two
-pairs differ in both domain and feature count (76 vs 9). To separate the two
-factors we rerun the near-domain federation using only the nine features that
-define the far-domain space (the same column names after alias matching); every
-other setting is identical: model, FedAvg, 100 rounds, five seeds, and the
-consistent-normalization protocol. Table 5 reports the result.
-
-[TABLE 5. Feature-controlled ablation: union-test MCC (mean ± 95% CI, five seeds). Local-only: the two single-client models.]
-Pair	Feat.	Federated	Central.	Local-only
-Near (2017+2018)	76	0.851 ± 0.010	0.828 ± 0.017	0.433 / 0.598
-Near (2017+2018)	9	0.537 ± 0.022	0.435 ± 0.012	0.444 / 0.430
-Far (2018+UNSW)	9	0.647 ± 0.020	0.565 ± 0.028	0.226 / 0.010
-Far, UNSW at 17%	9	0.614 ± 0.002	–	–
-
-Reducing the near-domain pair from 76 to 9 features lowers the federated union
-MCC from 0.851 to 0.537 ± 0.022 (Welch p<10^-7 over five seeds). At the same
-nine features the near-domain pair is below the far-domain pair (0.537 vs 0.647,
-p<10^-5). Feature richness therefore explains the 0.65→0.85 gap, whereas domain
-proximity, as measured by a shared extractor, does not. Federation keeps its
-advantage at nine features: it exceeds centralized training (0.435 with pooled
-and 0.372 with local normalization) and both local-only models (0.444 and
-0.430); the comparison with centralized training reverses under the stronger
-setup (Section 4.5). The pairs also differ in class balance: UNSW-NB15 is
-attack-majority (55.1%). To test whether this explains the far-domain advantage,
-we reran the far-domain federation in simulation with UNSW resampled to 17%
-attacks (train and test), close to the near-domain pair (last row of Table 5).
-The union MCC fell only from 0.647 to 0.614 ± 0.002 (-0.033, p=0.01), which
-accounts for about 30% of the 0.11 gap to the near-domain pair at nine features.
-The remaining 0.077 (p<10^-3) is not explained by the attack ratio. Nor is it
-explained by within-dataset separability: a per-client gradient-boosted tree
-separates attacks from benign flows almost equally well on every client at nine
-features (AUC 0.957–0.998; UNSW 0.983 against 0.998 and 0.957 on the two
-near-domain clients), so the gap remains unexplained. Per client, the lower UNSW
-ratio even raised CIC (0.533 to 0.610), so a partner's class balance affects the
-other client.
-
-To replace the near/far labels with a measurement, we computed the mean
-per-feature Wasserstein-1 distance between the two clients' training sets
-(winsorized at the 1st–99th percentile and standardized with pooled statistics).
-At the same nine features the far-domain pair is about twice as distant as the
-near-domain pair (0.455 against 0.235; 0.205 with 76 features), yet the
-far-domain federation scores higher. Measured distance therefore does not
-predict federated quality here. A domain classifier separates every pair almost
-perfectly (AUC 0.978–1.000), so even the near-domain pair is far from
-identically distributed and this statistic does not discriminate between pairs.
-
-4.4 Backbone Sensitivity Probe
+4.1 Backbone Sensitivity Probe
 --------------------------------------------------------------------------------
 
 
@@ -459,31 +300,30 @@ Section 5 notes that a gradient-boosted tree reaches a much higher in-domain MCC
 than our local-only MLP. To test whether the MLP is simply undertrained, we
 trained the same MLP within a single client, without federation, under five
 settings on the four clients at nine features (one seed), and compared it with a
-gradient-boosted tree (Table 6). The baseline setting reproduces the earlier
+gradient-boosted tree (Table 2). The baseline setting reproduces the earlier
 local-only values (0.644 and 0.594 on CIC2017 and CIC2018, against 0.645 and
 0.592). Longer SGD training adds 0.01–0.07 and Adam adds 0.08–0.21. A signed
 logarithmic transform of the heavy-tailed flow features before standardization
 adds a further 0.02–0.27, and a deeper network adds at most 0.01. With the
 transform and Adam, the MLP comes within 0.025 of the tree on every client. The
 weakness of the baseline is therefore one of preprocessing and optimization
-rather than of model capacity or feature information. The federated results of
-the preceding subsections use the baseline setting (z-score, SGD); Sections 4.5
-and 4.6 repeat the main comparisons under the stronger setting. Absolute MCC
+rather than of model capacity or feature information. The baseline-setup results (Section 4.5) use the baseline setting (z-score, SGD); Sections 4.2
+and 4.3 repeat the main comparisons under the stronger setting. Absolute MCC
 values, and the size of several effects, differ between the two settings.
 
-[TABLE 6. In-domain MCC of the MLP under five training settings and of a gradient-boosted tree (nine features, one seed, no federation). S0: z-score, SGD, 100 epochs; S1: S0 with 300 epochs; S2: z-score, Adam; S3: signed log transform, Adam; S4: S3 with a deeper network.]
+[TABLE 2. In-domain MCC of the MLP under five training settings and of a gradient-boosted tree (nine features, one seed, no federation). S0: z-score, SGD, 100 epochs; S1: S0 with 300 epochs; S2: z-score, Adam; S3: signed log transform, Adam; S4: S3 with a deeper network.]
 Pair	Client	S0	S1	S2	S3	S4	Tree
 Far	CIC	0.537	0.604	0.634	0.902	0.903	0.911
 Far	UNSW	0.662	0.705	0.749	0.771	0.778	0.789
 Near	CIC2017	0.644	0.655	0.857	0.935	0.934	0.956
 Near	CIC2018	0.594	0.630	0.677	0.828	0.836	0.842
 
-4.5 Re-Validation Under the Strong Setup
+4.2 Re-Validation Under the Strong Setup
 --------------------------------------------------------------------------------
 
 
 We repeated the three conditions (near-76, near-9, and far-9) under the strong
-setup of Section 4.4: a signed logarithmic transform followed by z-score with
+setup of Section 4.1: a signed logarithmic transform followed by z-score with
 each client's own training statistics, Adam (learning rate 10^-3), 30 rounds of
 one local epoch, and the same MLP (d→128→64→1). Near-9 uses exactly the flows of
 near-76 restricted to nine features. Each condition has two clients with up to
@@ -494,10 +334,10 @@ epochs, with pooled statistics and with each client's own statistics), and a
 centralized gradient-boosted tree (without per-site standardization) as a
 reference learner. A local-only model applied to the other client's data is
 evaluated in two ways: with the statistics of the client being tested ("site")
-or with the statistics of the model's owner ("own"). Table 7 reports the
+or with the statistics of the model's owner ("own"). Table 3 reports the
 union-test MCC.
 
-[TABLE 7. Strong-setup re-validation: union-test MCC (mean ± 95% CI, five seeds). "Site": each client's test set normalized with its own training statistics; "pooled": statistics pooled over both clients; "own": statistics of the model's owner.]
+[TABLE 3. Strong-setup re-validation: union-test MCC (mean ± 95% CI, five seeds). "Site": each client's test set normalized with its own training statistics; "pooled": statistics pooled over both clients; "own": statistics of the model's owner.]
 Method	Near-76	Near-9	Far-9
 Local-only [client 1], site	0.474 ± 0.027	0.459 ± 0.047	0.335 ± 0.040
 Local-only [client 1], own	0.588 ± 0.040	0.469 ± 0.061	0.375 ± 0.048
@@ -540,18 +380,18 @@ the federated MLP by 0.126 (0.087–0.164), 0.166 (0.094–0.239), and 0.173
 (0.093–0.254), and is within 0.02 of the centralized MLP (0.933 against 0.921 in
 near-76), so it is the federated MLP, not the model family, that lags.
 
-4.6 Training-Budget Sensitivity
+4.3 Training-Budget Sensitivity
 --------------------------------------------------------------------------------
 
 
-The gap to centralized training in Section 4.5 could simply reflect that FedAvg
+The gap to centralized training in Section 4.2 could simply reflect that FedAvg
 was trained for few rounds. We therefore ran FedAvg for 100 rounds with five
 local epochs per round (the budget of the baseline setup) and with one,
 recording the union MCC at rounds 10, 30, 60, and 100 for the same conditions,
 seeds, and preprocessing, and compared it with a centralized model trained for
-60 epochs. Table 8 gives the results.
+60 epochs. Table 4 gives the results.
 
-[TABLE 8. Federated training budget: union-test MCC at four checkpoints (mean ± 95% CI, five seeds). E5 and E1 are five and one local epochs per round; the last column is the centralized model (60 epochs).]
+[TABLE 4. Federated training budget: union-test MCC at four checkpoints (mean ± 95% CI, five seeds). E5 and E1 are five and one local epochs per round; the last column is the centralized model (60 epochs).]
 Condition, setting	Round 10	Round 30	Round 60	Round 100	Centralized
 Near-76, E5	0.766 ± 0.037	0.764 ± 0.049	0.780 ± 0.029	0.778 ± 0.040	0.923 ± 0.001
 Near-76, E1	0.796 ± 0.016	0.812 ± 0.010	0.804 ± 0.039	0.823 ± 0.016	0.923 ± 0.001
@@ -572,11 +412,11 @@ conditions, significantly so in near-76 (-0.045, -0.087 to -0.002), and in far-9
 E5 declines from 0.677 at round 60 to 0.633 at round 100, which is consistent
 with client drift (we did not test this explanation directly). The loss relative
 to centralized training is not spread evenly. With one local epoch at round 100
-(centralized values from the run of Section 4.5, same seeds), the first client
+(centralized values from the run of Section 4.2, same seeds), the first client
 of the near pairs loses 0.008 (near-76) and 0.012 (near-9) MCC while the second
 loses 0.163 and 0.134, whereas both clients of far-9 lose about 0.12.
 
-4.7 Three-Client Check
+4.4 Three-Client Check
 --------------------------------------------------------------------------------
 
 
@@ -588,12 +428,12 @@ three clients, CIC-IDS2017 and CSE-CIC-IDS2018 (76 features) and UNSW-NB15 (nine
 features), five seeds {42,13,101,202,303}, and reports MCC on each client's own
 test set, averaged over the three clients. This differs from the union-set
 results above (different metric, three clients, different optimizer), so the
-numbers are not directly comparable to Tables 4 and 5. Two input views are used:
+numbers are not directly comparable to Tables 8 and 9. Two input views are used:
 the nine-feature intersection, and a zero-padded view in which UNSW inputs are
 padded with zeros to 76 features plus one indicator input that equals 1 for the
-CIC clients and 0 for UNSW. Table 9 reports the results.
+CIC clients and 0 for UNSW. Table 5 reports the results.
 
-[TABLE 9. Strong-setup check: MCC on each client's own test set (five seeds). The first column is the three-client mean with 95% CI.]
+[TABLE 5. Strong-setup check: MCC on each client's own test set (five seeds). The first column is the three-client mean with 95% CI.]
 Method	Mean (95% CI)	CIC2017	CIC2018	UNSW
 Local-only (own features)	0.870 (0.866–0.874)	0.970	0.883	0.757
 Centralized (zero-padded)	0.864 (0.857–0.872)	0.969	0.881	0.743
@@ -607,7 +447,7 @@ Four observations follow. First, local-only models are as accurate as
 centralized training on each client's own test set (0.870 against 0.864), and no
 federated method exceeds local-only (the best, FedPer, reaches 0.840). Second,
 centralized training exceeds zero-padded FedAvg by 0.095 (95% CI 0.062–0.129),
-the opposite of the baseline-setup result in Section 4.3; FedPer is 0.024 below
+the opposite of the baseline-setup result in Section 4.5.3; FedPer is 0.024 below
 centralized training. Third, FedProx exceeds FedAvg on zero-padded inputs by
 0.042 (0.020–0.064), so the R1 conclusion that FedProx does not help does not
 carry over to this setting. Fourth, zero-padding to 76 features beats the
@@ -620,6 +460,185 @@ the weights of the extra features only over the clients that own them gave no
 gain over zero-padding (difference -0.005, 95% CI -0.026 to +0.016) and is not
 pursued here. This check uses three clients, one MLP configuration, and
 per-client test sets; it does not measure transfer to a client's unseen domain.
+
+4.5 Baseline-Setup Results: Reference and Sensitivity Analysis
+--------------------------------------------------------------------------------
+
+
+This subsection reports the baseline setup, which was run first. Its absolute levels
+are lower than under the strong setup, and the comparison with centralized
+training reverses (Section 4.2). We keep it because the normalization,
+feature-richness, and class-balance analyses were run under it.
+
+4.5.1 Far-Domain Verification (R1–R3)
+--------------------------------------------------------------------------------
+
+
+Table 6 summarizes the six claims in the far-domain configuration; R4 is reported in Section 4.7 and R5 and R6 in Section 4.6.
+
+[TABLE 6. Far-domain verification of six FL-NIDS claims (baseline setup).]
+Claim	Our lab result	Holds?
+R1 FedProx>FedAvg	0.572 vs. 0.571, n.s.	No
+R2 non-IID harms FL	CIC drops; UNSW flat	Domain dep.
+R3 cross-dataset hard	fed. 0.65 vs. cen. 0.62	No
+R4 comm. cost	300 KB, 16 s / round	—
+R5 evasion	ASR 0.91 at budget 0.1	Yes
+R6 adv. training	CIC up; UNSW breaks	Domain dep.
+
+R1 (FedProx vs FedAvg): does not hold. FedAvg and FedProx are statistically
+indistinguishable (MCC 0.572 vs 0.571), both converging in 7–11 rounds (baseline
+setup; under the stronger setup FedProx helps inconsistently, Section 4.2).
+
+R2 (non-IID impact): domain dependent. On Client-CIC, MCC is stable at high α
+and falls to 0.387 at α=0.1 with a large standard deviation; on Client-UNSW it
+stays flat or rises. The CIC mean is driven by a single run: at α=0.1 two of
+three seeds score 0.57–0.59 and one collapses to MCC 0 (a degenerate model that
+predicts a single class). A follow-up that swapped the attack ratios (CIC raised
+to 55%, UNSW lowered to 17%, same protocol, three seeds) did not reproduce the
+asymmetry as a difference in mean decline: the drop from α=100 to α=0.1 was 0.07
+for CIC at 55% and 0.02 for UNSW at 17%. Collapsed runs (MCC below 0.1) occurred
+only at the low attack ratio (3 of 24 runs versus 0 of 24; Fisher p=0.23), which
+is suggestive but not significant with three seeds. We therefore report the
+CIC–UNSW asymmetry as an observation of occasional collapse under extreme
+non-IID, and we do not establish the attack ratio as its cause.
+
+R3 (cross-dataset FL is hard): does not hold under a consistent protocol. Under
+the consistent-normalization protocol the federated model reaches a union-test
+MCC of 0.647 ± 0.020 (five seeds; CIC 0.533, UNSW 0.610). A centralized model
+reaches 0.565 ± 0.028 (pooled norm) and 0.616 ± 0.012 (per-domain norm), so at
+matched normalization the federated model is slightly but consistently better
+(difference +0.031, Welch p=0.009). Single-network (local-only) models fail to
+transfer: trained on CIC they reach 0.226 on the union set, trained on UNSW only
+0.010. Crucially, the same federated model evaluated with pooled statistics
+inconsistent with its training falls to 0.229 ± 0.228, erratic across seeds—an
+evaluation artifact, not a model failure (Fig. 3). Under the stronger setup the
+comparison with centralized training reverses (Section 4.2).
+
+[FIGURE 3. Far-domain: (a) non-IID impact differs by domain (R2); (b) cross-dataset FL on the union test set (R3). Error bars: standard deviation (a), 95% CI (b).]
+(file: figure-fed/fig_results.png)
+
+4.5.2 Near-Domain Pair: Shared Extractor, Richer Features
+--------------------------------------------------------------------------------
+
+
+When both clients share an extractor (CIC-IDS2017 and CSE-CIC-IDS2018, 76
+features), the feature space is far richer and the attack ratios are similar
+(19.3% vs 23.8%), unlike the far-domain case (16.9% vs 55.1%). Table 7 reports
+the partitions and Table 8 the results, with the same consistent-normalization
+protocol.
+
+[TABLE 7. Near-domain partitions (CICFlowMeter 2017 vs 2018, 76 features).]
+Client (split)	Total	Attack	Ratio
+CIC2017 (train)	100{,}000	19{,}261	0.193
+CIC2017 (test)	239{,}997	46{,}226	0.193
+CIC2018 (train)	100{,}000	23{,}829	0.238
+CIC2018 (test)	299{,}997	71{,}487	0.238
+
+The federated model reaches a union-test MCC of 0.851 ± 0.010, above the
+far-domain value (0.647; Section 4.5.3 shows this gap is not due to domain
+proximity) and slightly above the centralized baseline (0.828), while local-only
+models again fail to transfer (0.433 and 0.598 on the union set, despite about
+0.86 on their own domain). The same federated model under a pooled evaluation
+falls to 0.536—the normalization artifact reappears. Fig. 4(a) visualizes this.
+On non-IID, Fig. 4(b) shows both datasets stay stable down to α=0.5 and then
+fall at α≤0.1, with variance exploding at the extreme; the effect is more
+uniform across datasets than in far-domain.
+
+[TABLE 8. Near-domain union-test MCC (mean ± 95% CI, five seeds).]
+Model	Union	CIC2017	CIC2018
+Federated (local norm)	0.851 ± 0.010	0.895	0.821
+Centralized (pooled norm)	0.828 ± 0.017	0.847	0.815
+Centralized (local norm)	0.572 ± 0.122	0.806	0.421
+Local-only [CIC2017]	0.433 ± 0.085	0.865	0.076
+Local-only [CIC2018]	0.598 ± 0.025	0.047	0.837
+Federated (pooled eval)	0.536 ± 0.038	0.732	0.380
+
+[FIGURE 4. Near-domain: (a) federated vs centralized vs local-only on the union test set; (b) non-IID impact (MCC vs Dirichlet concentration). Error bars: 95% CI (a), standard deviation (b).]
+(file: figure-fed/fig_neardomain.png)
+
+4.5.3 Feature-Controlled Ablation
+--------------------------------------------------------------------------------
+
+
+The near-domain pair reaches a higher MCC than the far-domain pair, but the two
+pairs differ in both domain and feature count (76 vs 9). To separate the two
+factors we rerun the near-domain federation using only the nine features that
+define the far-domain space (the same column names after alias matching); every
+other setting is identical: model, FedAvg, 100 rounds, five seeds, and the
+consistent-normalization protocol. Table 9 reports the result.
+
+[TABLE 9. Feature-controlled ablation: union-test MCC (mean ± 95% CI, five seeds). Local-only: the two single-client models.]
+Pair	Feat.	Federated	Central.	Local-only
+Near (2017+2018)	76	0.851 ± 0.010	0.828 ± 0.017	0.433 / 0.598
+Near (2017+2018)	9	0.537 ± 0.022	0.435 ± 0.012	0.444 / 0.430
+Far (2018+UNSW)	9	0.647 ± 0.020	0.565 ± 0.028	0.226 / 0.010
+Far, UNSW at 17%	9	0.614 ± 0.002	–	–
+
+Reducing the near-domain pair from 76 to 9 features lowers the federated union
+MCC from 0.851 to 0.537 ± 0.022 (Welch p<10^-7 over five seeds). At the same
+nine features the near-domain pair is below the far-domain pair (0.537 vs 0.647,
+p<10^-5). Feature richness therefore explains the 0.65→0.85 gap, whereas domain
+proximity, as measured by a shared extractor, does not. Federation keeps its
+advantage at nine features: it exceeds centralized training (0.435 with pooled
+and 0.372 with local normalization) and both local-only models (0.444 and
+0.430); the comparison with centralized training reverses under the stronger
+setup (Section 4.2). The pairs also differ in class balance: UNSW-NB15 is
+attack-majority (55.1%). To test whether this explains the far-domain advantage,
+we reran the far-domain federation in simulation with UNSW resampled to 17%
+attacks (train and test), close to the near-domain pair (last row of Table 9).
+The union MCC fell only from 0.647 to 0.614 ± 0.002 (-0.033, p=0.01), which
+accounts for about 30% of the 0.11 gap to the near-domain pair at nine features.
+The remaining 0.077 (p<10^-3) is not explained by the attack ratio. Nor is it
+explained by within-dataset separability: a per-client gradient-boosted tree
+separates attacks from benign flows almost equally well on every client at nine
+features (AUC 0.957–0.998; UNSW 0.983 against 0.998 and 0.957 on the two
+near-domain clients), so the gap remains unexplained. Per client, the lower UNSW
+ratio even raised CIC (0.533 to 0.610), so a partner's class balance affects the
+other client.
+
+To replace the near/far labels with a measurement, we computed the mean
+per-feature Wasserstein-1 distance between the two clients' training sets
+(winsorized at the 1st–99th percentile and standardized with pooled statistics).
+At the same nine features the far-domain pair is about twice as distant as the
+near-domain pair (0.455 against 0.235; 0.205 with 76 features), yet the
+far-domain federation scores higher. Measured distance therefore does not
+predict federated quality here. A domain classifier separates every pair almost
+perfectly (AUC 0.978–1.000), so even the near-domain pair is far from
+identically distributed and this statistic does not discriminate between pairs.
+
+4.6 Adversarial Robustness Under the Baseline Model
+--------------------------------------------------------------------------------
+
+
+These results come from the baseline model (MCC 0.647), not the strong setup, and are
+a secondary observation. We did not repeat them under the strong setup.
+
+R5 (evasion): holds. We state the threat model explicitly: the attack operates
+in the tabular flow-feature space under a white-box assumption, and
+perturbations are clipped per feature to its 1st–99th training percentile but
+are not constrained to preserve cross-feature protocol consistency (for example,
+changing flow duration without re-deriving the corresponding byte and packet
+counts). Our ASR is therefore a measure of feature-space vulnerability as a
+worst-case upper bound, not of packet-level deliverability; we do not claim the
+perturbed flows could be transmitted on the wire. This framing is intentional:
+it isolates how fragile the learned decision surface is, independent of the
+engineering effort an attacker would need to realize such a flow. On a healthy
+base (recall 0.61, MCC 0.647), at ε=0.1 ASR reaches 0.89 (FGSM) and 0.91 (PGD);
+for ε≥0.2 ASR is at least 0.98 and MCC turns negative. JSMA, changing only two
+features, is weaker (ASR 0.37–0.91).
+
+R6 (adversarial training): domain dependent. On CIC it helps (MCC under PGD
+0.149→0.500, ASR 0.74→0.13), but on UNSW the clean MCC drops from 0.610 to 0.170
+and recall from 0.70 to 0.10. We examine this in Section 5.
+
+4.7 Communication and Execution Overhead
+--------------------------------------------------------------------------------
+
+
+Each client upload is 76.8
+KB, so aggregator traffic is about 300 KB per round; 100 rounds take about 27
+minutes (about 16 seconds per round including S3 sync). We did not measure
+financial cost.
 
 5. DISCUSSION AND THREATS TO VALIDITY
 ================================================================================
@@ -634,14 +653,14 @@ the three-client check, five lessons emerge; each is stated with the setup under
 which it was measured. (i) Federation beats single-network models: on the union
 test set federated models exceed the best local-only model in every condition
 under both setups (strong setup: +0.255, +0.110, and +0.254 MCC in near-76,
-near-9, and far-9, Section 4.5); the margin is small and borderline for near-9
+near-9, and far-9, Section 4.2); the margin is small and borderline for near-9
 when the local-only model keeps its own normalization statistics (+0.065, 95% CI
 -0.001 to +0.131). (ii) Federation has a price relative to centralized training.
 The baseline setup suggested that FL matched or exceeded centralized training,
-but its centralized models were undertrained (Section 4.4). Under the strong
+but its centralized models were undertrained (Section 4.1). Under the strong
 setup, centralized training exceeds FedAvg by 0.11 to 0.16 MCC; the gap is not
 closed by more rounds (0.08 to 0.13 in the best case, with one local epoch,
-Section 4.6), more local epochs make it worse, and in the near pairs the loss
+Section 4.3), more local epochs make it worse, and in the near pairs the loss
 falls mostly on the second client. We therefore do not claim that federation
 matches centralized training. (iii) The effect of normalization consistency
 depends on preprocessing and on the extractors. With baseline preprocessing, an
@@ -673,7 +692,7 @@ dataset difficulty. A cleaner test would use pairs with the same extractor, the
 same feature set, and matched difficulty, for example datasets re-extracted with
 one standardized flow exporter; we leave this to future work.
 
-5.2 Why Adversarial Training Breaks One Domain
+5.2 Adversarial Training Under the Baseline Model: A Hypothesis
 --------------------------------------------------------------------------------
 
 
@@ -731,13 +750,12 @@ adversarial decision-score shift persist under deeper architectures (for example
 work, which would separate model-capacity limits from genuinely federated
 effects. The gap to simpler learners is large: at nine features a per-client
 gradient-boosted tree reaches an in-domain MCC of 0.84–0.95 on the two
-near-domain clients, versus 0.59–0.65 for the local-only MLP. Section 4.4 shows
+near-domain clients, versus 0.59–0.65 for the local-only MLP. Section 4.1 shows
 that this gap is mostly a preprocessing and optimizer effect rather than a
 capacity or information limit: a signed log transform and Adam bring the same
-MLP within 0.025 of the tree. The federated results of the first three result
-subsections and all adversarial experiments (R5, R6) use the weaker baseline
-setting. The re-validation of Section 4.5, the budget analysis of Section 4.6,
-and the three-client check of Section 4.7 use the stronger setting and reverse
+MLP within 0.025 of the tree. The federated results of the baseline setup (Section 4.5) and all adversarial experiments (R5, R6) use the weaker baseline
+setting. The re-validation of Section 4.2, the budget analysis of Section 4.3,
+and the three-client check of Section 4.4 use the stronger setting and reverse
 some baseline conclusions (centralized training versus FedAvg, the size of the
 feature effect, and the size of the normalization artifact). Whether the evasion
 vulnerability (R5) and the one-sided effect of adversarial training (R6) persist
