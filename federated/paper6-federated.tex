@@ -1,14 +1,13 @@
 %==============================================================================
-%  Paper 6 (JOURNAL) - Cross-Dataset Federated Learning for Network Intrusion
-%  Detection: Performance, Normalization, and Heterogeneity Analysis.
-%  Target venue: to be decided (Scopus Q3 / SINTA 1); convert to the journal template at submission time.
-%  Scope fit: Network Security, Cloud Computing, Distributed Systems, Deep Learning.
-%  NOTE: this paper does NOT use SFM (semantic feature mapping). Feature alignment
-%  is plain name-intersection, treated as experimental setup. SFM is deferred to
-%  Paper 7 as a continuation.
-%  All numbers are from real executions (EC2 for far-domain R3/R5/R6; SageMaker
-%  simulation for near-domain and non-IID sweeps). Convert to the JOIN Word
-%  template at submission time.
+%  Paper 6 (JOURNAL, submission version, English) - Federated Learning for
+%  Cross-Dataset Network Intrusion Detection: Pooled Evaluation over Three
+%  Heterogeneous Clients. Target: Scopus Q3 (journal to be decided); convert to
+%  the journal template at submission. Main experiments: jI_01 (three clients),
+%  jI_02 (normalization), jI_03 (cross-client duplicate audit), jI_04 (F9
+%  sensitivity). Tables of the three-client study are generated from the result
+%  CSV files. Detailed two-client experiments are in the supplementary material
+%  (Indonesian working version: paper6-federated.md, Appendices A and B).
+%  This paper does NOT use SFM.
 %==============================================================================
 \documentclass[conference,onecolumn]{IEEEtran}
 \IEEEoverridecommandlockouts
@@ -23,7 +22,7 @@
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 \begin{document}
 
-\title{Cross-Dataset Federated Learning for Network Intrusion Detection: Performance, Normalization, and Heterogeneity Analysis}
+\title{Federated Learning for Cross-Dataset Network Intrusion Detection: Pooled Evaluation over Three Heterogeneous Clients}
 
 \author{\IEEEauthorblockN{Hero Yudo Martono}
 \IEEEauthorblockA{\textit{Dept. of Informatics and Computer Eng.} \\
@@ -47,743 +46,355 @@ ferryas@pens.ac.id}
 \maketitle
 
 \begin{abstract}
-Federated learning (FL) lets organizations train a network intrusion detection system (NIDS)
-collaboratively without centralizing sensitive traffic, but results across the FL-NIDS literature are
-hard to compare because datasets, aggregation, and evaluation protocols differ. This paper measures
-what cross-dataset FL-NIDS achieves and what it costs, using two dataset pairs: clients that share one
-extractor (CIC-IDS2017 and CSE-CIC-IDS2018, 76 aligned features) and clients that use different
-extractors (CSE-CIC-IDS2018 and UNSW-NB15, 9 aligned features). We verify six representative claims on a
-uniform Amazon Web Services testbed, then repeat the main comparisons under a stronger training setup,
-because a probe showed that our baseline setup underfits. Three findings stand. First, federated learning
-beats single-network models by a wide margin on the union test set under both setups (for example, 0.81
-against at most 0.59 Matthews correlation coefficient, MCC, on the same-extractor pair under the stronger
-setup). Second, federation has a price: under the stronger setup centralized training exceeds FedAvg by
-0.08 to 0.24 MCC, more rounds do not close the gap, more local epochs widen it, and in the same-extractor
-pair the loss falls mostly on the second client; the baseline setup had suggested that FL matches
-centralized training, but its centralized models were undertrained. Third, how test data is normalized
-matters, but how much depends on preprocessing and extractors: an inconsistent pooled evaluation collapses
-the same federated model across different extractors (0.71 to $-$0.11) and has little or no effect within
-one extractor under the stronger setup. A shared extractor does not make federation easier, and feature
-richness helps only modestly (0.10 MCC from 9 to 76 features). As a secondary observation, under the baseline model,
-adversarial training helps one domain but breaks another; we describe the shift in the global decision
-score that coincides with it but have not shown it to be the cause, and we did not repeat the adversarial
-experiments with the stronger model. Communication and execution overhead is small (about 300 KB and 16 seconds per round for two clients; no financial cost was measured). All numbers come from real executions; scripts and cloud configurations are provided for
-reproducibility.
+Federated learning (FL) lets organizations train network intrusion detection systems (NIDS) collaboratively without sharing raw traffic, but reported results are hard to compare because studies use different datasets, evaluation protocols, and local baselines. This paper asks which federated strategy gives the best detection performance when one model must serve several heterogeneous networks. We study three clients built from CIC-IDS2017, CSE-CIC-IDS2018, and UNSW-NB15, which share only nine aligned features, and use the Matthews correlation coefficient (MCC) on the pooled test set of all clients as the primary metric, with per-client, balanced, and minimum-client MCC alongside. Local-only models, FedAvg, FedProx, FedPer, and centralized training use the same multilayer perceptron and matched training budgets on de-duplicated data with five seeds, and the FedProx coefficient is selected on a validation split. Three findings emerge. First, federated aggregation clearly outperforms a single local model applied to traffic from all networks (pooled MCC up to 0.78 against at most 0.52). Second, among global models the choice between FedAvg and FedProx matters little, whereas personalization (FedPer) approaches centralized training but requires client identity at inference; when identity is available, each client's own local model already matches centralized training and exceeds every federated model. Third, a single global model does not serve all networks equally: the UNSW client reaches only 0.26 to 0.51 MCC under FedAvg and FedProx, against 0.66 for its own local model, even when pooled MCC looks good. Zero-padding the client-specific features helps the global models, shared normalization is not better than client-specific normalization, and the conclusions are robust to removing test flows that match another client's training data. We report these results as evidence about when FL helps cross-dataset NIDS, not as a new method.
 \end{abstract}
 
 \begin{IEEEkeywords}
-federated learning, network intrusion detection, cross-dataset generalization, non-IID data,
-adversarial robustness, evaluation protocol, cloud deployment, reproducibility
+federated learning, network intrusion detection, cross-dataset evaluation, pooled evaluation, Matthews correlation coefficient, feature heterogeneity, normalization
 \end{IEEEkeywords}
 
 \section{Introduction}
-Machine-learning based network intrusion detection systems (NIDS) are a core component of cyber
-defense, yet accurate models demand large and representative traffic data that organizations are
-rarely allowed to share for privacy and compliance reasons. Federated learning (FL) offers a way
-out: each client trains on its own data and exchanges only model updates, so raw traffic never
-leaves its owner \cite{b1}. FL for NIDS has grown quickly and has been summarized by several
-surveys and taxonomies \cite{b1,b2,b3,b4}.
+Machine-learning NIDS need large and representative traffic data that organizations rarely may share. Federated learning (FL) addresses this by exchanging model updates instead of raw traffic \cite{b1,b31}, and FL for NIDS has been surveyed extensively \cite{b1,b2,b3,b4}. Reported FL-NIDS results are nevertheless hard to compare, because studies differ in datasets, models, aggregation, and evaluation protocol, and FedAvg is known to degrade when client distributions diverge, including across datasets \cite{b4,b5}.
 
-Despite this progress, FL-NIDS performance claims are hard to compare across papers because each
-study uses different datasets, models, aggregation strategies, and evaluation protocols, so reported
-numbers are not equivalent. Three challenges recur. First, data heterogeneity (non-IID): FedAvg, the
-default aggregator, is known to degrade when client distributions diverge, and is reported to fail in
-cross-dataset scenarios \cite{b4,b5}. Second, adversarial and Byzantine vulnerability: detection
-models can be fooled by small input perturbations (evasion), and defenses such as adversarial training
-carry an unresolved robustness-accuracy trade-off \cite{b6,b7,b8}. Third, scarce evidence of scalable
-public-cloud deployment: most validations run on small edge testbeds or simulations, so real
-communication and latency costs are poorly documented.
+Two evaluation choices change the conclusion of an FL-NIDS study. The first is \emph{where} a model is tested: on each client's own test set, where a local model is expected to be strong, or on the pooled test set of all clients, which is what a single shared detector must serve. The second is \emph{which local baseline} is used: a local model applied to traffic of networks it has never seen collapses, but this is not how local models are deployed. A single global model is useful when one detector must serve several networks, for example a security operations center or managed security provider that monitors several customer networks with one model, or a network that lacks enough labeled data to train its own model. Our pooled test set measures the first situation; the second is not evaluated here.
 
-This paper asks a focused question: \emph{when does cross-dataset FL-NIDS actually work, and why does
-it sometimes appear not to?} We answer it with two dataset pairs. In the near-domain pair both clients
-are extracted with the same tool (CICFlowMeter), so the reliable feature intersection is large (76
-features); the clients are CIC-IDS2017 and CSE-CIC-IDS2018. In the far-domain pair the clients use
-different extractors (CICFlowMeter vs Argus/Bro), so only nine features align; the clients are
-CSE-CIC-IDS2018 and UNSW-NB15. Because the two pairs differ both in domain and in the number of
-aligned features, we add a feature-controlled ablation that restricts the near-domain pair to the same
-nine features. Together with a consistent-normalization evaluation protocol, this separates ``FL is hard across
-datasets'' from ``our evaluation was inconsistent'' and from ``the shared feature space was poor.''
-We stress that this paper
-does \emph{not} propose a feature-mapping method; feature alignment here is plain column-name
-intersection, treated as experimental setup, common in cross-dataset work \cite{b5}.
+This paper asks: \emph{which federated strategy gives the best detection performance on the pooled test data of three heterogeneous networks, and how does it compare with local and centralized learning?} The research questions are:
+\begin{itemize}
+\item \textbf{RQ1.} How does FL compare with independently trained local models on the pooled test data of the three clients?
+\item \textbf{RQ2.} Among global federated models (FedAvg, FedProx), which performs best and how far is it from centralized training; what does personalization (FedPer) add?
+\item \textbf{RQ3.} How do feature-space heterogeneity and client-specific normalization affect the global model?
+\item \textbf{RQ4.} Does pooled performance hide a weak client?
+\end{itemize}
 
-Our contributions are: (1) a measurement of what cross-dataset FL-NIDS gains
-and what it costs: under a stronger training setup federated learning beats single-network models by a wide
-margin but stays below centralized training by 0.08 to 0.24 MCC, the gap is not due to training rounds,
-and more local epochs widen it; (2) an evaluation protocol with \emph{consistent normalization}, in which
-each client's test set is normalized with that client's own training statistics, and a demonstration of when
-an inconsistent pooled evaluation misleads (strongly across extractors, little within one extractor under the
-stronger setup); the protocol concerns normalization consistency, not leakage between training and test data,
-which we list as a threat; (3) a \emph{feature-controlled comparison} of two dataset pairs showing that a
-shared extractor does not make federation easier and that feature richness helps only modestly; (4) a secondary
-observation, under the baseline model, of how adversarial training helps one domain but breaks another,
-together with the shift of the global decision score that coincides with it (we do not establish it as the
-cause); and (5) a uniform, reproducible AWS testbed with measured communication and execution overhead, released as a baseline. The remainder of the paper covers related work (Section~\ref{sec:related}),
-the problem setup and consistent-normalization protocol (Section~\ref{sec:setup}), results
-(Section~\ref{sec:results}), discussion and threats (Section~\ref{sec:discuss}), and conclusions.
+We do not propose a new FL algorithm or a feature-mapping method; features are aligned by column-name intersection, treated as setup \cite{b5}. The novelty lies in the evaluation design rather than in the learning algorithm: we evaluate standard FL methods on heterogeneous cross-dataset NIDS with the pooled MCC as the target, report per-client results to expose weak clients, and include a local baseline routed by client, which, to our knowledge, is rarely reported in FL-NIDS studies and changes the conclusion about the benefit of federation. Our contributions are: (1) a three-client cross-dataset FL-NIDS evaluation with pooled MCC, computed from the summed confusion matrices of all clients, as the primary metric, together with per-client, balanced, and minimum-client MCC; (2) a comparison of local-only learning, FedAvg, FedProx, FedPer, and centralized learning under matched budgets, validation-based selection, de-duplicated data, and five seeds, including a local baseline in which each client uses its own model, which changes the conclusion about the benefit of federation; (3) an analysis of feature heterogeneity and normalization, a cross-client duplicate audit, and a sensitivity analysis; and (4) reproducible scripts. Detailed two-client experiments that motivated the protocol are given as supplementary material.
 
 \section{Related Work}
 \label{sec:related}
-We organize recent FL-NIDS literature into four themes.
+\textit{Aggregation and architectures.} Cross-silo horizontal FL with FedAvg \cite{b31} as the baseline aggregator dominates FL-NIDS \cite{b1,b11}; FedProx \cite{b32} adds a proximal term for heterogeneous clients. Variants include Entente \cite{b11}, FedAGRU \cite{b12}, FedIn-NID \cite{b13}, FLAD \cite{b14}, and resource-efficient FL \cite{b15}, mostly evaluated within one network.
 
-\textit{Architectures and aggregation.} The dominant architecture is horizontal cross-silo, in which
-organizations jointly train without sharing raw data \cite{b1,b11}, with FedAvg as the baseline
-aggregator \cite{b1}. Advanced variants include Entente \cite{b11} (adaptive contribution scaling and
-graph sketching), FedAGRU \cite{b12} (attention-based aggregation), FedIn-NID \cite{b13} (dynamic global aggregation
-for IIoT), FLAD \cite{b14} (adaptive FedAvg for DDoS detection), and resource-efficient FL
-\cite{b15}. Most are evaluated within one network and rarely cross-dataset.
+\textit{Heterogeneity and personalization.} Lavaur et al.\ \cite{b5} report FL-NIDS degrading across datasets. Remedies include personalization and clustering \cite{b16,b17}, feature or behavior alignment \cite{b18}, hierarchical designs \cite{b19}, and IID-versus-non-IID studies \cite{b20}. FedPer \cite{b33} keeps the first layers local and averages the rest; we use it as the personalization baseline. Most FL methods assume one feature schema across clients; Rakotomamonjy et al.\ \cite{b38} map heterogeneous client features to a common space with local embeddings. Our setting is simpler: clients share nine features and two clients have 67 additional ones.
 
-\textit{Heterogeneity and non-IID data.} Lavaur et al.\ \cite{b5} show FL-NIDS degrading in
-cross-dataset scenarios spanning UNSW-NB15, Bot-IoT, ToN\_IoT, and CSE-CIC-IDS2018. Remedies include
-personalization and clustering (Sentinel \cite{b16}; FedDB \cite{b17}), feature or behavior alignment
-\cite{b18,b11}, hierarchical designs \cite{b19}, and explicit IID-versus-non-IID studies \cite{b20}.
+\textit{Cross-dataset NIDS.} Models accurate on one dataset degrade sharply on another \cite{b40,b41}, and a standard NetFlow feature set has been proposed to ease comparison \cite{b39}. We do not re-extract flows and study FL on the original schemas. Robustness and few-shot FL-NIDS \cite{b6,b21,b22,b23,b28,b29} are outside our scope.
 
-\textit{Adversarial robustness and Byzantine/poisoning.} Adversarial training is the most proposed
-evasion defense: Ennaji et al.\ \cite{b21} and SFAT \cite{b6} target robustness under heterogeneity,
-and HADA \cite{b22} reports accuracy under FGSM/PGD. Byzantine defenses reject malicious updates
-(FedSecIoT \cite{b23}, Saha et al.\ \cite{b7}, FORT-IDS \cite{b24}); GADoT \cite{b25} uses a GAN for
-adversarial examples. Benchmarks and reviews survey this landscape \cite{b26,b8,b27}. Integrating
-adversarial evaluation with a cross-dataset setting remains rare.
-
-\textit{Few-shot, meta-learning, and cross-domain transfer.} Ceviz et al.\ \cite{b10} apply few-shot
-FL; FeCoGraph \cite{b28} uses graph contrastive learning; Hu et al.\ \cite{b9} design federated
-meta-learning; FedPKT \cite{b29} uses prototypical knowledge transfer; and an ensemble of CNN, LSTM,
-and Transformer \cite{b30} reports high accuracy at high cost. Combining alignment with truly
-cross-dataset evaluation is still uncommon.
-
-Table~\ref{tab:sota} compares representative frameworks. The performance each work reports is not comparable across rows because each work uses different metrics and datasets, which is exactly what motivates our
-controlled study.
+Table~\ref{tab:sota} lists representative frameworks. In the work we reviewed we did not find a study that uses MCC on the pooled test set of several heterogeneous datasets as the primary metric, reports per-client MCC alongside, and includes a local baseline routed by client; our review is not systematic, so this is not a claim that the gap has never been addressed.
 
 \begin{table}[htbp]
-\caption{Representative FL-NIDS frameworks.}
+\caption{Representative FL-NIDS frameworks. Reported results are not comparable across rows because metrics and datasets differ.}
 \label{tab:sota}
 \begin{center}
 \footnotesize
-\begin{tabular}{|l|l|c|c|}
+\begin{tabular}{|l|l|l|}
 \hline
-\textbf{Framework} & \textbf{Key method} & \textbf{Cross-dataset?} & \textbf{Cloud?} \\
+\textbf{Framework} & \textbf{Key method} & \textbf{Cross-dataset evaluation} \\
 \hline
-Entente \cite{b11} & ACS + graph sketch & No & No \\
-FedAGRU \cite{b12} & attention + GRU-SVM & No & No \\
-FedSecIoT \cite{b23} & multi-Krum & No & No \\
-FLAD \cite{b14} & adaptive selection & No & No \\
-HADA \cite{b22} & HADA + SHAP + DP & No & Edge \\
-Ensemble+XAI \cite{b30} & CNN+LSTM+Transformer & Multi & No \\
-Hu et al.\ \cite{b9} & federated meta-learning & Partial & No \\
+Entente \cite{b11} & adaptive contribution scaling + graph sketch & No \\
+FedAGRU \cite{b12} & attention + GRU-SVM & No \\
+FedSecIoT \cite{b23} & multi-Krum & No \\
+FLAD \cite{b14} & adaptive client selection & No \\
+HADA \cite{b22} & HADA + SHAP + DP & No \\
+Ensemble+XAI \cite{b30} & CNN+LSTM+Transformer & Multiple datasets \\
+Hu et al.\ \cite{b9} & federated meta-learning & Partial \\
+This study & FedAvg, FedProx, FedPer; pooled and per-client MCC & Yes (three clients) \\
 \hline
 \end{tabular}
 \end{center}
 \end{table}
 
-\section{Problem Setup and Consistent-Normalization Protocol}
-\label{sec:setup}
+\section{Methodology}
+\label{sec:method}
 
-\subsection{Dataset Pairs and Feature Alignment}
-We study two configurations. In the \emph{far-domain} configuration the clients are
-CSE-CIC-IDS2018 (CIC, CICFlowMeter, about 80 features) and UNSW-NB15 (UNSW, Argus/Bro, 42 features);
-because the extractors differ, only nine features have a one-to-one counterpart in both schemas
-(flow duration, forward/backward packet counts and volumes, mean packet sizes, and load), so the
-shared space is nine features (Fig.~\ref{fig:align}). In the \emph{near-domain} configuration both
-clients are CICFlowMeter-based (CIC-IDS2017 and CSE-CIC-IDS2018), so the reliable name intersection is
-76 features. The number of shared features is therefore a consequence of the extractor intersection,
-not a design choice; such manual name alignment is common in cross-dataset work \cite{b5} and we treat
-it as setup, not a contribution. The two pairs therefore differ in more than one respect (extractor,
-number of aligned features, and dataset difficulty), which is why Section~\ref{sec:results} adds a
-feature-controlled ablation on the near-domain pair.
+\subsection{Clients and Data}
+CIC-IDS2017 (CIC2017) and CSE-CIC-IDS2018 (CIC2018) are extracted with CICFlowMeter and share 76 features; UNSW-NB15 (UNSW) is extracted with Argus and Bro \cite{b35,b36}. The CIC clients are built from the original CSV files (column names of the 2017 and 2018 releases harmonized), with binary labels, median imputation of infinite or missing values, a stratified random 70/30 split, and at most 100{,}000 training flows. UNSW uses the official partition (\texttt{training-set}, 82{,}332 flows, attack rate 0.551; \texttt{testing-set}, 175{,}341 flows, attack rate 0.681), so unlike the CIC clients it has a class-prior shift between training and test data. Test sets are capped at 300{,}000 flows.
 
-\begin{figure}[htbp]
-\centerline{\includegraphics[width=0.62\textwidth]{fig_feature_alignment.png}}
-\caption{Far-domain feature alignment (9-feature intersection).}
-\label{fig:align}
-\end{figure}
+The primary \emph{clean} variant removes duplicate flows within each client's training data and removes from the test data every flow that is duplicated within the test set or identical to a training flow of the same client (exact match on all of that client's features). The \emph{original} variant keeps the released splits. Ten percent of each client's training data is a fixed validation split used only for model selection. Table~\ref{tab:sizes} gives the sizes; UNSW contributes 15.5\% of the clean pooled test set.
 
-\subsection{Federated Architecture}
-Our federation follows a horizontal cross-silo pattern with one aggregator and two clients, each
-holding one dataset (Fig.~\ref{fig:arch}). Each client trains on its own data and returns only weight
-updates; feature normalization (z-score) is computed locally per client, so no data statistics leak
-between clients. Each round the aggregator sends the global model, each client trains locally, and the
-aggregator combines updates with FedAvg (weighted by data size) for 100 rounds. In the far-domain runs
-the three nodes are three \texttt{t3.medium} Amazon EC2 instances exchanging weights via Amazon S3;
-the near-domain and non-IID sweeps are run as controlled simulations with identical FedAvg, z-score,
-and model code. Run on the far-domain pair with the same seeds, the simulation reproduces the EC2 result
-exactly (union MCC $0.647 \pm 0.020$ in both), so the two pipelines are functionally equivalent.
+\begin{table}[htbp]
+\caption{Clients and data splits after cleaning (clean variant) and the 10\% validation split. ``Share is the client's share of the pooled test set.}
+\label{tab:sizes}
+\begin{center}
+\footnotesize
+\begin{tabular}{|l|l|r|r|r|c|c|}
+\hline
+\textbf{Data} & \textbf{Client} & \textbf{Train} & \textbf{Val.} & \textbf{Test} & \textbf{Attack rate (test)} & \textbf{Share} \\
+\hline
+Clean & CIC-IDS2017 & 78{,}189 & 8{,}688 & 199{,}382 & 0.136 & 38.6\% \\
+Clean & CSE-CIC-IDS2018 & 78{,}357 & 8{,}706 & 237{,}629 & 0.171 & 46.0\% \\
+Clean & UNSW-NB15 & 38{,}992 & 4{,}333 & 79{,}921 & 0.502 & 15.5\% \\
+Original & CIC-IDS2017 & 90{,}000 & 10{,}000 & 239{,}997 & 0.193 & 33.6\% \\
+Original & CSE-CIC-IDS2018 & 90{,}000 & 10{,}000 & 299{,}997 & 0.238 & 41.9\% \\
+Original & UNSW-NB15 & 74{,}099 & 8{,}233 & 175{,}341 & 0.681 & 24.5\% \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
 
-\begin{figure}[htbp]
-\centerline{\includegraphics[width=0.58\textwidth]{fig_fl_architecture.png}}
-\caption{Federated learning architecture.}
-\label{fig:arch}
-\end{figure}
+\subsection{Feature Tracks}
+Only nine features have a counterpart in all three schemas (Table~\ref{tab:feat9}); seven are exact counterparts and two are proxies with different direction or units. Because a local model must be applied to other clients' data, all methods in one experiment use the same input. \textbf{F9} uses the nine shared features. \textbf{F76P} uses the 76-feature CIC layout with zeros in the 67 CIC-only positions for UNSW flows and adds a client indicator (1 for CIC, 0 for UNSW). \textbf{F76} is F76P without the indicator.
 
-\subsection{Model, Metrics, and Claims}
-All clients use an identical lightweight multilayer perceptron ($d{\to}128{\to}64{\to}1$ with ReLU
-hidden units, sigmoid output, binary cross-entropy loss), trained with mini-batch SGD (batch 256,
-learning rate 0.003) for five local epochs per round over 100 rounds; $d$ is 9 (far) or 76 (near).
-This shallow MLP is a deliberate \emph{controlled backbone} rather than a performance-maximizing
-choice. A small model keeps the per-round payload tiny (about 76.8~KB per client), which is essential
-for a cross-silo deployment and is itself the object of the R4 overhead measurement; it also isolates the
-effects we study---aggregation (FedAvg vs FedProx), non-IID degree, cross-domain transfer, and the
-adversarial decision-score shift---from the confounding training dynamics of large, high-capacity
-models, such as latent-representation overfitting, whose behavior under federated aggregation is
-harder to attribute. Because the architecture is held fixed and identical across all clients and
-scenarios, any measured difference is attributable to the factor under test rather than to
-model capacity. The primary metric is the Matthews correlation coefficient (MCC), reliable under
-class imbalance; we
-also report recall and attack success rate (ASR), the share of attacks detected before a perturbation
-that evade detection afterwards. We verify six claims: R1 FedAvg vs FedProx; R2 non-IID impact
-(Dirichlet $\alpha$ sweep); R3 cross-dataset feasibility; R4 communication and execution overhead; R5 evasion (FGSM, PGD, JSMA,
-evaluated in feature space as an upper-bound vulnerability analysis rather than packet-level wire
-transmission); and R6 adversarial training as a defense. We use five seeds $\{13,42,101,202,303\}$ for R3/R5/R6 and
-the near-domain runs, and three seeds for R1/R2, reporting mean and 95\% confidence interval. The data
-partition is fixed, so variation reflects training randomness only.
+The nine features were audited in our earlier work by comparing per-feature medians and 99th percentiles between the extractors after known unit corrections. Three of them need care. \emph{Duration} measures the same quantity but in microseconds (CIC) versus seconds (UNSW); we do not convert units, and client-specific standardization of the signed logarithm removes a constant scale factor only approximately, because $\log(1+x)$ is close to $\log x$ only for large values and many UNSW durations are below one second. \emph{src\_load} is a byte rate in both tools, but over both directions in CIC (bytes per second) and the forward direction in UNSW (bits per second). \emph{dst\_load} measures different quantities (backward packets per second in CIC, backward bits per second in UNSW). Track F9 therefore contains two proxy features whose semantics are not equivalent; we did not repeat the experiments without them (a seven-feature track), so the effect of these two features on the F9 results is unknown. The 76-feature tracks share the same nine core features and inherit this caveat for the UNSW client.
 
-Two training setups are used. R1--R6 and the ablations of the baseline-setup results (Section~\ref{sec:baseline}) were run first,
-with the baseline setup described above (z-score, SGD). Because a probe (Section~\ref{sec:probe}) showed that
-this setup underfits, we repeated the main comparison with a stronger setup (a signed logarithmic transform
-before z-score and Adam with learning rate $10^{-3}$; Section~\ref{sec:reval}) and tested its sensitivity to
-the training budget (Section~\ref{sec:budget}). Every result is labeled with its setup.
+\begin{table}[htbp]
+\caption{The nine shared features. Seven are exact counterparts; two are proxies. No unit conversion is applied.}
+\label{tab:feat9}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|l|l|l|l|}
+\hline
+\textbf{Feature} & \textbf{CICFlowMeter} & \textbf{UNSW (Argus/Bro)} & \textbf{Units (CIC / UNSW)} & \textbf{Status} \\
+\hline
+duration & Flow Duration & dur & $\mu$s / s & exact (unit factor $10^{-6}$) \\
+fwd\_pkts & Tot Fwd Pkts & spkts & packets & exact \\
+bwd\_pkts & Tot Bwd Pkts & dpkts & packets & exact \\
+fwd\_bytes & TotLen Fwd Pkts & sbytes & bytes & exact \\
+bwd\_bytes & TotLen Bwd Pkts & dbytes & bytes & exact \\
+fwd\_mean & Fwd Pkt Len Mean & smean & bytes & exact \\
+bwd\_mean & Bwd Pkt Len Mean & dmean & bytes & exact \\
+src\_load & Flow Byts/s & sload & bidirectional B/s / forward bit/s & proxy \\
+dst\_load & Bwd Pkts/s & dload & packets/s / bit/s & proxy \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
 
-\subsection{Consistent-Normalization Evaluation Protocol}
-A central methodological point is how test data is normalized. In the EC2 federated runs, z-score
-statistics are fit per client on its own training split and never shared; to be consistent, each
-client's test set is normalized with its owner's training statistics, and results are reported per
-client and on the union of both test sets. This is the \emph{consistent-normalization} protocol. For contrast we
-also report a \emph{pooled} evaluation, where all test data is normalized with statistics pooled
-across clients; this is internally inconsistent with how the federated model was trained and does not
-preserve statistic privacy. The centralized baseline is reported with both pooled and per-domain
-(local) normalization, to separate the effect of normalization from the effect of federation. As we
-show next, failing to state the evaluation protocol can make the same federated model look like a
-failure.
+\subsection{Model, Training, and Budget}
+All methods use the same multilayer perceptron ($d\to128\to64\to1$, ReLU, sigmoid output, binary cross-entropy). Inputs are transformed with a signed logarithm and standardized with each client's own training statistics, and models are trained with Adam \cite{b34} (learning rate $10^{-3}$, batch 256). Federated methods run 30 rounds of one local epoch; local-only models are trained for 30 epochs on each client and the centralized model for 30 epochs on the pooled training data. We call this budget matched because every method passes over each client's training data 30 times; on clean data all methods process 5.87 million samples and perform 22{,}980 (federated and local-only) or 22{,}920 (centralized) optimizer updates. The optimization paths still differ, because federated updates run in parallel and are averaged and Adam moments are reset each round. All models share the initialization of a given seed, and we use five seeds $\{13, 42, 101, 202, 303\}$; partitions are fixed, so the seeds capture training randomness only. Per-seed results are provided in the supplementary files.
 
-We stress what this protocol does \emph{not} do. It addresses consistency between how a model is trained
-and how its test data is normalized; it is not a check for leakage between training and test data. Each
-dataset is split at random into training and test partitions, duplicate flows were not removed, no
-time-based split was used, and we did not check for overlap between CIC-IDS2017 and CSE-CIC-IDS2018 or
-audit label quality. Within-dataset figures may therefore be optimistic (Section~\ref{sec:discuss}).
+This setup was fixed before the three-client study, using preliminary two-client experiments (supplementary material). A backbone probe with one seed showed that a plain z-score with SGD underfits, whereas the signed logarithm with Adam brings the MLP within 0.025 MCC of a gradient-boosted tree. The probe was evaluated on in-domain test partitions that are the same CIC2017, CIC2018, and UNSW test partitions used here (before cleaning), so the choice of preprocessing and optimizer is not independent of the test data. Within the three-client study no setting was tuned on test data: the architecture, learning rate, batch size, number of rounds, and the threshold of 0.5 were fixed in advance and not varied, and the only data-driven choices (the FedProx coefficient and Local-best) used the validation split. Under that stronger setup, centralized training exceeded FedAvg by 0.11 to 0.16 MCC on two-client pairs, and the gap persisted with 100 rounds of five local epochs. An earlier baseline setup had suggested that FL matches centralized training, but its training budgets were unequal (FedAvg processed up to 25 times more samples than the centralized model) and its models were undertrained.
 
-Likewise, the union test set consists of held-out flows from the two networks that took part in training. It measures how well one model serves several known networks, not generalization to a network that did not participate in training; we do not evaluate that case.
+\subsection{Compared Methods}
+\textbf{Local-only} trains one model per client and applies the same model, without retraining, to the pooled test set; \textbf{Local-best} is the local model with the highest pooled validation MCC. \textbf{Local-routed} applies each client's local model to that client's traffic and computes MCC over the combined predictions. When the local model of client $m$ is applied to the data of another client $t$, the data are normalized with the training statistics of $t$, that is, the statistics available at the site where the model runs, not those of $m$; on the zero-padded tracks a model trained at UNSW receives zeros in the CIC-only positions and the indicator keeps the value of its training client. In the two-client experiments (supplementary material) we also tested the owner's statistics; the federated model exceeded the best local-only model under both choices (by 0.110 to 0.255 MCC with the tested client's statistics and 0.065 to 0.314 with the owner's, the smallest margin being borderline), so the choice does not reverse the comparison there; only the first choice is used in this study. \textbf{FedAvg} \cite{b31} averages client models by data size. \textbf{FedProx} \cite{b32} adds a proximal term with $\mu\in\{0.01,0.1\}$ chosen by pooled validation MCC. \textbf{FedPer} \cite{b33} keeps the first layer local and averages the rest; on the pooled test set each flow uses the first layer of its own client. \textbf{Centralized} trains on the union of the training data and is a reference that violates the privacy goal. Table~\ref{tab:cat} groups the methods. Global federated models are the main focus because they need no client identity at inference; FedPer and Local-routed use client identity and are comparable only with each other, and we do not claim that FedPer yields a single model usable without client identity.
 
-\section{Results}
+\begin{table}[htbp]
+\caption{Categories of the compared methods.}
+\label{tab:cat}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|l|l|l|l|}
+\hline
+\textbf{Method} & \textbf{Category} & \textbf{Single model} & \textbf{Client identity at inference} & \textbf{Raw data shared} \\
+\hline
+FedAvg & Global federated model (main focus) & yes & no & no \\
+FedProx & Global federated model (main focus) & yes & no & no \\
+FedPer & Personalized federated (additional comparison) & no (local first layer) & yes & no \\
+Local-only (one local model on all clients) & Non-federated baseline & yes & no & no \\
+Local-routed & Non-federated baseline & no (three models) & yes & no \\
+Centralized & Non-federated reference & yes & no & yes \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Metrics and System Architecture}
+\label{sec:metrics}
+The primary metric is the pooled MCC \cite{b37}, computed from the summed confusion matrices of the three test sets at threshold 0.5; it is not the mean of per-client MCCs. Because the pooled MCC weights clients by test size, we also report the balanced pooled MCC (equal client weights) as a secondary measure and the minimum per-client MCC as a risk indicator. Differences are paired over seeds with 95\% confidence intervals from the $t$ distribution; the three contrasts among federated methods (RQ2) use Holm adjustment. The analysis plan, including all decision thresholds, was written before the runs.
+
+All methods, including FedAvg, FedProx, centralized training, and the local-only models, use client-specific normalization at training and test time. The system evaluated for FedAvg, FedProx, and centralized training is therefore \emph{client-specific preprocessing plus a shared global model}: client $k$ computes $z=(\mathrm{sign}(x)\log(1+|x|)-\mu_k)/\sigma_k$ with its own training statistics $(\mu_k,\sigma_k)$, and the global model $f_\theta$ is applied to $z$. Only $\theta$ is exchanged. The global model is therefore not a detector that can be installed on any network unchanged: a new client must compute its own statistics, which needs only unlabeled traffic, but we did not test whether the model then works on a client that did not take part in training, whether statistics from traffic with an unknown attack share are stable, or whether threshold calibration is needed. The pooled test set contains held-out flows of the three participating networks only. In the shared-normalization variant (Section~\ref{sec:norm}), the statistics are aggregated from per-client counts, sums, and sums of squares without exchanging raw data.
+
+\section{Main Results}
 \label{sec:results}
 
-We first examine the backbone and training configuration (Section~\ref{sec:probe}). The main results use the resulting strong setup (Sections~\ref{sec:reval}--\ref{sec:strong}). The baseline-setup results (z-score, SGD, 100 rounds of five local epochs) follow as a reference and sensitivity analysis (Section~\ref{sec:baseline}). Adversarial robustness (Section~\ref{sec:adv}) is a secondary observation measured on the baseline model, and Section~\ref{sec:overhead} reports communication and execution overhead.
-
-\subsection{Backbone Sensitivity Probe}
-\label{sec:probe}
-Section~\ref{sec:discuss} notes that a gradient-boosted tree reaches a much higher in-domain MCC than our
-local-only MLP. To test whether the MLP is simply undertrained, we trained the same MLP within a single
-client, without federation, under five settings on the four clients at nine features (one seed), and
-compared it with a gradient-boosted tree (Table~\ref{tab:probe}). The baseline setting reproduces the
-earlier local-only values (0.644 and 0.594 on CIC2017 and CIC2018, against 0.645 and 0.592). Longer SGD
-training adds 0.01--0.07 and Adam adds 0.08--0.21. A signed logarithmic transform of the heavy-tailed
-flow features before standardization adds a further 0.02--0.27, and a deeper network adds at most 0.01.
-With the transform and Adam, the MLP comes within 0.025 of the tree on every client. The weakness of the
-baseline is therefore one of preprocessing and optimization rather than of model capacity or feature
-information. The baseline-setup results (Section~\ref{sec:baseline}) use the baseline setting (z-score, SGD); Sections~\ref{sec:reval} and~\ref{sec:budget} repeat the main comparisons under the stronger setting. Absolute MCC values, and the size of several effects, differ between the two settings.
+\subsection{Pooled Performance (RQ1 and RQ2)}
+Table~\ref{tab:main} and Fig.~\ref{fig:pooled} report the pooled MCC. A single local model fails on the pooled test set: the best one reaches 0.517 (F9), 0.356 (F76P), and 0.331 (F76). FedAvg exceeds it by 0.111 (95\% CI 0.075 to 0.147) with F9 and 0.389 (95\% CI 0.373 to 0.404) with F76P (Table~\ref{tab:contr}).
 
 \begin{table}[htbp]
-\caption{In-domain MCC of the MLP under five training settings and of a gradient-boosted tree (nine
-features, one seed, no federation). S0: z-score, SGD, 100 epochs; S1: S0 with 300 epochs; S2: z-score,
-Adam; S3: signed log transform, Adam; S4: S3 with a deeper network.}
-\label{tab:probe}
+\caption{Pooled test MCC over the three clients (mean $\pm$ half-width of the 95\% CI over five seeds).}
+\label{tab:main}
 \begin{center}
-\footnotesize
-\begin{tabular}{|l|l|c|c|c|c|c|c|}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|c|c|c|c|c|c|}
 \hline
-\textbf{Pair} & \textbf{Client} & \textbf{S0} & \textbf{S1} & \textbf{S2} & \textbf{S3} & \textbf{S4} & \textbf{Tree} \\
+\textbf{Method} & \multicolumn{3}{c|}{\textbf{Clean data (primary)}} & \multicolumn{3}{c|}{\textbf{Original data}} \\
 \hline
-Far  & CIC     & 0.537 & 0.604 & 0.634 & 0.902 & 0.903 & 0.911 \\
-Far  & UNSW    & 0.662 & 0.705 & 0.749 & 0.771 & 0.778 & 0.789 \\
-Near & CIC2017 & 0.644 & 0.655 & 0.857 & 0.935 & 0.934 & 0.956 \\
-Near & CIC2018 & 0.594 & 0.630 & 0.677 & 0.828 & 0.836 & 0.842 \\
+ & F9 & F76P & F76 & F9 & F76P & F76 \\
 \hline
-\end{tabular}
-\end{center}
-\end{table}
-
-\subsection{Re-Validation Under the Strong Setup}
-\label{sec:reval}
-We repeated the three conditions (near-76, near-9, and far-9) under the strong setup of
-Section~\ref{sec:probe}: a signed logarithmic transform followed by z-score with each client's own training
-statistics, Adam (learning rate $10^{-3}$), 30 rounds of one local epoch, and the same MLP
-($d{\to}128{\to}64{\to}1$). Near-9 uses exactly the flows of near-76 restricted to nine features. Each condition
-has two clients with up to 100,000 training flows each, evaluated on the held-out sets (capped at 300,000
-flows per client), over five seeds $\{13,42,101,202,303\}$. We compare FedAvg and FedProx ($\mu{=}0.01$ and
-$0.1$) with local-only models, centralized MLPs (30 and 60 epochs, with pooled statistics and with each
-client's own statistics), and a centralized gradient-boosted tree (without per-site standardization) as a
-reference learner. A local-only model applied to the other client's data is evaluated in two ways: with the
-statistics of the client being tested (``site'') or with the statistics of the model's owner (``own'').
-Table~\ref{tab:reval} reports the union-test MCC.
-
-\begin{table}[htbp]
-\caption{Strong-setup re-validation: union-test MCC (mean $\pm$ 95\% CI, five seeds). ``Site'': each
-client's test set normalized with its own training statistics; ``pooled'': statistics pooled over both
-clients; ``own'': statistics of the model's owner.}
-\label{tab:reval}
-\begin{center}
-\footnotesize
-\begin{tabular}{|l|c|c|c|}
-\hline
-\textbf{Method} & \textbf{Near-76} & \textbf{Near-9} & \textbf{Far-9} \\
-\hline
-Local-only [client 1], site & $0.474 \pm 0.027$ & $0.459 \pm 0.047$ & $0.335 \pm 0.040$ \\
-Local-only [client 1], own & $0.588 \pm 0.040$ & $0.469 \pm 0.061$ & $0.375 \pm 0.048$ \\
-Local-only [client 2], site & $0.551 \pm 0.084$ & $0.599 \pm 0.015$ & $0.448 \pm 0.180$ \\
-Local-only [client 2], own & $0.500 \pm 0.064$ & $0.644 \pm 0.036$ & $0.232 \pm 0.189$ \\
-FedAvg, site & $0.807 \pm 0.038$ & $0.709 \pm 0.073$ & $0.711 \pm 0.080$ \\
-FedAvg, pooled & $0.717 \pm 0.050$ & $0.722 \pm 0.049$ & $-0.110 \pm 0.104$ \\
-FedProx $\mu{=}0.01$, site & $0.843 \pm 0.056$ & $0.719 \pm 0.079$ & $0.773 \pm 0.034$ \\
-FedProx $\mu{=}0.1$, site & $0.869 \pm 0.018$ & $0.754 \pm 0.098$ & $0.771 \pm 0.041$ \\
-Centralized, pooled, 30 epochs & $0.918 \pm 0.001$ & $0.861 \pm 0.004$ & $0.863 \pm 0.014$ \\
-Centralized, pooled, 60 epochs & $0.921 \pm 0.003$ & $0.867 \pm 0.002$ & $0.866 \pm 0.009$ \\
-Centralized, own statistics, site & $0.921 \pm 0.002$ & $0.872 \pm 0.003$ & $0.868 \pm 0.005$ \\
-Centralized, own statistics, pooled & $0.778 \pm 0.077$ & $0.751 \pm 0.023$ & $-0.152 \pm 0.094$ \\
-Gradient-boosted tree, centralized & $0.933 \pm 0.001$ & $0.875 \pm 0.001$ & $0.884 \pm 0.001$ \\
-\hline
-\end{tabular}
-\end{center}
-\end{table}
-
-Five observations follow; every difference is a paired difference over seeds with a 95\% CI unless stated.
-First, federated models exceed the best local-only model: by 0.255 (0.179--0.332), 0.110 (0.040--0.181), and
-0.254 (0.046--0.463) in near-76, near-9, and far-9 when local-only models are evaluated with the tested
-client's own statistics, and by 0.220 (0.172--0.268), 0.065 ($-$0.001 to $+$0.131), and 0.314 (0.239--0.388)
-when they keep their owner's statistics; the near-9 margin is therefore small and borderline in the second
-case. Second, centralized training exceeds FedAvg by 0.114 (0.076--0.152), 0.158 (0.085--0.231), and 0.155
-(0.075--0.235) against the 60-epoch model (the 30-epoch model gives 0.111, 0.152, and 0.152), so the
-baseline-setup result that FL matches centralized training does not hold for a well-trained centralized model;
-the budget analysis below shows that more rounds do not close this gap. Third, consistent normalization
-matters mostly across extractors: FedAvg with site statistics exceeds the pooled evaluation by 0.820
-(0.692--0.948) in far-9, by 0.091 (0.048--0.133) in near-76, and by $-$0.013 ($-$0.124 to $+$0.099) in near-9;
-a centralized model trained with local statistics collapses in the same way when evaluated with pooled
-statistics in far-9 (0.868 to $-$0.152). Fourth, near-76 exceeds near-9 by 0.098 (0.025--0.170, Welch), and
-near-9 does not exceed far-9 ($-$0.002, $-$0.092 to $+$0.089), so a shared extractor gives no advantage at
-equal features and feature richness helps modestly. Fifth, FedProx helps inconsistently: $\mu{=}0.1$ exceeds
-FedAvg by 0.062 (0.015--0.108) in near-76 but not significantly in near-9 (0.045, $-$0.107 to $+$0.197) or
-far-9 (0.061, $-$0.044 to $+$0.165), and $\mu{=}0.01$ helps significantly only in far-9 (0.063,
-0.004--0.122). The centralized tree exceeds the federated MLP by 0.126 (0.087--0.164), 0.166 (0.094--0.239),
-and 0.173 (0.093--0.254), and is within 0.02 of the centralized MLP (0.933 against 0.921 in near-76), so it is
-the federated MLP, not the model family, that lags.
-
-\subsection{Training-Budget Sensitivity}
-\label{sec:budget}
-The gap to centralized training in Section~\ref{sec:reval} could simply reflect that FedAvg was trained for
-few rounds. We therefore ran FedAvg for 100 rounds with five local epochs per round (the budget of the
-baseline setup) and with one, recording the union MCC at rounds 10, 30, 60, and 100 for the same conditions,
-seeds, and preprocessing, and compared it with a centralized model trained for 60 epochs.
-Table~\ref{tab:budget} gives the results.
-
-\begin{table}[htbp]
-\caption{Federated training budget: union-test MCC at four checkpoints (mean $\pm$ 95\% CI, five seeds).
-E5 and E1 are five and one local epochs per round; the last column is the centralized model (60 epochs).}
-\label{tab:budget}
-\begin{center}
-\footnotesize
-\begin{tabular}{|l|c|c|c|c|c|}
-\hline
-\textbf{Condition, setting} & \textbf{Round 10} & \textbf{Round 30} & \textbf{Round 60} & \textbf{Round 100} & \textbf{Centralized} \\
-\hline
-Near-76, E5 & $0.766 \pm 0.037$ & $0.764 \pm 0.049$ & $0.780 \pm 0.029$ & $0.778 \pm 0.040$ & $0.923 \pm 0.001$ \\
-Near-76, E1 & $0.796 \pm 0.016$ & $0.812 \pm 0.010$ & $0.804 \pm 0.039$ & $0.823 \pm 0.016$ & $0.923 \pm 0.001$ \\
-Near-9, E5 & $0.648 \pm 0.060$ & $0.708 \pm 0.087$ & $0.738 \pm 0.049$ & $0.757 \pm 0.042$ & $0.868 \pm 0.001$ \\
-Near-9, E1 & $0.694 \pm 0.088$ & $0.760 \pm 0.039$ & $0.754 \pm 0.027$ & $0.784 \pm 0.065$ & $0.868 \pm 0.001$ \\
-Far-9, E5 & $0.553 \pm 0.112$ & $0.664 \pm 0.111$ & $0.677 \pm 0.096$ & $0.633 \pm 0.107$ & $0.872 \pm 0.010$ \\
-Far-9, E1 & $0.686 \pm 0.076$ & $0.717 \pm 0.073$ & $0.766 \pm 0.027$ & $0.744 \pm 0.066$ & $0.872 \pm 0.010$ \\
-\hline
-\end{tabular}
-\end{center}
-\end{table}
-
-Three observations follow. First, the gap persists at the largest budget: at round 100, FedAvg with five local
-epochs is below the centralized model by 0.144 (0.105--0.184), 0.111 (0.068--0.153), and 0.239 (0.132--0.346)
-in near-76, near-9, and far-9, and with one local epoch by 0.100 (0.084--0.115), 0.084 (0.018--0.149), and
-0.128 (0.064--0.192). Second, the federated MLPs had converged by round 30: the change from round 30 to
-round 100 lies between $-$0.032 and $+$0.049, and no interval excludes zero (for example, E1 in near-76:
-$+$0.011, $-$0.002 to $+$0.024). Third, more local epochs do not help: E5 is below E1 at round 100 in all three
-conditions, significantly so in near-76 ($-$0.045, $-$0.087 to $-$0.002), and in far-9 E5 declines from 0.677
-at round 60 to 0.633 at round 100, which is consistent with client drift (we did not test this explanation
-directly). The loss relative to centralized training is not spread evenly. With one local epoch at round 100
-(centralized values from the run of Section~\ref{sec:reval}, same seeds), the first client of the near pairs
-loses 0.008 (near-76) and 0.012 (near-9) MCC while the second loses 0.163 and 0.134, whereas both clients of
-far-9 lose about 0.12.
-
-\subsection{Three-Client Check}
-\label{sec:strong}
-As a complementary check with a third client, we ran a smaller federated experiment under the stronger setting: a signed logarithmic transform
-followed by z-score with each client's own training statistics, Adam (learning rate $10^{-3}$), 30 rounds
-of one local epoch, and the same MLP ($d{\to}128{\to}64{\to}1$). It uses three clients, CIC-IDS2017 and
-CSE-CIC-IDS2018 (76 features) and UNSW-NB15 (nine features), five seeds $\{42,13,101,202,303\}$, and
-reports MCC on each client's own test set, averaged over the three clients. This differs from the
-union-set results above (different metric, three clients, different optimizer), so the numbers are not
-directly comparable to Tables~\ref{tab:nearres} and~\ref{tab:ablate}. Two input views are used: the
-nine-feature intersection, and a zero-padded view in which UNSW inputs are padded with zeros to 76
-features plus one indicator input that equals 1 for the CIC clients and 0 for UNSW.
-Table~\ref{tab:strong} reports the results.
-
-\begin{table}[htbp]
-\caption{Strong-setup check: MCC on each client's own test set (five seeds). The first column is the
-three-client mean with 95\% CI.}
-\label{tab:strong}
-\begin{center}
-\footnotesize
-\begin{tabular}{|l|c|c|c|c|}
-\hline
-\textbf{Method} & \textbf{Mean (95\% CI)} & \textbf{CIC2017} & \textbf{CIC2018} & \textbf{UNSW} \\
-\hline
-Local-only (own features) & 0.870 (0.866--0.874) & 0.970 & 0.883 & 0.757 \\
-Centralized (zero-padded) & 0.864 (0.857--0.872) & 0.969 & 0.881 & 0.743 \\
-FedAvg, 9-feature intersection & 0.608 (0.530--0.685) & 0.894 & 0.600 & 0.329 \\
-FedAvg, zero-padded & 0.769 (0.742--0.796) & 0.947 & 0.701 & 0.660 \\
-FedPer (first layer local) & 0.840 (0.829--0.851) & 0.977 & 0.883 & 0.660 \\
-FedProx, 9-feature intersection & 0.653 (0.541--0.765) & 0.874 & 0.637 & 0.448 \\
-FedProx, zero-padded & 0.811 (0.792--0.830) & 0.943 & 0.787 & 0.704 \\
-\hline
-\end{tabular}
-\end{center}
-\end{table}
-
-Four observations follow. First, local-only models are as accurate as centralized training on each
-client's own test set (0.870 against 0.864), and no federated method exceeds local-only (the best,
-FedPer, reaches 0.840). Second, centralized training exceeds zero-padded FedAvg by 0.095 (95\% CI
-0.062--0.129), the opposite of the baseline-setup result in Section~\ref{sec:ablate}; FedPer is 0.024
-below centralized training. Third, FedProx exceeds FedAvg on zero-padded inputs by 0.042 (0.020--0.064),
-so the R1 conclusion that FedProx does not help does not carry over to this setting. Fourth, zero-padding
-to 76 features beats the nine-feature intersection by 0.161 (0.109--0.214), and the nine-feature
-federation is unstable on UNSW (MCC 0.10--0.52 across seeds, standard deviation 0.200, against 0.011 when
-zero-padded). This comparison adds the extra CIC features and the indicator input together, so it does
-not separate feature richness from the ability to tell clients apart. A further variant that averaged
-the weights of the extra features only over the clients that own them gave no gain over zero-padding
-(difference $-$0.005, 95\% CI $-$0.026 to $+$0.016) and is not pursued here. This check uses three
-clients, one MLP configuration, and per-client test sets; it does not measure transfer to a client's
-unseen domain.
-
-\subsection{Baseline-Setup Results: Reference and Sensitivity Analysis}
-\label{sec:baseline}
-This subsection reports the baseline setup, which was run first. Its absolute levels are lower than under the strong setup, and the comparison with centralized training reverses (Section~\ref{sec:reval}). We keep it because the normalization, feature-richness, and class-balance analyses were run under it.
-
-\subsubsection{Far-Domain Verification (R1--R3)}
-Table~\ref{tab:results} summarizes the six claims in the far-domain configuration; R4 is reported in Section~\ref{sec:overhead} and R5 and R6 in Section~\ref{sec:adv}.
-
-\begin{table}[htbp]
-\caption{Far-domain verification of six FL-NIDS claims (baseline setup).}
-\label{tab:results}
-\begin{center}
-\footnotesize
-\begin{tabular}{|l|l|c|}
-\hline
-\textbf{Claim} & \textbf{Our lab result} & \textbf{Holds?} \\
-\hline
-R1 FedProx$>$FedAvg & 0.572 vs.\ 0.571, n.s. & No \\
-R2 non-IID harms FL & CIC drops; UNSW flat & Domain dep. \\
-R3 cross-dataset hard & fed.\ 0.65 vs.\ cen.\ 0.62 & No \\
-R4 comm.\ cost & 300 KB, 16 s / round & --- \\
-R5 evasion & ASR 0.91 at budget 0.1 & Yes \\
-R6 adv.\ training & CIC up; UNSW breaks & Domain dep. \\
-\hline
-\end{tabular}
-\end{center}
-\end{table}
-
-\textit{R1 (FedProx vs FedAvg): does not hold.} FedAvg and FedProx are statistically
-indistinguishable (MCC 0.572 vs 0.571), both converging in 7--11 rounds (baseline setup; under the stronger setup FedProx helps inconsistently, Section~\ref{sec:reval}).
-
-\textit{R2 (non-IID impact): domain dependent.} On Client-CIC, MCC is stable at high $\alpha$ and
-falls to 0.387 at $\alpha{=}0.1$ with a large standard deviation; on Client-UNSW it stays flat or
-rises. The CIC mean is driven by a single run: at $\alpha{=}0.1$ two of three seeds score 0.57--0.59 and
-one collapses to MCC 0 (a degenerate model that predicts a single class). A follow-up that swapped the
-attack ratios (CIC raised to 55\%, UNSW lowered to 17\%, same protocol, three seeds) did not reproduce
-the asymmetry as a difference in mean decline: the drop from $\alpha{=}100$ to $\alpha{=}0.1$ was 0.07
-for CIC at 55\% and 0.02 for UNSW at 17\%. Collapsed runs (MCC below 0.1) occurred only at the low
-attack ratio (3 of 24 runs versus 0 of 24; Fisher $p{=}0.23$), which is suggestive but not significant
-with three seeds. We therefore report the CIC--UNSW asymmetry as an observation of occasional collapse
-under extreme non-IID, and we do not establish the attack ratio as its cause.
-
-\textit{R3 (cross-dataset FL is hard): does not hold under a consistent protocol.} Under the
-consistent-normalization protocol the federated model reaches a union-test MCC of $0.647 \pm 0.020$ (five seeds;
-CIC 0.533, UNSW 0.610). A centralized model reaches $0.565 \pm 0.028$ (pooled norm) and
-$0.616 \pm 0.012$ (per-domain norm), so at matched normalization the federated model is slightly but
-consistently better (difference $+0.031$, Welch $p{=}0.009$). Single-network (local-only) models fail
-to transfer: trained on CIC they reach $0.226$ on the union set, trained on UNSW only $0.010$.
-Crucially, the same federated model evaluated with pooled statistics inconsistent with its training
-falls to $0.229 \pm 0.228$, erratic across seeds---an evaluation artifact, not a model failure (Fig.~\ref{fig:results}). Under the stronger setup the comparison with centralized training reverses (Section~\ref{sec:reval}).
-
-\begin{figure}[htbp]
-\centerline{\includegraphics[width=0.75\textwidth]{fig_results.png}}
-\caption{Far-domain: (a) non-IID impact differs by domain (R2); (b) cross-dataset FL on the union test
-set (R3). Error bars: standard deviation (a), 95\% CI (b).}
-\label{fig:results}
-\end{figure}
-
-\subsubsection{Near-Domain Pair: Shared Extractor, Richer Features}
-When both clients share an extractor (CIC-IDS2017 and CSE-CIC-IDS2018, 76 features), the feature space
-is far richer and the attack ratios are similar (19.3\% vs 23.8\%), unlike the far-domain case
-(16.9\% vs 55.1\%). Table~\ref{tab:near} reports the partitions and Table~\ref{tab:nearres} the
-results, with the same consistent-normalization protocol.
-
-\begin{table}[htbp]
-\caption{Near-domain partitions (CICFlowMeter 2017 vs 2018, 76 features).}
-\label{tab:near}
-\begin{center}
-\footnotesize
-\begin{tabular}{|l|c|c|c|}
-\hline
-\textbf{Client (split)} & \textbf{Total} & \textbf{Attack} & \textbf{Ratio} \\
-\hline
-CIC2017 (train) & 100{,}000 & 19{,}261 & 0.193 \\
-CIC2017 (test)  & 239{,}997 & 46{,}226 & 0.193 \\
-CIC2018 (train) & 100{,}000 & 23{,}829 & 0.238 \\
-CIC2018 (test)  & 299{,}997 & 71{,}487 & 0.238 \\
-\hline
-\end{tabular}
-\end{center}
-\end{table}
-
-The federated model reaches a union-test MCC of $0.851 \pm 0.010$, above the far-domain value (0.647;
-Section~\ref{sec:ablate} shows this gap is not due to domain proximity) and slightly above the
-centralized baseline (0.828), while local-only models again fail to
-transfer (0.433 and 0.598 on the union set, despite about 0.86 on their own domain). The same
-federated model under a pooled evaluation falls to 0.536---the normalization artifact reappears.
-Fig.~\ref{fig:near}(a) visualizes this. On non-IID, Fig.~\ref{fig:near}(b) shows both datasets stay
-stable down to $\alpha{=}0.5$ and then fall at $\alpha{\leq}0.1$, with variance exploding at the
-extreme; the effect is more uniform across datasets than in far-domain.
-
-\begin{table}[htbp]
-\caption{Near-domain union-test MCC (mean $\pm$ 95\% CI, five seeds).}
-\label{tab:nearres}
-\begin{center}
-\footnotesize
-\begin{tabular}{|l|c|c|c|}
-\hline
-\textbf{Model} & \textbf{Union} & \textbf{CIC2017} & \textbf{CIC2018} \\
-\hline
-Federated (local norm) & $\mathbf{0.851 \pm 0.010}$ & 0.895 & 0.821 \\
-Centralized (pooled norm) & $0.828 \pm 0.017$ & 0.847 & 0.815 \\
-Centralized (local norm) & $0.572 \pm 0.122$ & 0.806 & 0.421 \\
-Local-only [CIC2017] & $0.433 \pm 0.085$ & 0.865 & 0.076 \\
-Local-only [CIC2018] & $0.598 \pm 0.025$ & 0.047 & 0.837 \\
-Federated (pooled eval) & $0.536 \pm 0.038$ & 0.732 & 0.380 \\
+\multicolumn{7}{|l|}{\textit{Non-federated baselines}} \\ \hline
+Local-only, CIC2017 model & 0.376 $\pm$ 0.053 & 0.356 $\pm$ 0.025 & 0.331 $\pm$ 0.053 & 0.284 $\pm$ 0.037 & 0.290 $\pm$ 0.034 & 0.278 $\pm$ 0.058 \\
+Local-only, CIC2018 model & 0.517 $\pm$ 0.022 & 0.305 $\pm$ 0.079 & 0.266 $\pm$ 0.032 & 0.352 $\pm$ 0.073 & 0.298 $\pm$ 0.055 & 0.291 $\pm$ 0.105 \\
+Local-only, UNSW model & 0.024 $\pm$ 0.048 & 0.026 $\pm$ 0.069 & 0.013 $\pm$ 0.020 & 0.281 $\pm$ 0.138 & 0.315 $\pm$ 0.079 & 0.317 $\pm$ 0.098 \\
+Local-only, best single model & 0.517 $\pm$ 0.022 & 0.356 $\pm$ 0.025 & 0.331 $\pm$ 0.053 & 0.281 $\pm$ 0.138 & 0.315 $\pm$ 0.079 & 0.317 $\pm$ 0.098 \\
+Local-routed (each client its own model) & 0.832 $\pm$ 0.005 & 0.856 $\pm$ 0.006 & 0.857 $\pm$ 0.003 & 0.864 $\pm$ 0.003 & 0.891 $\pm$ 0.005 & 0.892 $\pm$ 0.005 \\
+Centralized & 0.825 $\pm$ 0.015 & 0.850 $\pm$ 0.013 & 0.851 $\pm$ 0.014 & 0.861 $\pm$ 0.004 & 0.892 $\pm$ 0.002 & 0.894 $\pm$ 0.003 \\ \hline
+\multicolumn{7}{|l|}{\textit{Global federated models (main focus)}} \\ \hline
+FedAvg & 0.628 $\pm$ 0.023 & 0.744 $\pm$ 0.017 & 0.762 $\pm$ 0.015 & 0.640 $\pm$ 0.116 & 0.786 $\pm$ 0.010 & 0.802 $\pm$ 0.015 \\
+FedProx ($\mu$ by validation) & 0.639 $\pm$ 0.010 & 0.778 $\pm$ 0.034 & 0.780 $\pm$ 0.015 & 0.756 $\pm$ 0.046 & 0.835 $\pm$ 0.015 & 0.835 $\pm$ 0.014 \\ \hline
+\multicolumn{7}{|l|}{\textit{Personalized federated (uses client identity)}} \\ \hline
+FedPer (client-routed) & 0.820 $\pm$ 0.015 & 0.819 $\pm$ 0.013 & 0.818 $\pm$ 0.016 & 0.848 $\pm$ 0.008 & 0.866 $\pm$ 0.012 & 0.864 $\pm$ 0.010 \\
 \hline
 \end{tabular}
 \end{center}
 \end{table}
 
 \begin{figure}[htbp]
-\centerline{\includegraphics[width=0.72\textwidth]{fig_neardomain.png}}
-\caption{Near-domain: (a) federated vs centralized vs local-only on the union test set; (b) non-IID
-impact (MCC vs Dirichlet concentration). Error bars: 95\% CI (a), standard deviation (b).}
-\label{fig:near}
+\centerline{\includegraphics[width=0.95\textwidth]{fig_threenode_pooled.png}}
+\caption{Pooled MCC on clean data for the three feature tracks (mean over five seeds; error bars: 95\% CI).}
+\label{fig:pooled}
 \end{figure}
 
-\subsubsection{Feature-Controlled Ablation}
-\label{sec:ablate}
-The near-domain pair reaches a higher MCC than the far-domain pair, but the two pairs differ in both
-domain and feature count (76 vs 9). To separate the two factors we rerun the near-domain federation
-using only the nine features that define the far-domain space (the same column names after alias
-matching); every other setting is identical: model, FedAvg, 100 rounds, five seeds, and the
-consistent-normalization protocol. Table~\ref{tab:ablate} reports the result.
+When each client uses its own local model on its own traffic, however, the pooled MCC is 0.832, 0.856, and 0.857, indistinguishable from centralized training (difference $-$0.008 (95\% CI $-$0.021 to 0.006) for F9 and $-$0.006 (95\% CI $-$0.020 to 0.009) for F76P). FedAvg is below Local-routed by 0.204 (95\% CI 0.176 to 0.231) (F9) and 0.112 (95\% CI 0.097 to 0.127) (F76P), and FedProx by 0.078 (95\% CI 0.039 to 0.118) (F76P). Federation therefore beats a local model only when that model is applied to networks it never saw. The same pattern holds on the original data (Table~\ref{tab:main}, right).
 
 \begin{table}[htbp]
-\caption{Feature-controlled ablation: union-test MCC (mean $\pm$ 95\% CI, five seeds). Local-only: the
-two single-client models.}
-\label{tab:ablate}
+\caption{Paired differences in pooled MCC on clean data: mean [95\% CI] over five seeds. The three contrasts among federated methods use Holm adjustment in the text.}
+\label{tab:contr}
 \begin{center}
-\footnotesize
-\begin{tabular}{|l|c|c|c|c|}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|l|c|c|c|}
 \hline
-\textbf{Pair} & \textbf{Feat.} & \textbf{Federated} & \textbf{Central.} & \textbf{Local-only} \\
+\textbf{RQ} & \textbf{Contrast} & \textbf{F9} & \textbf{F76P} & \textbf{F76} \\
 \hline
-Near (2017+2018) & 76 & $0.851 \pm 0.010$ & $0.828 \pm 0.017$ & 0.433 / 0.598 \\
-Near (2017+2018) & 9  & $0.537 \pm 0.022$ & $0.435 \pm 0.012$ & 0.444 / 0.430 \\
-Far (2018+UNSW)  & 9  & $0.647 \pm 0.020$ & $0.565 \pm 0.028$ & 0.226 / 0.010 \\
-Far, UNSW at 17\% & 9 & $0.614 \pm 0.002$ & -- & -- \\
+RQ1 & FedAvg $-$ Local-best & 0.111 [0.075, 0.147] & 0.389 [0.373, 0.404] & 0.431 [0.391, 0.472] \\
+RQ1 & FedAvg $-$ Local-routed & $-$0.204 [$-$0.231, $-$0.176] & $-$0.112 [$-$0.127, $-$0.097] & $-$0.095 [$-$0.110, $-$0.080] \\
+RQ1 & FedProx $-$ Local-routed & $-$0.193 [$-$0.206, $-$0.181] & $-$0.078 [$-$0.118, $-$0.039] & $-$0.077 [$-$0.090, $-$0.064] \\
+RQ1 & FedPer $-$ Local-routed & $-$0.013 [$-$0.025, $-$0.001] & $-$0.038 [$-$0.052, $-$0.023] & $-$0.039 [$-$0.054, $-$0.024] \\
+RQ1 & Centralized $-$ Local-routed & $-$0.008 [$-$0.021, 0.006] & $-$0.006 [$-$0.020, 0.009] & $-$0.006 [$-$0.021, 0.009] \\
+RQ2 & FedProx $-$ FedAvg & 0.010 [$-$0.017, 0.038] & 0.034 [$-$0.009, 0.076] & 0.018 [0.005, 0.031] \\
+RQ2 & Centralized $-$ FedAvg & 0.196 [0.169, 0.223] & 0.106 [0.096, 0.117] & 0.089 [0.069, 0.108] \\
+RQ2 & Centralized $-$ FedProx & 0.186 [0.165, 0.207] & 0.073 [0.037, 0.109] & 0.071 [0.049, 0.092] \\
+RQ2 & FedPer $-$ FedAvg & 0.191 [0.159, 0.223] & 0.074 [0.059, 0.090] & 0.056 [0.046, 0.065] \\
+RQ2 & Centralized $-$ FedPer & 0.005 [$-$0.015, 0.026] & 0.032 [0.025, 0.039] & 0.033 [0.017, 0.048] \\
 \hline
 \end{tabular}
 \end{center}
 \end{table}
 
-Reducing the near-domain pair from 76 to 9 features lowers the federated union MCC from 0.851 to
-$0.537 \pm 0.022$ (Welch $p<10^{-7}$ over five seeds). At the same nine features the near-domain pair
-is \emph{below} the far-domain pair (0.537 vs 0.647, $p<10^{-5}$). Feature richness therefore explains
-the $0.65{\to}0.85$ gap, whereas domain proximity, as measured by a shared extractor, does not. Federation keeps its advantage at nine features: it exceeds centralized training (0.435 with pooled and 0.372 with local normalization) and both local-only models (0.444 and 0.430); the comparison with centralized training reverses under the stronger setup (Section~\ref{sec:reval}). The pairs also differ in class
-balance: UNSW-NB15 is attack-majority (55.1\%). To test whether this explains the far-domain advantage, we
-reran the far-domain federation in simulation with UNSW resampled to 17\% attacks (train and test), close
-to the near-domain pair (last row of Table~\ref{tab:ablate}). The union MCC fell only from 0.647 to
-$0.614 \pm 0.002$ ($-0.033$, $p{=}0.01$), which accounts for about 30\% of the 0.11 gap to the
-near-domain pair at nine features. The remaining 0.077 ($p<10^{-3}$) is not explained by the attack
-ratio. Nor is it explained by within-dataset separability: a per-client gradient-boosted tree separates
-attacks from benign flows almost equally well on every client at nine features (AUC 0.957--0.998; UNSW
-0.983 against 0.998 and 0.957 on the two near-domain clients), so the gap remains unexplained. Per
-client, the lower UNSW ratio even raised CIC (0.533 to 0.610), so a partner's class balance affects the
-other client.
+Among global federated models (RQ2), FedProx improves on FedAvg by 0.010 (F9), 0.034 (F76P), and 0.018 (F76); only the last is significant after Holm adjustment. Centralized training remains above FedAvg by 0.196, 0.106, and 0.089. FedPer is 0.191 (95\% CI 0.159 to 0.223) above FedAvg with F9 and within 0.032 of centralized training with F76P, but only because its first layer belongs to the client; it is not a single global model.
 
-To replace the near/far labels with a measurement, we computed the mean per-feature Wasserstein-1
-distance between the two clients' training sets (winsorized at the 1st--99th percentile and standardized
-with pooled statistics). At the same nine features the far-domain pair is about twice as distant as the
-near-domain pair (0.455 against 0.235; 0.205 with 76 features), yet the far-domain federation scores
-higher. Measured distance therefore does not predict federated quality here. A domain classifier
-separates every pair almost perfectly (AUC 0.978--1.000), so even the near-domain pair is far from
-identically distributed and this statistic does not discriminate between pairs.
+\subsection{Per-Client Performance (RQ4)}
+Pooled MCC hides the weak client (Table~\ref{tab:pernode}, Fig.~\ref{fig:pernode}). Under FedAvg the UNSW client reaches only 0.256 (F9) and 0.456 (F76P), and under FedProx 0.260 and 0.508, against 0.662 for its own local model. Because UNSW is a small share of the pooled test set, the balanced pooled MCC of FedAvg (0.513 and 0.662) is well below its pooled MCC (0.628 and 0.744). Centralized training reaches 0.646 at UNSW with F76P and FedPer 0.548; the CIC clients lose little under any method. The pooled MCC can look good while one client is poor because it is computed from the summed confusion matrices: the CIC clients contribute 84.5\% of the clean pooled test flows, so their true and false positives dominate the totals, and UNSW (15.5\% of the flows) has a different attack rate (0.502 against 0.136 and 0.171). A model that is strong on the CIC clients and weak on UNSW therefore still obtains a high pooled MCC. UNSW is also the hardest client in isolation: even its own local model reaches only 0.662 (F9), below the CIC local models (0.960 and 0.814).
 
-\subsection{Adversarial Robustness Under the Baseline Model}
-\label{sec:adv}
-These results come from the baseline model (MCC 0.647), not the strong setup, and are a secondary observation. We did not repeat them under the strong setup.
+\begin{table}[htbp]
+\caption{Per-client MCC on each client's own test set (clean data, mean of five seeds), minimum client MCC, balanced pooled MCC (equal client weights), and pooled MCC.}
+\label{tab:pernode}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|c|c|c|c|c|c|}
+\hline
+\textbf{Method} & \textbf{CIC2017} & \textbf{CIC2018} & \textbf{UNSW} & \textbf{Min. client} & \textbf{Balanced pooled} & \textbf{Pooled} \\
+\hline
+\multicolumn{7}{|l|}{\textit{Track F9}} \\ \hline
+Local-routed (each client its own model) & 0.960 & 0.814 & 0.662 & 0.662 & 0.797 & 0.832 \\
+Centralized & 0.955 & 0.807 & 0.651 & 0.651 & 0.788 & 0.825 \\
+FedAvg & 0.872 & 0.709 & 0.256 & 0.256 & 0.513 & 0.628 \\
+FedProx ($\mu$ by validation) & 0.866 & 0.729 & 0.260 & 0.260 & 0.523 & 0.639 \\
+FedPer (client-routed) & 0.962 & 0.799 & 0.635 & 0.635 & 0.781 & 0.820 \\ \hline
+\multicolumn{7}{|l|}{\textit{Track F76P}} \\ \hline
+Local-routed (each client its own model) & 0.982 & 0.861 & 0.659 & 0.659 & 0.811 & 0.856 \\
+Centralized & 0.981 & 0.860 & 0.646 & 0.646 & 0.802 & 0.850 \\
+FedAvg & 0.950 & 0.778 & 0.456 & 0.456 & 0.662 & 0.744 \\
+FedProx ($\mu$ by validation) & 0.942 & 0.812 & 0.508 & 0.508 & 0.708 & 0.778 \\
+FedPer (client-routed) & 0.983 & 0.860 & 0.548 & 0.548 & 0.745 & 0.819 \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
 
-\textit{R5 (evasion): holds.} We state the threat model explicitly: the attack operates in the
-tabular flow-feature space under a white-box assumption, and perturbations are clipped per feature to
-its 1st--99th training percentile but are \emph{not} constrained to preserve cross-feature protocol
-consistency (for example, changing flow duration without re-deriving the corresponding byte and packet
-counts). Our ASR is therefore a measure of \emph{feature-space vulnerability as a worst-case upper
-bound}, not of packet-level deliverability; we do not claim the perturbed flows could be transmitted
-on the wire. This framing is intentional: it isolates how fragile the learned decision surface is,
-independent of the engineering effort an attacker would need to realize such a flow. On a healthy base
-(recall 0.61, MCC 0.647), at $\epsilon{=}0.1$ ASR reaches 0.89 (FGSM) and 0.91 (PGD); for
-$\epsilon{\geq}0.2$ ASR is at least 0.98 and MCC turns negative. JSMA, changing only two features, is
-weaker (ASR 0.37--0.91).
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=0.85\textwidth]{fig_threenode_pernode.png}}
+\caption{MCC on each client's own test set, clean data (mean over five seeds; error bars: 95\% CI).}
+\label{fig:pernode}
+\end{figure}
 
-\textit{R6 (adversarial training): domain dependent.} On CIC it helps (MCC under PGD 0.149$\to$0.500,
-ASR 0.74$\to$0.13), but on UNSW the clean MCC drops from 0.610 to 0.170 and recall from 0.70 to 0.10.
-We examine this in Section~\ref{sec:discuss}.
+\section{Analysis}
+\label{sec:analysis}
 
-\subsection{Communication and Execution Overhead}
-\label{sec:overhead}
-Each client upload is 76.8~KB, so aggregator traffic is about
-300~KB per round; 100 rounds take about 27 minutes (about 16 seconds per round including S3 sync). We did not measure financial cost.
+\subsection{Feature Heterogeneity (RQ3)}
+Zero-padding the CIC-only features raises FedAvg by 0.116 (95\% CI 0.082 to 0.150) and FedProx by 0.139 (95\% CI 0.103 to 0.175) relative to the nine shared features, helps centralized training only slightly (0.026), and does not change FedPer ($-$0.001) (Table~\ref{tab:feat}). Removing the explicit indicator has no measurable effect (FedAvg, F76P minus F76: $-$0.018 (95\% CI $-$0.041 to 0.005)). This does not show that the gain comes from the extra features rather than from recognizing the client: in F76 the UNSW flows are still exactly zero in 67 positions, so the input still reveals the client implicitly, and we cannot separate the two effects. With only the nine shared features FedAvg is also unstable at UNSW.
 
+\begin{table}[htbp]
+\caption{Effect of the feature track on pooled MCC (clean data): mean difference [95\% CI] over five seeds.}
+\label{tab:feat}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Method} & \textbf{F76P $-$ F9} & \textbf{F76 $-$ F9} & \textbf{F76P $-$ F76} \\
+\hline
+FedAvg & 0.116 [0.082, 0.150] & 0.134 [0.113, 0.155] & $-$0.018 [$-$0.041, 0.005] \\
+FedProx & 0.139 [0.103, 0.175] & 0.141 [0.119, 0.163] & $-$0.002 [$-$0.026, 0.021] \\
+FedPer & $-$0.001 [$-$0.023, 0.020] & $-$0.002 [$-$0.031, 0.028] & 0.000 [$-$0.016, 0.017] \\
+Centralized & 0.026 [0.013, 0.039] & 0.026 [0.014, 0.038] & $-$0.000 [$-$0.004, 0.003] \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
 
-\section{Discussion and Threats to Validity}
+\subsection{Normalization (RQ3)}
+\label{sec:norm}
+Shared statistics are not better than client-specific statistics (Table~\ref{tab:norm}): the pooled MCC of FedAvg changes by $-$0.020 (95\% CI $-$0.082 to 0.042) with F9 and $-$0.044 (95\% CI $-$0.121 to 0.034) with F76P. Models depend on the statistics they were trained with: testing a locally trained FedAvg model with shared statistics changes the pooled MCC by $-$0.354 (95\% CI $-$0.395 to $-$0.312) (F9), and the centralized model shows the same mismatch penalty. The gap between centralized training and FedAvg is similar under both normalizations (0.196 and 0.209 with F9), so normalization does not cause it.
+
+\begin{table}[htbp]
+\caption{Normalization contrasts in pooled MCC (clean data): mean difference [95\% CI] over five seeds.}
+\label{tab:norm}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Contrast} & \textbf{F9} & \textbf{F76P} \\
+\hline
+FedAvg: shared $-$ local normalization & $-$0.020 [$-$0.082, 0.042] & $-$0.044 [$-$0.121, 0.034] \\
+Centralized: shared $-$ local normalization & $-$0.007 [$-$0.015, $-$0.000] & $-$0.010 [$-$0.015, $-$0.006] \\
+FedAvg trained with local statistics: tested with shared $-$ with local & $-$0.354 [$-$0.395, $-$0.312] & $-$0.179 [$-$0.249, $-$0.110] \\
+FedAvg trained with shared statistics: tested with local $-$ with shared & $-$0.168 [$-$0.286, $-$0.049] & $-$0.115 [$-$0.185, $-$0.044] \\
+Centralized $-$ FedAvg, local normalization & 0.196 [0.169, 0.223] & 0.106 [0.096, 0.117] \\
+Centralized $-$ FedAvg, shared normalization & 0.209 [0.136, 0.281] & 0.140 [0.072, 0.207] \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Duplication and Sensitivity}
+\label{sec:dup}
+\textit{Cross-client duplicate audit.} We checked, for every ordered pair of clients, how many test flows are identical to a training flow of another client, on the nine shared features for all pairs and on 76 features for the CIC pair. On clean data, 4.16\% (CIC2017), 3.98\% (CIC2018), and 0\% (UNSW) of test flows match another client's training data on the nine features (3.43\% of the pooled test set), below the 5\% materiality threshold fixed beforehand. UNSW has no match with either CIC client, so cross-client leakage cannot explain the weak UNSW results. On 76 features cross-client matches are negligible (0.05\% and 0.03\%), so only track F9 is exposed. Many matches are collisions of the nine-feature representation rather than identical flows: the matched flows are mostly benign and their labels often disagree (for CIC2017 test against CIC2018 training, 43\% same label, 13\% different, and 44\% mixed). On the original data the threshold is exceeded (5.47\% and 14.23\%), so original-data results, especially for F9, are likely optimistic.
+
+\textit{Sensitivity analysis.} We retrained the F9 models on clean data with identical code, seeds, data, and budget (the pooled MCC reproduced the main run exactly for all 55 method--seed pairs) and evaluated them after removing test flows identical to another client's training data (499{,}186 of 516{,}932 flows) or to any client's training data (466{,}141). No method changed by more than the pre-set 0.02 (largest change +0.016, FedAvg), and eight of nine key contrasts kept their sign and significance. The exception is FedPer versus Local-routed with F9, which becomes indistinguishable from zero ($-$0.012, 95\% CI $-$0.025 to 0.001); with F76P FedPer remains below Local-routed.
+
+\section{Discussion}
 \label{sec:discuss}
 
-\subsection{What Governs Cross-Dataset FL Quality}
-Across both setups, the feature-controlled ablation, the budget analysis, and the three-client check, five
-lessons emerge; each is stated with the setup under which it was measured. (i) Federation beats single-network
-models: on the union test set federated models exceed the best local-only model in every condition under both
-setups (strong setup: $+$0.255, $+$0.110, and $+$0.254 MCC in near-76, near-9, and far-9,
-Section~\ref{sec:reval}); the margin is small and borderline for near-9 when the local-only model keeps its own
-normalization statistics ($+$0.065, 95\% CI $-$0.001 to $+$0.131). (ii) Federation has a price relative to
-centralized training. The baseline setup suggested that FL matched or exceeded centralized training, but its
-centralized models were undertrained (Section~\ref{sec:probe}). Under the strong setup, centralized training
-exceeds FedAvg by 0.11 to 0.16 MCC; the gap is not closed by more rounds (0.08 to 0.13 in the best case, with
-one local epoch, Section~\ref{sec:budget}), more local epochs make it worse, and in the near pairs the loss falls
-mostly on the second client. We therefore do not claim that federation matches centralized training. (iii) The
-effect of normalization consistency depends on preprocessing and on the extractors. With baseline
-preprocessing, an inconsistent pooled evaluation lowered MCC from 0.65 to 0.23 (far) and from 0.85 to 0.54
-(near); under the strong setup the drop remains large across extractors (0.711 to $-$0.110) but is small within
-one extractor (0.091 in near-76) and absent at nine features (near-9). The claim that cross-dataset FL is hard
-\cite{b5} therefore cannot be assessed without stating the normalization protocol and a matched baseline.
-(iv) A shared extractor did not help: at nine features the shared-extractor pair is not better than the
-different-extractor pair (lower under the baseline setup, $-$0.002 with 95\% CI $-$0.092 to $+$0.089 under the
-strong setup). Feature richness helps modestly: moving from nine to 76 features raises the union MCC by 0.31
-under the baseline setup but only by 0.098 (95\% CI 0.025--0.170) under the strong setup. (v) The size of every
-effect depends on the training setup, and the adversarial results (R5, R6) were measured only under the
-baseline setup.
+\subsection{Interpretation and Implications}
+\textbf{When does FL help?} On these data each client has enough labeled data and is tested on its own distribution, so a local model routed by client is as good as centralized training. FL helps only against the weak alternative of one local model applied to all networks. The case for FL therefore rests on situations that our pooled test set does not cover, such as a client with few labels or a new network; this is a hypothesis we did not test.
 
-We also tested whether a simple index of the mismatch between each client's statistics and the pooled
-statistics (mean shift plus scale shift) predicts the MCC drop under inconsistent normalization. It did
-not (Spearman $\rho{=}0.54$ over six clients, below the 0.89 needed for significance at $n{=}6$), so the
-size of the artifact cannot be forecast from simple moments, and the protocol has to be fixed by
-construction rather than corrected afterwards.
+\textbf{Why does the global model fail at UNSW?} UNSW differs from the CIC clients in extractor (only nine aligned features, two of them proxies), in the train--test class-prior shift of its official split, and in size (smaller aggregation weight). We cannot separate these factors, and the fixed threshold of 0.5 may also contribute.
 
-We therefore do not claim that FL improves as domains get closer. Our data cannot isolate a pure
-domain-proximity effect: equalizing the attack ratio closes only about 30\% of the remaining gap, and the
-pairs still differ in dataset difficulty. A
-cleaner test would use pairs with the same extractor, the same feature set, and matched difficulty, for
-example datasets re-extracted with one standardized flow exporter; we leave this to future work.
+\textbf{Deployment.} (i) If each organization detects its own traffic and has enough labels, local models suffice on these data. (ii) If one detector without client identity is required, FedAvg or FedProx with zero-padding is the best option we tested, but it stays below centralized training and sacrifices the most different client; per-client and balanced MCC should be monitored, not only pooled MCC. (iii) Client-specific preprocessing is part of the deployed system (Section~\ref{sec:metrics}). (iv) For model selection that protects the weakest client, future work could maximize pooled MCC subject to $\mathrm{MCC}_k\ge\tau$ for every client $k$, with $\tau$ fixed methodologically before seeing test results.
 
-\subsection{Adversarial Training Under the Baseline Model: A Hypothesis}
-R6 is domain dependent, and we examined its mechanism by comparing decision-score distributions of the clean
-and adversarially trained models over five seeds (Fig.~\ref{fig:advdeg}). Adversarial training shifts
-the global decision score uniformly toward ``attack,'' which helps CIC but harms UNSW because the two
-domains start from different points. On CIC the mean attack score rises from 0.534 to 0.751, pushing
-attacks past the 0.5 threshold and raising recall from 0.48 to 0.91. On UNSW the mean attack score
-instead \emph{falls} from 0.687 to 0.325, crossing the threshold the other way, so recall collapses
-from 0.70 to 0.10 and the fraction of flows flagged as attacks drops from 0.49 to 0.07. A plausible reason is that FGSM examples from both clients are aggregated into one global model via
-FedAvg while each client uses its own local z-score, so the direction that improves CIC may oppose the
-one UNSW needs, and the global model may favor CIC, whose attacks are harder to detect. The degradation is therefore not random instability: it is consistent across seeds and coincides with the
-score shift above. We interpret it as a \emph{cross-domain update-direction conflict under a static,
-uniform defense}, but we have not tested this explanation by ablation (for example, adversarial training
-applied to only one client, or varied adversarial ratio and budget), so it remains a hypothesis
-supported by the score distributions rather than a demonstrated cause.
-
-\begin{figure}[htbp]
-\centerline{\includegraphics[width=0.72\textwidth]{fig_unsw_degradation.png}}
-\caption{Decision-score distributions (benign vs attack), clean vs adversarially trained, per domain.
-After adversarial training the UNSW attack scores shift below the 0.5 threshold and are no longer
-detected.}
-\label{fig:advdeg}
-\end{figure}
-
-\subsection{Threats to Validity}
-First, we measure whether the \emph{direction} of a claim holds on a uniform testbed, not an exact
-replication, so absolute differences from the original papers are expected. Second, the scope is
-intentionally narrow: two datasets per configuration and two clients, with three seeds for R1/R2 and
-five for the rest; the confidence intervals capture training randomness only, since the partition is
-fixed. The decision-score explanation of the UNSW degradation is based on one dataset pair and should
-be tested on more pairs. Third, normalization and the evaluation protocol strongly affect results, and
-the EC2 (per-client z-score) and simulation (shared global z-score for R1/R2) figures should not be
-compared directly. Fourth, the adversarial experiments act on the tabular flow-feature space, not raw
-packets, and this is a deliberate scoping choice rather than an oversight: perturbations are clipped
-to the 1st--99th percentile of each feature but do not enforce cross-feature protocol or functional
-constraints (for instance, byte, packet, and duration relationships), so a perturbed flow need not be
-physically realizable on a real network. We therefore interpret the results as a feature-space,
-worst-case robustness baseline under a white-box threat model, deliberately separate from
-packet-level deliverability; demonstrating that such perturbations can be realized as sendable traffic
-is a distinct problem we do not address. Finally, ASR is computed only over attacks detected before
-the perturbation and is not comparable across models with different recall.
-Fifth, we deliberately fix a single shallow MLP as a controlled backbone (Section~\ref{sec:setup}), so
-our findings characterize federated behavior at a fixed, low model capacity; whether the cross-domain
-performance gap and the adversarial decision-score shift persist under deeper architectures (for
-example 1D-CNN or transformer encoders) is not established here and is left to future work, which
-would separate model-capacity limits from genuinely federated effects. The gap to simpler learners is
-large: at nine features a per-client gradient-boosted tree reaches an in-domain MCC of 0.84--0.95 on
-the two near-domain clients, versus 0.59--0.65 for the local-only MLP. Section~\ref{sec:probe} shows
-that this gap is mostly a preprocessing and optimizer effect rather than a capacity or information limit:
-a signed log transform and Adam bring the same MLP within 0.025 of the tree. The federated results of the baseline setup (Section~\ref{sec:baseline}) and all adversarial experiments (R5, R6) use the
-weaker baseline setting. The re-validation of Section~\ref{sec:reval}, the budget analysis of
-Section~\ref{sec:budget}, and the three-client check of Section~\ref{sec:strong} use the stronger setting and
-reverse some baseline conclusions (centralized training versus FedAvg, the size of the feature effect, and the
-size of the normalization artifact). Whether the evasion vulnerability (R5) and the one-sided effect of
-adversarial training (R6) persist for the stronger model has not been tested. Sixth, the data split is random
-within each dataset, duplicate flows were not removed, no time-based split was used, overlap between
-CIC-IDS2017 and CSE-CIC-IDS2018 was not checked, and label quality was not audited, so within-dataset figures
-may be optimistic. Seventh, the reported $p$-values are uncorrected for multiple comparisons, and R1/R2 use
-only three seeds. Eighth, the stronger-setup experiments use one MLP configuration and two clients per
-condition; the budget analysis shows that training rounds are not the cause of the gap to centralized
-training, but personalization and other federated optimizers were not explored beyond FedProx. Ninth, the union test set contains held-out flows of the training networks, so our results do not show generalization to an unseen network.
-
-\subsection{Research Directions}
-The most pressing directions are standardized normalization and evaluation protocols for cross-dataset FL, including de-duplicated and time-based splits; domain-aware evasion defenses instead of static adversarial training; re-validation of the adversarial results (R5, R6) under the stronger setting; personalization and drift-aware aggregation to narrow the gap to centralized training, motivated by the loss that concentrates on one client; semantic-aware feature alignment (which we pursue separately); and validation at
-a client and traffic scale closer to production, including IoT traffic domains.
+\subsection{Limitations}
+\begin{itemize}
+\item Three clients and one small MLP; other architectures and aggregators (e.g., SCAFFOLD) were not tested.
+\item The training setup (preprocessing and optimizer) was chosen with a one-seed probe on the same test partitions before cleaning; within the three-client study only $\mu$ and the local baseline were chosen, on a validation split.
+\item The pooled test set covers participating networks only; transfer to a new network and few-label clients were not evaluated.
+\item FedPer and Local-routed use client identity at inference; the zero-padded tracks reveal client identity implicitly.
+\item Splits differ between clients (random 70/30 for CIC, official partition with prior shift for UNSW); two of nine shared features are proxies, units are not converted, and a seven-feature track without the proxies was not run.
+\item Five seeds were used; more seeds would narrow the intervals but were not run.
+\item Duplicates are exact matches only; near-duplicates, temporal splits, and label quality were not examined.
+\item Intervals over five seeds capture training randomness only; only the three RQ2 contrasts are adjusted for multiple comparisons.
+\item We compare methods re-run on our data; MCC values reported by other studies are not comparable.
+\end{itemize}
 
 \section{Conclusion}
-We measured what cross-dataset federated learning achieves for network intrusion detection and what it costs,
-on two dataset pairs, with a consistent-normalization evaluation protocol, a feature-controlled ablation, and
-a re-validation under a stronger training setup. Federated learning does not collapse: it beats
-single-network models by a wide margin on the union test set under both setups, although the margin over the
-best local-only model is small and borderline for the same-extractor pair at nine features when local-only
-models keep their own statistics. It does cost accuracy: under the stronger setup centralized training
-exceeds FedAvg by 0.08 to 0.24 MCC, more rounds do not close the gap, more local epochs widen it, and in the
-same-extractor pair the loss falls mostly on the second client; the earlier impression that FL matches
-centralized training came from undertrained centralized baselines. How test data is normalized changes the
-measured performance strongly across extractors and little within one, so protocols must be stated. A shared
-extractor did not make federation easier, and feature richness helped only modestly. Under the baseline model,
-a healthy detector is highly vulnerable to evasion (ASR 0.91 at budget 0.1) and adversarial training helped
-one domain while breaking the other, coinciding with a uniform shift of the global decision score, although we
-have not shown that shift to be the cause and did not repeat these experiments with the stronger model. Communication and execution overhead is small (about 300 KB and 16 seconds per round for two clients); we did not measure financial cost. The contribution is evidence and protocol rather than a new method. The most important next steps are to repeat the adversarial experiments
-under the stronger setup, to test personalization and drift-aware aggregation against the gap to centralized
-training, and to add leakage checks (deduplication and time-based splits). Scripts and cloud configurations
-are provided for reproducibility.
+We compared local, federated, and centralized learning for network intrusion detection over three heterogeneous clients, with pooled MCC as the primary metric. \textbf{RQ1:} FL is far better than a single local model on the pooled data but not better than local models deployed at their own clients, which match centralized training. \textbf{RQ2:} among global federated models FedProx is at most marginally better than FedAvg, and centralized training remains clearly above both; FedPer comes closest to centralized training but uses client identity. \textbf{RQ3:} zero-padding the CIC-only features helps FedAvg and FedProx, although we cannot separate extra information from implicit client identification; shared normalization is not better than client-specific normalization, and models depend on the statistics they were trained with. \textbf{RQ4:} pooled MCC masks the UNSW client, which is the weakest under global models, so per-client and balanced metrics should accompany it. Our results do not show that any of the models generalizes to a network that did not take part in the federation; all evaluations use held-out flows of the three participating clients. The contribution is evidence and an evaluation protocol, not a new method.
+
+\section*{Data and Code Availability}
+The datasets are public \cite{b35,b36}. Scripts, notebooks, configurations, and result files are available from the authors and will be released in a public repository upon publication.
+
+\section*{Declaration of Generative AI and AI-Assisted Technologies}
+During the preparation of this work the authors used AI-assisted tools for code drafting, language editing, and restructuring of the manuscript. All experiments were run by the authors, all numbers come from these runs, and the authors reviewed and take full responsibility for the content.
 
 \begin{thebibliography}{00}
 \bibitem{b1} A. Khraisat, A. Alazab, S. Singh, T. Jan, and A. Gomez Jr., ``Survey on Federated Learning for Intrusion Detection System: Concept, Architectures, Aggregation Strategies, Challenges, and Future Directions,'' \textit{ACM Computing Surveys}, vol. 57, no. 1, pp. 1--38, 2024, doi: 10.1145/3687124.
+\bibitem{b31} B. McMahan, E. Moore, D. Ramage, S. Hampson, and B. A. y Arcas, ``Communication-Efficient Learning of Deep Networks from Decentralized Data,'' in \textit{Proc. 20th Int. Conf. Artificial Intelligence and Statistics (AISTATS)}, PMLR vol. 54, 2017, pp. 1273--1282.
 \bibitem{b2} J. L. Hern\'andez-Ramos \textit{et al.}, ``Intrusion Detection Based on Federated Learning: A Systematic Review,'' \textit{ACM Computing Surveys}, vol. 57, no. 12, pp. 1--65, 2025, doi: 10.1145/3731596.
 \bibitem{b3} A. A. Wardana and P. Sukarno, ``Taxonomy and Survey of Collaborative Intrusion Detection System using Federated Learning,'' \textit{ACM Computing Surveys}, vol. 57, no. 4, pp. 1--36, 2024, doi: 10.1145/3701724.
 \bibitem{b4} E. Fedorchenko, E. Novikova, and A. Shulepov, ``Comparative Review of the Intrusion Detection Systems Based on Federated Learning: Advantages and Open Challenges,'' \textit{Algorithms}, vol. 15, no. 7, art. no. 247, 2022, doi: 10.3390/a15070247.
 \bibitem{b5} L. Lavaur, Y. Busnel, and F. Autrel, ``Demo: Highlighting the Limits of Federated Learning in Intrusion Detection,'' in \textit{Proc. 2024 IEEE 44th International Conference on Distributed Computing Systems (ICDCS)}, 2024, pp. 1416--1419, doi: 10.1109/icdcs60910.2024.00135.
-\bibitem{b6} J. Zhu, J. Yao, T. Liu, Q. Yao, J. Xu, and B. Han, ``Combating Exacerbated Heterogeneity for Robust Models in Federated Learning,'' \textit{arXiv:2303.00250}, 2023, doi: 10.48550/arXiv.2303.00250.
-\bibitem{b7} S. Saha, M. Sayed, M. M. Rahman, M. Faezipour, and S. Bhatt, ``Resilient Federated Learning for DDoS Detection with Multi-Krum Aggregation and Anomaly Detection,'' in \textit{Proc. 2025 International Conference on Smart Applications, Communications and Networking (SmartNets)}, 2025, pp. 1--6, doi: 10.1109/smartnets65254.2025.11106859.
-\bibitem{b8} S. Saini, A. Chennamaneni, and B. Sawyerr, ``A Review of the Duality of Adversarial Learning in Network Intrusion: Attacks and Countermeasures,'' \textit{arXiv:2412.13880}, 2024, doi: 10.48550/arXiv.2412.13880.
-\bibitem{b9} Y. Hu, J. Wu, G. Li, J. Li, and J. Cheng, ``Privacy-Preserving Few-Shot Traffic Detection Against Advanced Persistent Threats via Federated Meta Learning,'' \textit{IEEE Transactions on Network Science and Engineering}, vol. 11, no. 3, pp. 2549--2560, 2024, doi: 10.1109/tnse.2023.3304556.
-\bibitem{b10} O. Ceviz, S. Sen, and P. Sadioglu, ``Distributed Intrusion Detection in Dynamic Networks of UAVs using Few-Shot Federated Learning,'' \textit{arXiv:2501.13213}, 2025, doi: 10.48550/arXiv.2501.13213.
 \bibitem{b11} J. Xu, C. Li, Y. Zheng, and Z. Li, ``Entente: Cross-silo Intrusion Detection on Network Log Graphs with Federated Learning,'' \textit{arXiv:2503.14284}, 2025, doi: 10.48550/arXiv.2503.14284.
+\bibitem{b32} T. Li, A. K. Sahu, M. Zaheer, M. Sanjabi, A. Talwalkar, and V. Smith, ``Federated Optimization in Heterogeneous Networks,'' in \textit{Proc. Machine Learning and Systems (MLSys)}, vol. 2, 2020, pp. 429--450.
 \bibitem{b12} Z. Chen, N. Lv, P. Liu, Y. Fang, K. Chen, and W. Pan, ``Intrusion Detection for Wireless Edge Networks Based on Federated Learning,'' \textit{IEEE Access}, vol. 8, pp. 217463--217472, 2020, doi: 10.1109/access.2020.3041793.
 \bibitem{b13} J. Mao, Z. Wei, B. Li, R. Zhang, and L. Song, ``FedIn-NID: A Federated Learning Framework for Network Intrusion Detection in Large-Scale Heterogeneous Industrial IoT,'' \textit{IEEE Transactions on Information Forensics and Security}, vol. 20, pp. 9250--9262, 2025, doi: 10.1109/tifs.2025.3602226.
 \bibitem{b14} R. Doriguzzi-Corin and D. Siracusa, ``FLAD: Adaptive Federated Learning for DDoS attack detection,'' \textit{Computers \& Security}, vol. 137, art. no. 103597, 2024, doi: 10.1016/j.cose.2023.103597.
@@ -793,16 +404,23 @@ are provided for reproducibility.
 \bibitem{b18} M. Khalid, U. Zukaib, M. S. Al-Rakhami, and A. M. Alamri, ``FedCross-VAN: Federated Cross-Domain Behavior Alignment for VANET Intrusion Detection,'' \textit{Transactions on Emerging Telecommunications Technologies}, vol. 37, no. 1, art. no. e70309, 2025, doi: 10.1002/ett.70309.
 \bibitem{b19} S. Izadi, S. Komasi, A. Salimi, A. Rezaei, and M. Ahmadi, ``Mist-Assisted Federated Learning for Intrusion Detection in Heterogeneous IoT Networks,'' \textit{arXiv:2511.00271}, 2025, doi: 10.48550/arXiv.2511.00271.
 \bibitem{b20} M. Benkaddour, ``Enhancing Federated Learning for Privacy Preserving Intrusion Detection in IoT Networks,'' \textit{Przegl\k{a}d Elektrotechniczny}, no. 9, pp. 129--135, 2025, doi: 10.15199/48.2025.09.21.
+\bibitem{b33} M. G. Arivazhagan, V. Aggarwal, A. K. Singh, and S. Choudhary, ``Federated Learning with Personalization Layers,'' arXiv:1912.00818, 2019, doi: 10.48550/arXiv.1912.00818.
+\bibitem{b38} A. Rakotomamonjy, M. Vono, H. J. Medina Ruiz, and L. Ralaivola, ``Personalised Federated Learning On Heterogeneous Feature Spaces,'' arXiv:2301.11447, 2023, doi: 10.48550/arXiv.2301.11447.
+\bibitem{b40} L. D'Hooge, T. Wauters, B. Volckaert, and F. De Turck, ``Inter-dataset generalization strength of supervised machine learning methods for intrusion detection,'' \textit{Journal of Information Security and Applications}, vol. 54, art. no. 102564, 2020.
+\bibitem{b41} M. Cantone, C. Marrocco, and A. Bria, ``Machine Learning in Network Intrusion Detection: A Cross-Dataset Generalization Study,'' \textit{IEEE Access}, vol. 12, pp. 144491--144509, 2024.
+\bibitem{b39} M. Sarhan, S. Layeghy, and M. Portmann, ``Towards a Standard Feature Set for Network Intrusion Detection System Datasets,'' \textit{Mobile Networks and Applications}, vol. 27, no. 1, pp. 357--370, 2022.
+\bibitem{b6} J. Zhu, J. Yao, T. Liu, Q. Yao, J. Xu, and B. Han, ``Combating Exacerbated Heterogeneity for Robust Models in Federated Learning,'' \textit{arXiv:2303.00250}, 2023, doi: 10.48550/arXiv.2303.00250.
 \bibitem{b21} E. M. Ennaji, S. El Hajla, Y. Maleh, and S. Mounir, ``Adversarially robust federated deep learning models for intrusion detection in IoT,'' \textit{Indonesian Journal of Electrical Engineering and Computer Science}, vol. 37, no. 2, pp. 937--947, 2025, doi: 10.11591/ijeecs.v37.i2.pp937-947.
 \bibitem{b22} C. Gutti, K. Thumula, and P. Balbudhe, ``Federated Learning for Distributed IoT Security: A Privacy-Preserving Approach to Intrusion Detection,'' \textit{IEEE Access}, vol. 13, pp. 135863--135875, 2025, doi: 10.1109/access.2025.3592481.
 \bibitem{b23} S. K. Ghimire and S. Lodh, ``FedSecIoT: A Federated Learning Framework for Collaborative and Privacy-Preserving Botnet Detection in IoT Networks with Adversarial Robustness,'' in \textit{Proc. 2025 IEEE Silchar Subsection Conference (SILCON)}, 2025, pp. 1--6, doi: 10.1109/silcon67893.2025.11327096.
-\bibitem{b24} A. Al Mazroa, ``FORT-IDS: a federated, optimized, robust and trustworthy intrusion detection system for IIoT security,'' \textit{Scientific Reports}, vol. 16, no. 1, art. no. 1483, 2025, doi: 10.1038/s41598-025-31025-x.
-\bibitem{b25} M. Abdelaty, S. Scott-Hayward, R. Doriguzzi-Corin, and D. Siracusa, ``GADoT: GAN-based Adversarial Training for Robust DDoS Attack Detection,'' \textit{arXiv:2201.13102}, 2022, doi: 10.48550/arXiv.2201.13102.
-\bibitem{b26} H. Dadhwal, M. de Abreu, N. Parvizi, and S. Saha, ``Benchmarking the adversarial resilience of machine learning models for DDoS detection,'' \textit{Array}, vol. 29, art. no. 100664, 2026, doi: 10.1016/j.array.2025.100664.
-\bibitem{b27} I. Debicha, T. Debatty, J.-M. Dricot, and W. Mees, ``Adversarial Training for Deep Learning-based Intrusion Detection Systems,'' \textit{arXiv:2104.09852}, 2021, doi: 10.48550/arXiv.2104.09852.
 \bibitem{b28} Q. Mao \textit{et al.}, ``FeCoGraph: Label-Aware Federated Graph Contrastive Learning for Few-Shot Network Intrusion Detection,'' \textit{IEEE Transactions on Information Forensics and Security}, vol. 20, pp. 2266--2280, 2025, doi: 10.1109/tifs.2025.3541890.
 \bibitem{b29} K. Yin, J. Zhang, Z. Xia, and C. Yu, ``FedPKT: Robust Cross-Domain Few-Shot Intrusion Detection via Prototypical Knowledge Transfer,'' in \textit{Proc. 2025 5th International Conference on Computer, Internet of Things and Control Engineering (CITCE)}, 2025, pp. 65--68, doi: 10.1109/citce67565.2025.11360061.
 \bibitem{b30} K. S, V. Malathi, B. J. Lakshmi, A. V. Sriharsha, T. D. Kumar, and T. Lakshmibai, ``Federated and Explainable Intrusion Detection Systems for Large-Scale Heterogeneous Networks using Ensemble Deep Learning,'' in \textit{Proc. 2025 4th International Conference on Automation, Computing and Renewable Systems (ICACRS)}, 2025, pp. 1133--1139, doi: 10.1109/icacrs67045.2025.11324277.
+\bibitem{b9} Y. Hu, J. Wu, G. Li, J. Li, and J. Cheng, ``Privacy-Preserving Few-Shot Traffic Detection Against Advanced Persistent Threats via Federated Meta Learning,'' \textit{IEEE Transactions on Network Science and Engineering}, vol. 11, no. 3, pp. 2549--2560, 2024, doi: 10.1109/tnse.2023.3304556.
+\bibitem{b35} I. Sharafaldin, A. H. Lashkari, and A. A. Ghorbani, ``Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization,'' in \textit{Proc. Int. Conf. Information Systems Security and Privacy (ICISSP)}, 2018, pp. 108--116.
+\bibitem{b36} N. Moustafa and J. Slay, ``UNSW-NB15: A comprehensive data set for network intrusion detection systems (UNSW-NB15 network data set),'' in \textit{Proc. Military Communications and Information Systems Conf. (MilCIS)}, 2015, pp. 1--6, doi: 10.1109/MilCIS.2015.7348942.
+\bibitem{b34} D. P. Kingma and J. Ba, ``Adam: A Method for Stochastic Optimization,'' in \textit{Proc. Int. Conf. Learning Representations (ICLR)}, 2015, arXiv:1412.6980.
+\bibitem{b37} D. Chicco and G. Jurman, ``The advantages of the Matthews correlation coefficient (MCC) over F1 score and accuracy in binary classification evaluation,'' \textit{BMC Genomics}, vol. 21, art. no. 6, 2020, doi: 10.1186/s12864-019-6413-7.
 \end{thebibliography}
 
 \end{document}
