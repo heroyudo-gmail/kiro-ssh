@@ -604,6 +604,16 @@ R6 bergantung domain, dan kami menelaah mekanismenya dengan membandingkan distri
 
 ---
 
+## Ketersediaan Data dan Kode
+
+Dataset yang dipakai bersifat publik [35, 36]. Skrip, notebook, konfigurasi, dan berkas hasil tersedia dari penulis dan akan dirilis di repositori publik saat publikasi.
+
+## Pernyataan Penggunaan AI Generatif dan Teknologi Berbantuan AI
+
+Dalam penyusunan karya ini penulis memakai alat berbantuan AI untuk penyusunan awal kode, penyuntingan bahasa, dan penataan ulang naskah. Semua eksperimen dijalankan oleh penulis, semua angka berasal dari eksekusi tersebut, dan penulis telah meninjau serta bertanggung jawab penuh atas isinya.
+
+---
+
 ## Referensi
 
 [1] A. Khraisat, A. Alazab, S. Singh, T. Jan, and A. Gomez Jr., "Survey on Federated Learning for Intrusion Detection System: Concept, Architectures, Aggregation Strategies, Challenges, and Future Directions," ACM Computing Surveys, vol. 57, no. 1, pp. 1–38, 2024, doi: 10.1145/3687124.
