@@ -1,6 +1,6 @@
-# Federated Learning untuk Deteksi Intrusi Jaringan Lintas-Dataset: Evaluasi Gabungan pada Tiga Klien Heterogen
+# Federated Learning Lintas-Dataset untuk Deteksi Intrusi Jaringan: Evaluasi Model Global dan Lokal pada Klien Heterogen
 
-*(Judul versi Inggris: Federated Learning for Cross-Dataset Network Intrusion Detection: Pooled Evaluation over Three Heterogeneous Clients)*
+*(Judul versi Inggris: Cross-Dataset Federated Learning for Network Intrusion Detection: Evaluating Global and Local Models across Heterogeneous Clients)*
 
 **Penulis:** Hero Yudo Martono, Iwan Syarif, Ferry Astika Saputra
 **Afiliasi:** Politeknik Elektronika Negeri Surabaya (PENS), Surabaya, Indonesia — hero@pens.ac.id, iwanarif@pens.ac.id, ferryas@pens.ac.id
