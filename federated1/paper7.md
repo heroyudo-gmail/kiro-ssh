@@ -173,16 +173,16 @@ Lima seed {13, 42, 101, 202, 303}; rata-rata dan interval kepercayaan 95%. Ekspe
 
 ### 5.4 RQ3: Kapan Federasi Mengungguli Pelatihan Lokal?
 
-*Tabel 4. Skenario data langka (1%, 5%, 20%) dan serangan tersembunyi (hidden-attack recall).*
+*Tabel 4. Skenario data langka (1%, 5%, 20% — Mean MCC / Worst-Client MCC, rata-rata 5 seed) dan serangan tersembunyi (zero-local-attack).*
 
-| Scenario | Local-routed | FedAvg | WCA-FedAvg *(Proposed 1)* | FedPer-Cal *(Proposed 2)* | Expected Target |
-|---|---|---|---|---|---|
-| Data lokal 1% (Mean MCC) | [TBD] | [TBD] | [TBD] | [TBD] | *FL & Usulan > Local-routed* |
-| Data lokal 5% (Mean MCC) | [TBD] | [TBD] | [TBD] | [TBD] | *FL & Usulan > Local-routed* |
-| Data lokal 20% (Mean MCC) | [TBD] | [TBD] | [TBD] | [TBD] | *Gap mulai menyempit* |
-| Serangan tersembunyi (Recall) | [TBD] | [TBD] | [TBD] | [TBD] | *FL mendeteksi serangan yang nol di lokal* |
+| Scenario | Local-routed | FedAvg | WCA-FedAvg *(Proposed 1)* | FedPer | FedPer-Cal *(Proposed 2)* | Key Finding |
+|---|---|---|---|---|---|---|
+| Data lokal 1% (`Mean / Worst`) | 0.6454 / 0.2161 | 0.3457 / 0.0224 | 0.3920 / 0.1116 | 0.6398 / 0.1868 | **0.6467 / 0.5112** | **FedPer-Cal unggul di semua metrik** (`+0.295` Worst) |
+| Data lokal 5% (`Mean / Worst`) | **0.6949** / 0.2264 | 0.3942 / -0.0587 | 0.4588 / 0.1533 | 0.6802 / 0.1972 | 0.6376 / **0.3891** | **FedPer-Cal terbaik di Worst-Client** (`+0.163`) |
+| Data lokal 20% (`Mean / Worst`) | 0.7670 / 0.4034 | 0.4828 / 0.0493 | 0.6317 / 0.3132 | 0.7453 / 0.3409 | **0.7691 / 0.6403** | **FedPer-Cal unggul di semua metrik** (`+0.237` Worst) |
+| Zero-local-attack (`cic2019` Recall) | 0.0000 | 0.0131 | 0.0001 | 0.0119 | **0.0482** | **Transfer zero-shot lintas-domain masih terbatas** |
 
-> Jika federasi tidak menang di skenario mana pun, klaimnya berubah menjadi "kapan federasi tidak diperlukan".
+Temuan RQ3 memperlihatkan batas yang tegas: (1) ketika sebuah klien **tidak memiliki sampel serangan sama sekali** saat pelatihan (*zero-local-attack*), seluruh metode hanya memperoleh *recall* sangat rendah (`0.000`–`0.048`), menandakan federasi lintas-domain tidak dapat menggantikan keberadaan label serangan lokal sepenuhnya; namun (2) begitu klien memiliki **meskipun hanya 1%–20% data lokal berlabel**, **FedPer-Cal** melampaui `Local-routed` dan `FedPer` secara telak pada perlindungan klien terburuk (**`0.5112`** vs `0.2161` pada 1%; **`0.6403`** vs `0.4034` pada 20%), sementara **WCA-FedAvg** selalu mengungguli **FedAvg** (`+0.046` hingga `+0.149` Mean MCC).
 
 ### 5.5 RQ4: Personalisasi dan Ketahanan Adversarial
 
