@@ -44,10 +44,10 @@ Tidak dipakai: R1 (FedProx = FedAvg, setup lemah), R2 sweep non-IID sebagai klai
 
 Setup default: signed-log + z-score per klien, Adam, 30 ronde x 1 epoch, MLP 128-64 (setup kuat). Setup dasar dilaporkan hanya sebagai pembanding.
 
-Klien: 2017 (CIC-IDS2017, 76 fitur), 2018 (CSE-CIC-IDS2018, 76 fitur), dan 15 (UNSW-NB15, 9 fitur terpetakan dari 42 fitur asli). 5 seed, CI 95%.
+Klien: **4 node** — `2017` (CIC-IDS2017, 76 fitur), `2018` (CSE-CIC-IDS2018, 76 fitur), `2019` (CIC-DDoS2019, 76 fitur, split waktu `01-12` vs `03-11`), dan `15` (UNSW-NB15, 9 fitur selaras dari 42 fitur asli). 5 seed, CI 95%.
 
-Protokol pengukuran — **4 Metrik MCC (mengukur 4 sisi yang berbeda dari rumus baku MCC, dengan $K=3$ dan *confusion matrix* $\mathbf{C}_k$ serta jumlah uji $N_k$):**
-1. **Mean MCC:** $\frac{1}{K}\sum_{k=1}^{K}\text{MCC}(\mathbf{C}_k)$ — rata-rata aritmetika 3 node dengan hak suara setara 1:1:1 (sudut pandang organisasi/node).
+Protokol pengukuran — **4 Metrik MCC (mengukur 4 sisi yang berbeda dari rumus baku MCC, dengan $K=4$ dan *confusion matrix* $\mathbf{C}_k$ serta jumlah uji $N_k$):**
+1. **Mean MCC:** $\frac{1}{K}\sum_{k=1}^{K}\text{MCC}(\mathbf{C}_k)$ — rata-rata aritmetika 4 node dengan hak suara setara 1:1:1:1 (sudut pandang organisasi/node).
 2. **Worst-Client MCC:** $\min_{k}\text{MCC}(\mathbf{C}_k)$ — skor node terlemah sebagai batas aman keadilan (*fairness* / minimax).
 3. **Balanced Pooled MCC:** $\text{MCC}(\sum_{k=1}^{K}\mathbf{C}_k / N_k)$ — performa gabungan seluruh jaringan setelah menormalkan porsi *confusion matrix* tiap node agar seimbang.
 4. **Pooled MCC:** $\text{MCC}(\sum_{k=1}^{K}\mathbf{C}_k)$ — performa gabungan murni per *flow* (diagnostik pembanding studi FL konvensional, karena didominasi klien berdata besar).
@@ -87,36 +87,44 @@ Biaya (RQ5): bytes per ronde dan detik per ronde untuk tiap strategi, pada EC2 y
 
 Validitas: dedup flow, cek overlap CIC2017/CIC2018, split waktu bila ada timestamp, koreksi Holm.
 
-## 5. Kerangka naskah
-1. Abstract
-2. Introduction (masalah heterogenitas, celah, RQ, kontribusi)
-3. Related Work (personalized FL, FL-NIDS heterogen, adversarial FL)
-4. Problem Setting and Evaluation Protocol (empat sumber heterogenitas, protokol normalisasi)
-5. Personalization Strategies Under Study
-6. Experimental Setup
-7. Results (RQ1 sampai RQ5)
-8. Discussion (rekomendasi per kondisi, threats to validity)
-9. Conclusion
+## 5. Rencana Percobaan Lengkap (di `federated1/notebooks/`)
 
-Target venue: **JOIV (*International Journal on Informatics Visualization*, Scopus Q2 / SINTA 1)** di `https://joiv.org/index.php/joiv/index` (dengan penekanan pada visualisasi hasil yang jelas dan konversi ke template resmi JOIV saat submit).
+Seluruh eksperimen dijalankan di server AWS, menyimpan hasil `.csv`/`.npz` ke **Amazon S3 (`s3://ssh-detection-features-232032302717/federated1/`)**, dan dibatasi **maksimal ~25–30 menit per run** (`TIME_BUDGET_MIN = 25.0`, `float32`, `BATCH = 1024`, `MAX_TRAIN = 30000`, `MAX_TEST = 50000`, *checkpoint* otomatis per seed).
 
-## 6. Urutan kerja
-1. Validitas data (dedup, overlap) dan lihat apakah angka lama bergeser.
-2. Jalankan matriks metode x klien dengan setup kuat.
-3. Skenario data sedikit dan serangan tersembunyi (RQ3).
-4. Eksperimen adversarial dan threshold per klien (RQ4).
-5. Ukur biaya (RQ5).
-6. Tulis `.tex` baru di `federated1/`.
-7. Verifikasi DOI, konversi ke template.
+| No | Notebook | Tujuan & RQ | Cakupan Eksperimen | Output ke S3 |
+|---|---|---|---|---|
+| 0 | `p7_00.ipynb` | Persiapan Node 4 (`2019`) | Baca CSV `CIC-DDoS2019` (`01-12` latih, `03-11` uji), selaraskan 76 fitur identik dengan `cic2017`, imputasi median *train-only*, *cap* 100k/300k. | `federated1/data/cic2019/cic2019_{train,test}.npz` |
+| 1 | `p7_01.ipynb` | **RQ1 & RQ2:** Benchmark Utama 13 Metode | Jalankan **13 metode** (`Local-routed`, `Local-best`, `Centralized`, `FedAvg`, `FedProx`, `SCAFFOLD`, `FedNova`, `FedAdam`, `WCA-FedAvg`, `FedPer`, `FedAvg+FT`, `FedAvg+Thresh`, `FedPer-Cal`) pada 4 node (`F76P` utama, `F9` opsional), 5 seed, 4 metrik MCC. | `federated1/out_p7_01/{sizes,raw,summary}.csv` |
+| 2 | `p7_02.ipynb` | **RQ3:** Kapan FL Menang atas Lokal | (a) *Scarce data* (1%, 5%, 20% data latih lokal tiap klien); (b) *Hidden attack* (hapus 1 famili serangan di 1 klien, cek *recall* serangan tsb oleh FL vs lokal). | `federated1/out_p7_02/*.csv` |
+| 3 | `p7_03.ipynb` | **RQ4:** Ketahanan Adversarial | Serangan FGSM & PGD (*white-box* ruang fitur). Bandingkan tanpa adv. training, adv. training seragam, adv. training 1 klien, dan `FedPer-Cal` / *per-client threshold* (Clean MCC, PGD MCC, node 15, *score shift*). | `federated1/out_p7_03/*.csv` |
+| 4 | `p7_04.ipynb` / EC2 | **RQ5:** Biaya Cloud Nyata | Ukur payload (KB/ronde) dan latensi (detik/ronde) di instans AWS EC2 `t3.medium` + S3 untuk `FedAvg`/`WCA-FedAvg`, `SCAFFOLD`, dan `FedPer`/`FedPer-Cal`. | `federated1/out_p7_04/*.csv` |
 
-## 7. Risiko dan hal yang harus diputuskan
+## 6. Kerangka naskah (Maksimal 12 Halaman — 6 Bab)
+1. Introduction (masalah heterogenitas, celah 3/78 MCC & AWS, RQ, kontribusi)
+2. Related Work (35+ paper: FL-NIDS & MCC, heterogenitas & personalisasi, adversarial, muara ke riset ini)
+3. Problem Setting and Evaluation Protocol (4 node, 1 gambar arsitektur, F9/F76P, rumus umum MCC & 4 metrik MCC)
+4. Global, Personalization, and Proposed Strategies Under Study (4.1 Global, 4.2 Personalization, 4.3 Proposed: `WCA-FedAvg` & `FedPer-Cal`)
+5. Experimental Setup and Results (5.1 Setup, 5.2–5.6 RQ1–RQ5, 5.7 Ringkasan Klaim Utama)
+6. Discussion and Conclusion (rekomendasi, threats to validity, dan kesimpulan)
+
+Target venue: **JOIV (*International Journal on Informatics Visualization*, Scopus Q2 / SINTA 1)** di `https://joiv.org/index.php/joiv/index` (batas panjang naskah **maksimal 12 halaman**; penekanan pada visualisasi hasil yang jelas dan konversi ke template resmi JOIV saat submit).
+
+## 7. Urutan kerja
+1. Jalankan `p7_00.ipynb` sekali untuk unggah `cic2019` ke S3.
+2. Jalankan `p7_01.ipynb` di AWS (maks 25 menit/run), tarik hasil dari S3, cek performa `WCA-FedAvg` & `FedPer-Cal`.
+3. Buat & jalankan `p7_02.ipynb` (RQ3) dan `p7_03.ipynb` (RQ4) dengan pengaman waktu yang sama.
+4. Ukur biaya cloud nyata di EC2 (`p7_04.ipynb` / RQ5).
+5. Isi seluruh `[TBD]` di `paper7.md`, sinkronkan ke `paper7id.tex` dan `paper7.tex` (termasuk 35+ referensi & figure di `figure/`).
+6. Verifikasi DOI & konversi ke template resmi JOIV (maks 12 halaman) untuk compile di Overleaf.
+
+## 8. Risiko dan hal yang harus diputuskan
 - **Tumpang tindih dengan Paper 4 (SFM + FedPer).** Catatan lama menyebut Paper 4 sudah memakai FedPer dan menutup celah cross-dataset. Paper baru juga memakai FedPer. Perlu diputuskan: FedPer dibingkai sebagai satu pembanding dari literatur, dan kontribusi baru ada pada perbandingan terkontrol, skenario data sedikit, serta robustness per klien. Jangan memakai SFM. Sitasi Paper 4 bila sudah terbit.
 - **Model lokal sudah kuat (0.870).** Jika skenario data sedikit dan serangan tersembunyi tidak menunjukkan keunggulan federasi, klaim paper harus diubah menjadi "kapan federasi tidak perlu". Ini tetap temuan yang sah, asal dilaporkan jujur.
 - **Hanya tiga klien.** Klaim generalisasi harus dibatasi, atau tambah klien dengan membagi dataset.
 - **Judul menjanjikan "distributed networks".** Pastikan hasil cloud mendukung, minimal tiga klien di EC2.
 - **Sitasi (`soa_fl.md`).** Tambah referensi personalized FL, FL-NIDS heterogen, dan MCC baseline dari `soa_fl.md` hanya setelah DOI diverifikasi. Catatan: di `soa_fl.md`, referensi `[1]`–`[17]` sudah ada DOI/tautannya, sedangkan `[18]`–`[27]` (termasuk tabel baseline MCC dan Johnsson dkk.) masih harus dicari dan diverifikasi DOI-nya sebelum masuk `.tex`.
 
-## 8. Pertanyaan terbuka
+## 9. Pertanyaan terbuka
 - Boleh tidak FedPer dipakai sebagai pembanding, mengingat Paper 4?
 - Apakah ada timestamp untuk split waktu?
 - Eksperimen utama di EC2 atau simulasi?
