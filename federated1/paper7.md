@@ -186,14 +186,18 @@ Temuan RQ3 memperlihatkan batas yang tegas: (1) ketika sebuah klien **tidak memi
 
 ### 5.5 RQ4: Personalisasi dan Ketahanan Adversarial
 
-*Tabel 5. Ketahanan adversarial di bawah serangan PGD (white-box ruang fitur).*
+*Tabel 5. Ketahanan adversarial di bawah serangan PGD white-box ruang fitur (rata-rata 5 seed dari `p7_03_summary.csv`).*
 
-| Defense Strategy | Clean Mean MCC | PGD Mean MCC | PGD Worst-Client MCC (Node 15) | Score Shift |
-|---|---|---|---|---|
-| FedAvg (tanpa adv. training) | [TBD] | [TBD] | [TBD] | [TBD] |
-| Adversarial Training Seragam | [TBD] | [TBD] | [TBD] | [TBD] *(Node 15 rusak)* |
-| Adversarial Training 1 Klien | [TBD] | [TBD] | [TBD] | [TBD] |
-| **FedPer-Cal / Per-Client Threshold** | **[TBD]** | **[TBD]** | **[TBD]** | ***Memulihkan Node 15*** |
+| Defense Strategy | Clean Mean MCC | PGD Mean MCC | PGD Worst-Client MCC | PGD MCC (Node 15) | PGD Recall (Node 15) | Score Shift (Node 15) |
+|---|---|---|---|---|---|---|
+| FedAvg (Clean) | 0.7320 | -0.0420 | -0.0970 | -0.0177 | 0.0811 | 0.0000 |
+| FedAvg + Uniform Adv | 0.6312 | 0.3248 | -0.0933 | 0.1614 | 0.1645 | +0.0109 |
+| FedAvg + 1-Client Adv | 0.7054 | 0.1735 | -0.1079 | 0.0409 | 0.0966 | -0.0149 |
+| **WCA-FedAvg + Adv *(Proposed 1)*** | 0.7048 | 0.3064 | -0.0478 | 0.1817 | 0.1899 | +0.0060 |
+| FedAvg + Uniform Adv + Thresh | 0.7474 | 0.2857 | -0.1780 | **0.2009** | **0.3347** | +0.0109 |
+| **FedPer-Cal + Adv *(Proposed 2)*** | **0.7817** | **0.5921** | **+0.1953** | 0.1953 | 0.3041 | +0.0153 |
+
+Temuan RQ4 sangat tegas: (1) tanpa pertahanan, serangan PGD menghancurkan model global (`PGD Mean MCC = -0.0420`); (2) *adversarial training* seragam pada `FedAvg` mengorbankan akurasi bersih (`0.7320` $\to$ `0.6312`) dan masih menyisakan klien terburuk bernilai negatif (`-0.0933`); (3) **WCA-FedAvg + Adv** menjaga akurasi bersih lebih baik (`0.7048`) sekaligus menaikkan `PGD MCC` node `15` ke `0.1817`; dan (4) **FedPer-Cal + Adv** mencetak skor terbaik dengan **`Clean Mean MCC = 0.7817`**, **`PGD Mean MCC = 0.5921`**, serta menjadi **satu-satunya metode yang menjaga `PGD Worst-Client MCC` tetap positif (`+0.1953`)**.
 
 ### 5.6 RQ5: Biaya Komunikasi dan Latensi di Cloud AWS EC2
 
