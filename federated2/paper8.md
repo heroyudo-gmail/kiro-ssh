@@ -120,13 +120,20 @@ Seluruh metode FL statis dari Paper 7 mengalami *catastrophic forgetting* berat 
 **FCL-PerCal** unggul secara statistik atas seluruh pembanding pada *Average MCC* (`0.7851`, $p=0.0160$ vs `FedReplay`, $p \le 2\times 10^{-5}$ vs `FedLwF`/`FedEWC`/`FedAvg`) dan *Worst-Phase MCC* (`0.5726`, $+0.161$ di atas `FedReplay`, $p=0.0113$), sambil menekan *forgetting* hingga mendekati nol ($\text{BWT}_{\text{MCC}} = -0.0299$).
 
 ### 5.4 RQ3: Adaptasi pada *Emerging Attacks*
-*Tabel 4. Deteksi serangan baru (transisi `2019/01-12` $\to$ `03-11` dan serangan bertahap 1%–5%).*
+*Tabel 4. Deteksi serangan baru (`cic2019` dengan 1\% dan 5\% sampel adaptasi) serta retensi fase lama (rata-rata 5 seed).*
 
-| Method | Emerging Attack Recall | Emerging Attack MCC | Old-Phase Retention MCC |
+| Adapt Fraction & Method | Emerging Recall | Emerging MCC | Old-Phase Retention MCC |
 |---|---|---|---|
-| FedPer-Cal (non-CL) | [TBD] | [TBD] | [TBD] |
-| FedReplay | [TBD] | [TBD] | [TBD] |
-| **FCL-PerCal *(Proposed)*** | **[TBD]** | **[TBD]** | **[TBD]** |
+| **1% (`~109` sampel):** FedPer-Cal (non-CL) | 0.8817 | **0.7098** | 0.3434 |
+| **1%:** FedEWC | **0.8954** | 0.6891 | 0.2646 |
+| **1%:** FedReplay | 0.6077 | 0.5327 | 0.7025 |
+| **1%:** **FCL-PerCal *(Proposed)*** | 0.8360 | 0.6925 | **0.7587** |
+| **5% (`~546` sampel):** FedPer-Cal (non-CL) | 0.8727 | 0.7550 | 0.3174 |
+| **5%:** FedEWC | **0.8885** | 0.7482 | 0.2688 |
+| **5%:** FedReplay | 0.8563 | 0.7977 | 0.6950 |
+| **5%:** **FCL-PerCal *(Proposed)*** | 0.8801 | **0.8109** | **0.7258** |
+
+Temuan RQ3 membuktikan keunggulan ganda **FCL-PerCal** (*stability–plasticity balance*): pada adaptasi **1%**, `FedPer-Cal` dan `FedEWC` melupakan fase lama (`0.3434` dan `0.2646`), sedangkan `FedReplay` gagal beradaptasi cepat (`Emerging MCC 0.5327`). **FCL-PerCal** mempertahankan *Emerging MCC* tinggi (`0.6925`, $+0.160$ atas `FedReplay`) sekaligus meraih retensi fase lama tertinggi (**`0.7587`**). Pada adaptasi **5%**, **FCL-PerCal** unggul terbaik pada *Emerging MCC* (**`0.8109`**) dan retensi fase lama (**`0.7258`**) secara bersamaan.
 
 ### 5.5 RQ4: Biaya Memori Buffer, Komputasi, dan Cloud S3
 *Tabel 5. Ablasi ukuran replay buffer ($B \in \{100, 500, 1000\}$) dan biaya S3.*
