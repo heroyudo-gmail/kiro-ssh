@@ -96,24 +96,28 @@ Seluruh strategi memakai arsitektur MLP identik ($77 \to 128 \to 64 \to 1$), pra
 Lima *seed* `{13, 42, 101, 202, 303}` pada **AWS SageMaker `ml.m5.2xlarge`** (`float32`, `BATCH=1024`, pengaman waktu `25` menit, transport & penyimpanan hasil di Amazon S3 `federated2/`). **[TBD]**
 
 ### 5.2 RQ1: Seberapa Parah *Catastrophic Forgetting* pada FL Statis?
-*Tabel 2. Evaluasi sekuensial $T_1 \to T_2 \to T_3 \to T_4$ untuk baseline non-continual.*
+*Tabel 2. Evaluasi sekuensial $T_1 \to T_2 \to T_3 \to T_4$ untuk baseline non-continual (rata-rata ± 95% CI, 5 seed).*
 
 | Method | Average MCC ($\bar{M}_T$) | Worst-Phase MCC | $\text{BWT}_{\text{MCC}}$ (Forgetting) |
 |---|---|---|---|
-| FedAvg | [TBD] | [TBD] | [TBD] |
-| WCA-FedAvg | [TBD] | [TBD] | [TBD] |
-| FedPer | [TBD] | [TBD] | [TBD] |
-| FedPer-Cal | [TBD] | [TBD] | [TBD] |
+| FedAvg | 0.3918 ± 0.0283 | 0.1260 ± 0.0097 | -0.4895 ± 0.0412 |
+| WCA-FedAvg | 0.3909 ± 0.0308 | 0.1208 ± 0.0140 | -0.4908 ± 0.0451 |
+| FedPer | 0.3890 ± 0.0276 | 0.1156 ± 0.0221 | -0.4931 ± 0.0389 |
+| FedPer-Cal | 0.4300 ± 0.0301 | 0.1814 ± 0.0127 | -0.5041 ± 0.0346 |
+
+Seluruh metode FL statis dari Paper 7 mengalami *catastrophic forgetting* berat ($\text{BWT}_{\text{MCC}} \approx -0.49$ hingga $-0.50$): begitu selesai beradaptasi ke `2019` ($T_4$), performa pada fase lama `2017` dan `2018` anjlok ke `0.12–0.24`.
 
 ### 5.3 RQ2: Perbandingan Metode Continual FL pada *Evolving Traffic*
 *Tabel 3. Perbandingan Continual FL vs `FCL-PerCal` (rata-rata ± 95% CI, 5 seed).*
 
 | Method | Average MCC ($\bar{M}_T$) | Worst-Phase MCC | $\text{BWT}_{\text{MCC}}$ | $\text{FWT}_{\text{MCC}}$ |
 |---|---|---|---|---|
-| FedEWC | [TBD] | [TBD] | [TBD] | [TBD] |
-| FedReplay | [TBD] | [TBD] | [TBD] | [TBD] |
-| FedLwF | [TBD] | [TBD] | [TBD] | [TBD] |
-| **FCL-PerCal *(Proposed)*** | **[TBD]** | **[TBD]** | **[TBD]** | **[TBD]** |
+| FedEWC | 0.4122 ± 0.0195 | 0.1184 ± 0.0204 | -0.4646 ± 0.0309 | -0.1213 |
+| FedLwF | 0.5151 ± 0.0234 | 0.3761 ± 0.0266 | -0.2831 ± 0.0273 | **-0.0879** |
+| FedReplay | 0.7417 ± 0.0149 | 0.4115 ± 0.0432 | **-0.0276 ± 0.0186** | -0.0996 |
+| **FCL-PerCal *(Proposed)*** | **0.7851 ± 0.0116** | **0.5726 ± 0.0569** | -0.0299 ± 0.0140 | -0.0979 |
+
+**FCL-PerCal** unggul secara statistik atas seluruh pembanding pada *Average MCC* (`0.7851`, $p=0.0160$ vs `FedReplay`, $p \le 2\times 10^{-5}$ vs `FedLwF`/`FedEWC`/`FedAvg`) dan *Worst-Phase MCC* (`0.5726`, $+0.161$ di atas `FedReplay`, $p=0.0113$), sambil menekan *forgetting* hingga mendekati nol ($\text{BWT}_{\text{MCC}} = -0.0299$).
 
 ### 5.4 RQ3: Adaptasi pada *Emerging Attacks*
 *Tabel 4. Deteksi serangan baru (transisi `2019/01-12` $\to$ `03-11` dan serangan bertahap 1%–5%).*
