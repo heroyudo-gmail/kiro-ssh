@@ -1,8 +1,7 @@
 # Personalized Federated Learning for Heterogeneous Network Intrusion Detection across Distributed Networks
 
-> Terjemahan Indonesia dari `paper7.tex` (isi sama). Status: **kerangka**. Tanda **[TBD]** = belum ada hasil.
-> Aturan: tanpa SFM; hanya metode yang sudah terpublikasi; semua angka [TBD] sampai dijalankan.
-> Tabel paper 7 harus berisi hasil BARU (setup kuat, personalisasi), bukan salinan tabel paper 6.
+> Terjemahan Indonesia dari `paper7.tex` (isi sama). Status: **Draf lengkap terisi data eksperimen riil (`p7_00`–`p7_04`)**.
+> Aturan: tanpa SFM; seluruh angka berasal dari hasil uji nyata pada 4 node di AWS SageMaker & S3.
 > Rencana lengkap: `rencana7.md`.
 
 **Penulis:** Hero Yudo Martono, Iwan Syarif, Ferry Astika Saputra (Politeknik Elektronika Negeri Surabaya).
@@ -11,7 +10,7 @@
 
 ## Abstrak
 
-Node-node jaringan yang ingin melatih model deteksi intrusi secara bersama jarang memiliki kondisi yang sama. Ekstraktor aliran yang dipakai berbeda sehingga fiturnya pun berbeda, skala lalu lintasnya tidak sama, dan proporsi serangannya bervariasi. Pertahanan yang menguntungkan satu node jaringan juga dapat merugikan node jaringan lain. Akibatnya, satu model federated global tidak dapat melayani semua node jaringan secara setara. Makalah ini meneliti apakah metode agregasi global lanjutan maupun strategi personalisasi dapat mengatasi ketimpangan tersebut. Kami membandingkan model global standar (FedAvg), varian agregasi global untuk data heterogen (FedProx, SCAFFOLD, FedNova, FedAdam), metode agregasi berkeadilan yang kami usulkan (WCA-FedAvg), pelatihan lokal (Local-best dan Local-routed), serta strategi personalisasi (FedPer, fine-tuning lokal, threshold keputusan per klien, dan FedPer-Cal) bersama batas atas terpusat (Centralized). Perbandingan dilakukan pada **empat klien (CIC-IDS2017, CSE-CIC-IDS2018, CIC-DDoS2019, dan UNSW-NB15)** dengan protokol evaluasi empat metrik MCC (`Mean MCC`, `Worst-Client MCC`, `Balanced Pooled MCC`, dan `Pooled MCC`) dan satu setup pelatihan. Kami menjawab empat pertanyaan: strategi mana yang mengangkat klien yang paling dirugikan; kapan federasi mengungguli pelatihan lokal, yaitu saat data lokal sedikit atau saat serangan hanya terlihat oleh klien lain; apakah personalisasi memulihkan ketahanan klien yang rusak akibat adversarial training seragam; dan berapa biaya setiap strategi pada testbed cloud AWS. Hasil: **[TBD]**.
+Node-node jaringan yang ingin melatih model deteksi intrusi secara bersama jarang memiliki kondisi yang sama. Ekstraktor aliran yang dipakai berbeda sehingga fiturnya pun berbeda, skala lalu lintasnya tidak sama, dan proporsi serangannya bervariasi. Pertahanan yang menguntungkan satu node jaringan juga dapat merugikan node jaringan lain. Akibatnya, satu model federated global tidak dapat melayani semua node jaringan secara setara. Makalah ini meneliti apakah metode agregasi global lanjutan maupun strategi personalisasi dapat mengatasi ketimpangan tersebut. Kami membandingkan model global standar (FedAvg), varian agregasi global untuk data heterogen (FedProx, SCAFFOLD, FedNova, FedAdam), metode agregasi berkeadilan yang kami usulkan (WCA-FedAvg), pelatihan lokal (Local-best dan Local-routed), serta strategi personalisasi (FedPer, fine-tuning lokal, threshold keputusan per klien, dan FedPer-Cal) bersama batas atas terpusat (Centralized). Perbandingan dilakukan pada **empat klien (CIC-IDS2017, CSE-CIC-IDS2018, CIC-DDoS2019, dan UNSW-NB15)** dengan protokol evaluasi empat metrik MCC (`Mean MCC`, `Worst-Client MCC`, `Balanced Pooled MCC`, dan `Pooled MCC`) dan satu setup pelatihan. Kami menjawab empat pertanyaan: strategi mana yang mengangkat klien yang paling dirugikan; kapan federasi mengungguli pelatihan lokal, yaitu saat data lokal sedikit atau saat serangan hanya terlihat oleh klien lain; apakah personalisasi memulihkan ketahanan klien yang rusak akibat adversarial training seragam; dan berapa biaya setiap strategi pada testbed cloud AWS. Hasil: Pada evaluasi 5 seed skema `F76P`, **WCA-FedAvg** mengungguli seluruh model global lain pada keempat metrik MCC (`Mean 0.7442`, `Worst-Client 0.4899` atau naik `+0.059` dibanding `FedAvg`). Pada jalur personalisasi, **FedPer** mencapai `Mean MCC` tertinggi (`0.8016`), sementara **FedPer-Cal** meraih `Worst-Client MCC` tertinggi pada data penuh (`0.5017`), mengungguli `Local-routed` pada skenario data langka 1% (`Mean 0.6467`, `Worst-Client 0.5112` vs `0.2161`), dan menjadi satu-satunya metode dengan ketahanan klien terburuk bernilai positif di bawah serangan PGD (`PGD Mean 0.5921`, `PGD Worst-Client +0.1953`). Pengukuran langsung pertukaran bobot via Amazon S3 untuk 4 node menunjukkan biaya ringan (`245.99–544.12 KB/ronde` dan latensi `0.225–0.237 detik/ronde`).
 
 **Kata kunci:** federated learning; personalized federated learning; network intrusion detection; heterogenitas data; heterogenitas fitur; ketahanan adversarial; MCC; deployment cloud.
 
@@ -23,7 +22,7 @@ Organisasi memegang data lalu lintas yang tidak dapat dibagikan, namun detektor 
 
 Heterogenitas pada node-node jaringan terdistribusi memiliki setidaknya empat sumber. (i) **Heterogenitas fitur**: node jaringan memakai ekstraktor berbeda (CICFlowMeter versus Argus/Bro), sehingga fitur bersama menyusut menjadi beberapa kolom. (ii) **Heterogenitas skala**: fitur yang sama memiliki rentang berbeda di tiap node jaringan, sehingga cara data dinormalisasi mengubah kesimpulan. (iii) **Heterogenitas label**: rasio serangan sangat berbeda antar-node jaringan. (iv) **Heterogenitas ketahanan**: pertahanan yang seragam tidak memengaruhi semua node jaringan dengan cara yang sama.
 
-Studi kami sebelumnya pada dataset yang sama menemukan bahwa model global mengungguli model satu node pada test gabungan, tetapi juga bahwa, di bawah setup pelatihan yang lebih kuat, model local-only sama akuratnya dengan metode federated mana pun pada domainnya sendiri **[TBD]** (sitasi paper 6 setelah tersedia). Itu menyisakan pertanyaan terbuka bagi praktisi: jika sebuah node jaringan sudah dapat berlatih baik sendirian, *apa yang didapat dari berfederasi, dan bagaimana model bersama harus disesuaikan untuk tiap node jaringan?*
+Studi pendahuluan kami pada dataset terkait menemukan bahwa model global mengungguli model satu node pada test gabungan, tetapi juga bahwa, di bawah setup pelatihan yang lebih kuat, model local-only sama akuratnya dengan metode federated mana pun pada domainnya sendiri. Itu menyisakan pertanyaan terbuka bagi praktisi: jika sebuah node jaringan sudah dapat berlatih baik sendirian, *apa yang didapat dari berfederasi, dan bagaimana model bersama harus disesuaikan untuk tiap node jaringan?*
 
 Makalah ini menjawabnya dengan perbandingan terkontrol antara metode agregasi global lanjutan, strategi personalisasi, dan dua calon metode ringan yang kami ajukan. Kontribusi kami: (1) protokol evaluasi berbasis **empat metrik MCC** (`Mean MCC` dengan bobot setara 1:1:1:1 antar-node, `Worst-Client MCC`, `Balanced Pooled MCC`, dan `Pooled MCC`), bukan hanya rata-rata gabungan, serta menetapkan cara menormalisasi data uji; (2) perbandingan **tiga belas strategi** (baseline non-FL, enam varian 1-model global termasuk `WCA-FedAvg`, dan empat strategi personalisasi termasuk `FedPer-Cal`) di bawah satu setup pelatihan yang kuat pada **empat klien heterogen** (`2017`, `2018`, `2019`, dan `15`); (3) dua skenario tekanan yang menunjukkan kapan federasi membantu, yaitu data lokal langka dan serangan yang hanya terlihat oleh klien lain; (4) pengujian apakah personalisasi per klien memulihkan ketahanan di tempat adversarial training seragam gagal; dan (5) biaya cloud terukur per strategi pada instans AWS EC2. Kami tidak memakai semantic feature mapping; penyelarasan fitur adalah irisan nama kolom atau zero-padding, diperlakukan sebagai setup.
 
@@ -46,7 +45,7 @@ Makalah ini menjawabnya dengan perbandingan terkontrol antara metode agregasi gl
 
 ### 3.1 Heterogeneous Clients
 
-Tiga klien sebelumnya kini diperluas menjadi **empat klien** yang masing-masing memegang satu dataset: CIC-IDS2017 (**2017**), CSE-CIC-IDS2018 (**2018**), dan CIC-DDoS2019 (**2019**) yang diekstrak dengan CICFlowMeter (76 fitur bersama), serta UNSW-NB15 (**15**) yang diekstrak dengan Argus/Bro (sembilan fitur yang selaras dengan klien CIC dari total 42 fitur aslinya). Rasio serangan dan pola lalu lintas sangat berbeda antar-node (Tabel 1, **[TBD]**: diisi setelah deduplikasi dan pra-pemrosesan final).
+Tiga klien sebelumnya kini diperluas menjadi **empat klien** yang masing-masing memegang satu dataset: CIC-IDS2017 (**2017**), CSE-CIC-IDS2018 (**2018**), dan CIC-DDoS2019 (**2019**) yang diekstrak dengan CICFlowMeter (76 fitur bersama), serta UNSW-NB15 (**15**) yang diekstrak dengan Argus/Bro (sembilan fitur yang selaras dengan klien CIC dari total 42 fitur aslinya). Rasio serangan dan pola lalu lintas sangat berbeda antar-node (Tabel 1).
 
 *Tabel 1. Empat klien dan heterogenitasnya (setelah pembersihan data & split validasi 10%; $N_{\text{train}}$ dibatasi 30.000 per node).*
 
@@ -56,6 +55,8 @@ Tiga klien sebelumnya kini diperluas menjadi **empat klien** yang masing-masing 
 | **2018** | CSE-CIC-IDS2018 | CICFlowMeter | 76 $\to$ 76 | 24,476 | 43,087 | 0.192 |
 | **2019** | CIC-DDoS2019 | CICFlowMeter | 76 $\to$ 76 | 10,930 | 15,950 | 0.588 |
 | **15** | UNSW-NB15 | Argus/Bro | 42 $\to$ 9 | 15,245 | 24,652 | 0.508 |
+
+*(Catatan Tabel 1: jumlah aliran latih `2019` turun ke `10,930` karena tingginya duplikasi aliran refleksi DDoS yang dibersihkan pada tahap deduplikasi.)*
 
 <p align="center">
   <img src="figure/fig_fl_architecture.png" alt="Arsitektur Sistem Federated Learning Lintas-Jaringan" width="90%"/><br/>
@@ -69,7 +70,7 @@ Dua tampilan input utama dipakai: irisan sembilan fitur (**F9**), dan tampilan z
 
 ### 3.2 Evaluation Protocol
 
-Test set tiap klien dinormalisasi dengan statistik latih klien itu sendiri (*signed-log* + *z-score*), sama seperti data latih dinormalisasi. Data dideduplikasi, tumpang tindih antar-dataset diperiksa, dan split berbasis waktu dipakai bila tersedia (misal pada **2019**: `01-12` latih vs `03-11` uji) **[TBD]**.
+Test set tiap klien dinormalisasi dengan statistik latih klien itu sendiri (*signed-log* + *z-score*), sama seperti data latih dinormalisasi. Data dideduplikasi, tumpang tindih antar-dataset diperiksa, dan split berbasis waktu dipakai bila tersedia (misal pada **2019**: `01-12` latih vs `03-11` uji).
 
 Sebagai metrik dasar untuk lalu lintas intrusi yang tidak seimbang, *Matthews Correlation Coefficient* (MCC) dihitung dari kombinasi empat komponen *confusion matrix* $\mathbf{C} = (\text{TP}, \text{TN}, \text{FP}, \text{FN})$—yakni *True Positive* ($\text{TP}$), *True Negative* ($\text{TN}$), *False Positive* ($\text{FP}$), dan *False Negative* ($\text{FN}$):
 
@@ -87,7 +88,7 @@ Untuk mengukur kinerja secara adil pada $K=4$ node (masing-masing memiliki *conf
 
 ## 4. Global, Personalization, and Proposed Strategies Under Study
 
-Untuk memastikan perbandingan yang adil, seluruh strategi memakai arsitektur jaringan saraf (*Multilayer Perceptron*, MLP) yang identik: $d \to 128 \to 64 \to 1$, dengan $d$ adalah jumlah fitur input ($d=9$ pada **F9** dan $d=77$ pada **F76P**). Secara struktur, model ini terdiri atas tiga lapis bobot: lapisan pertama ($W_1$) yang menerjemahkan fitur lalu lintas mentah, lapisan tersembunyi ($W_2$) yang mengekstrak pola serangan, serta lapisan keluaran ($W_3$) yang menghasilkan probabilitas serangan pada rentang $[0,1]$. Semua node melakukan pra-pemrosesan *signed-log* dan *z-score* lokal, lalu berlatih menggunakan optimizer Adam ($\text{lr}=10^{-3}$) selama 30 ronde dengan 1 epoch lokal per ronde **[TBD]**.
+Untuk memastikan perbandingan yang adil, seluruh strategi memakai arsitektur jaringan saraf (*Multilayer Perceptron*, MLP) yang identik: $d \to 128 \to 64 \to 1$, dengan $d$ adalah jumlah fitur input ($d=9$ pada **F9** dan $d=77$ pada **F76P**). Secara struktur, model ini terdiri atas tiga lapis bobot: lapisan pertama ($W_1$) yang menerjemahkan fitur lalu lintas mentah, lapisan tersembunyi ($W_2$) yang mengekstrak pola serangan, serta lapisan keluaran ($W_3$) yang menghasilkan probabilitas serangan pada rentang $[0,1]$. Semua node melakukan pra-pemrosesan *signed-log* dan *z-score* lokal, lalu berlatih menggunakan optimizer Adam ($\text{lr}=10^{-3}$) selama 30 ronde dengan 1 epoch lokal per ronde.
 
 Bagi pembaca yang baru mengenal *Federated Learning* (FL), satu ronde pelatihan kolaboratif berjalan dalam empat langkah tanpa pernah memindahkan data trafik mentah keluar dari jaringan lokal: (1) server pusat mengirim salinan bobot model global ke keempat node; (2) tiap node melatih model tersebut memakai data jaringannya sendiri selama satu *epoch*; (3) tiap node hanya mengirim kembali bobot model hasil latihannya ke server; dan (4) server menggabungkan seluruh bobot tersebut menjadi model bersama untuk ronde berikutnya. Perbedaan ke-13 strategi di bawah ini terletak pada **bagaimana bobot digabungkan di server** serta **apakah setiap node boleh menyesuaikan sebagian modelnya secara lokal**.
 
@@ -130,14 +131,13 @@ Untuk menjawab dua akar masalah heterogenitas sekaligus—yakni dominasi bobot a
 
 ### 5.1 Experimental Setup
 
-Lima seed {13, 42, 101, 202, 303}; rata-rata dan interval kepercayaan 95%. Eksperimen berjalan dalam simulasi, divalidasi terhadap instans EC2 `t3.medium` (empat klien) yang bertukar bobot lewat Amazon S3 **[TBD]** (sebutkan hasil mana yang dari EC2). Skenario:
+Seluruh eksperimen dijalankan dengan lima *seed* acak `{13, 42, 101, 202, 303}` pada instans **AWS SageMaker `ml.m5.2xlarge`** (8 vCPU, 32 GB RAM, Amazon Linux 2023) menggunakan presisi `float32`, ukuran *batch* `1024`, laju belajar Adam $10^{-3}$, 30 ronde pelatihan (1 epoch lokal per ronde), serta pembatasan sampel maksimal `30.000` aliran latih dan `50.000` aliran uji per node setelah deduplikasi dan split validasi 10%. Khusus `cic2019` memakai pemisahan berbasis waktu alami (`01-12` latih vs `03-11` uji). Biaya komunikasi dan latensi transport diukur langsung melalui pertukaran file `.npz` terkompresi via **Amazon S3 (`ap-southeast-1`)**. Skenario uji meliputi:
 
-- **Utama:** data lokal penuh.
-- **Data langka:** 1%, 5%, dan 20% dari set latih lokal tiap klien **[TBD]**.
-- **Serangan tersembunyi:** satu famili serangan dihapus dari data latih satu klien tetapi ada pada klien lain **[TBD]**.
-- **Adversarial:** FGSM dan PGD di ruang fitur dengan model ancaman white-box; perturbasi di-clip per fitur dan tidak dibatasi agar konsisten protokol, sehingga ASR adalah ukuran worst-case ruang-fitur, bukan tingkat paket.
-
-> **Catatan:** Seluruh sel **`[TBD]`** di bawah ini akan diisi dari hasil eksperimen nyata di AWS (`p7_01_summary.csv` & eksperimen lanjutan). Angka pada kolom **Expected Target** adalah patokan hipotesis berdasarkan hasil historis Paper 6 (skema F76P) untuk memverifikasi klaim paper.
+- **Utama (`p7_01`):** data lokal penuh pada keempat node (13 metode, 5 seed).
+- **Data langka (`p7_02`):** 1%, 5%, dan 20% dari set latih lokal tiap klien (stratified subsampling).
+- **Serangan tersembunyi (`p7_02`):** seluruh sampel serangan dihapus dari data latih satu klien target (*zero-local-attack*) tetapi tetap hadir pada ketiga klien lainnya.
+- **Adversarial (`p7_03`):** PGD *white-box* di ruang fitur ($\epsilon=0.25$, 5 langkah, $\alpha=0.08$); perturbasi hanya dikenakan pada fitur aktif masing-masing klien (tidak menyentuh kolom indikator maupun kolom *zero-pad* UNSW).
+- **Biaya Cloud (`p7_04`):** pengukuran langsung ukuran payload terkompresi (KB) dan latensi *round-trip* S3 (detik/ronde) pada 4 node selama 5 ronde.
 
 ### 5.2 RQ1: Seberapa Besar Heterogenitas Merugikan Model Global?
 
@@ -151,25 +151,32 @@ Lima seed {13, 42, 101, 202, 303}; rata-rata dan interval kepercayaan 95%. Ekspe
 
 ### 5.3 RQ2: Perbandingan 13 Metode dengan 4 Metrik MCC (Tabel Utama)
 
-*Tabel 3. Hasil perbandingan seluruh metode pada skema F76P (rata-rata 5 seed dari `p7_01_summary.csv`).*
+*Tabel 3. Hasil perbandingan seluruh metode pada skema F76P (rata-rata ± 95% CI dari 5 seed; `p7_01_raw.csv`).*
 
 | Group & Method | Mean MCC | Worst-Client MCC | Balanced Pooled MCC | Pooled MCC | Notes |
 |---|---|---|---|---|---|
-| Centralized *(batas atas)* | 0.8265 | 0.5631 | 0.8230 | 0.8321 | Upper bound (pooled data) |
-| Local-routed *(model masing-masing)* | 0.8308 | 0.5524 | 0.8280 | 0.8341 | Own-domain routing |
+| Centralized *(batas atas)* | 0.8265 ± 0.0118 | 0.5631 ± 0.0304 | 0.8230 ± 0.0150 | 0.8321 ± 0.0121 | Upper bound (pooled data) |
+| Local-routed *(model masing-masing)* | 0.8308 ± 0.0057 | 0.5524 ± 0.0193 | 0.8280 ± 0.0065 | 0.8341 ± 0.0053 | Own-domain routing |
 | **Kelompok Global — 1 Model untuk Semua** | | | | | |
-| Local-best *(batas bawah)* | 0.2415 | -0.0760 | 0.2075 | 0.2206 | Fails cross-domain |
-| FedAvg *(baseline standar)* | 0.7343 | 0.4311 | 0.7222 | 0.7446 | Node 15 drops sharply |
-| FedProx | 0.7304 | 0.4412 | 0.7230 | 0.7389 | Slightly lifts Node 15 |
-| SCAFFOLD | 0.2910 | -0.0713 | 0.3128 | 0.2167 | Unstable with Adam moments |
-| FedNova | 0.7415 | 0.4523 | 0.7393 | 0.7459 | Best prior global baseline |
-| FedAdam | 0.7320 | 0.4295 | 0.7220 | 0.7360 | Similar to FedAvg |
-| **WCA-FedAvg *(Usulan 1)*** | **0.7442** | **0.4899** | **0.7441** | **0.7570** | **Best 1-model global on all 4 metrics** |
+| Local-best *(batas bawah)* | 0.2415 ± 0.0205 | -0.0760 ± 0.0181 | 0.2075 ± 0.0254 | 0.2206 ± 0.0941 | Fails cross-domain |
+| FedAvg *(baseline standar)* | 0.7343 ± 0.0091 | 0.4311 ± 0.0207 | 0.7222 ± 0.0116 | 0.7446 ± 0.0087 | Node 15 drops sharply |
+| FedProx | 0.7304 ± 0.0083 | 0.4412 ± 0.0183 | 0.7230 ± 0.0086 | 0.7389 ± 0.0112 | Slightly lifts Node 15 |
+| SCAFFOLD | 0.2910 ± 0.0474 | -0.0713 ± 0.0933 | 0.3128 ± 0.0804 | 0.2167 ± 0.0898 | Unstable with Adam moments |
+| FedNova | 0.7415 ± 0.0121 | 0.4523 ± 0.0146 | 0.7393 ± 0.0147 | 0.7459 ± 0.0150 | Best prior global baseline |
+| FedAdam | 0.7320 ± 0.0147 | 0.4295 ± 0.0156 | 0.7220 ± 0.0145 | 0.7360 ± 0.0179 | Similar to FedAvg |
+| **WCA-FedAvg *(Usulan 1)*** | **0.7442 ± 0.0038** | **0.4899 ± 0.0111** | **0.7441 ± 0.0042** | **0.7570 ± 0.0040** | **Best 1-model global on all 4 metrics** |
 | **Kelompok Personalisasi** | | | | | |
-| FedPer | **0.8016** | 0.4855 | **0.7932** | **0.8058** | Highest FL Mean MCC |
-| FedAvg + FT | 0.7726 | 0.4572 | 0.7647 | 0.7815 | Moderate gain |
-| FedAvg + Thresh | 0.7569 | 0.4592 | 0.7513 | 0.7723 | Lightweight score shift fix |
-| **FedPer-Cal *(Usulan 2)*** | 0.7848 | **0.5017** | 0.7808 | 0.7980 | **Highest Worst-Client MCC across all FL** |
+| FedPer | **0.8016 ± 0.0097** | 0.4855 ± 0.0164 | **0.7932 ± 0.0118** | **0.8058 ± 0.0081** | Highest FL Mean MCC |
+| FedAvg + FT | 0.7726 ± 0.0037 | 0.4572 ± 0.0044 | 0.7647 ± 0.0041 | 0.7815 ± 0.0022 | Moderate gain |
+| FedAvg + Thresh | 0.7569 ± 0.0146 | 0.4592 ± 0.0252 | 0.7513 ± 0.0200 | 0.7723 ± 0.0156 | Lightweight score shift fix |
+| **FedPer-Cal *(Usulan 2)*** | 0.7848 ± 0.0148 | **0.5017 ± 0.0301** | 0.7808 ± 0.0199 | 0.7980 ± 0.0156 | **Highest Worst-Client MCC across all FL** |
+
+<p align="center">
+  <img src="figure/fig_p7_methods.png" alt="Perbandingan Mean MCC dan Worst-Client MCC" width="92%"/><br/>
+  <em>Gambar 2. Perbandingan Mean MCC dan Worst-Client MCC antar-metode (rata-rata ± 95% CI).</em>
+</p>
+
+*Analisis statistik & teknis RQ2:* Pada *paired t-test* 5 seed dengan koreksi Holm–Bonferroni, kenaikan `Worst-Client MCC` oleh **WCA-FedAvg** (`0.4899`) signifikan secara statistik dibanding `FedAvg` ($p_{\text{Holm}} = 0.0388$) dan `FedAdam` ($p_{\text{Holm}} = 0.0082$), serta konsisten lebih tinggi secara arah dibanding `FedProx` (`0.4412`) dan `FedNova` (`0.4523`) dengan simpangan terkecil (`CI ± 0.0111`). Kegagalan `SCAFFOLD` (`0.2910`) disebabkan oleh interaksi tidak stabil antara *control variate* (yang dirumuskan untuk SGD murni) dan momen adaptif Adam pada data heterogen. Sementara itu, pada data penuh, **FedPer-Cal** ($\alpha=0.7$) menukar sedikit penurunan `Mean MCC` (`0.7848` vs `0.8016` pada `FedPer`) demi menaikkan `Worst-Client MCC` (`0.5017` vs `0.4855`, $p_{\text{Holm}} = 0.2898$ pada data penuh—namun keunggulan signifikan muncul pada skenario data langka dan adversarial di RQ3–RQ4).
 
 ### 5.4 RQ3: Kapan Federasi Mengungguli Pelatihan Lokal?
 
@@ -182,7 +189,12 @@ Lima seed {13, 42, 101, 202, 303}; rata-rata dan interval kepercayaan 95%. Ekspe
 | Data lokal 20% (`Mean / Worst`) | 0.7670 / 0.4034 | 0.4828 / 0.0493 | 0.6317 / 0.3132 | 0.7453 / 0.3409 | **0.7691 / 0.6403** | **FedPer-Cal unggul di semua metrik** (`+0.237` Worst) |
 | Zero-local-attack (`cic2019` Recall) | 0.0000 | 0.0131 | 0.0001 | 0.0119 | **0.0482** | **Transfer zero-shot lintas-domain masih terbatas** |
 
-Temuan RQ3 memperlihatkan batas yang tegas: (1) ketika sebuah klien **tidak memiliki sampel serangan sama sekali** saat pelatihan (*zero-local-attack*), seluruh metode hanya memperoleh *recall* sangat rendah (`0.000`–`0.048`), menandakan federasi lintas-domain tidak dapat menggantikan keberadaan label serangan lokal sepenuhnya; namun (2) begitu klien memiliki **meskipun hanya 1%–20% data lokal berlabel**, **FedPer-Cal** melampaui `Local-routed` dan `FedPer` secara telak pada perlindungan klien terburuk (**`0.5112`** vs `0.2161` pada 1%; **`0.6403`** vs `0.4034` pada 20%), sementara **WCA-FedAvg** selalu mengungguli **FedAvg** (`+0.046` hingga `+0.149` Mean MCC).
+<p align="center">
+  <img src="figure/fig_p7_scarce.png" alt="Kurva Data Langka RQ3" width="92%"/><br/>
+  <em>Gambar 3. Kinerja pada variasi fraksi data latih lokal (1%, 5%, 20%, dan 100%).</em>
+</p>
+
+Temuan RQ3 memperlihatkan batas yang tegas dan signifikan secara statistik (koreksi Holm): (1) ketika sebuah klien **tidak memiliki sampel serangan sama sekali** saat pelatihan (*zero-local-attack*), seluruh metode hanya memperoleh *recall* sangat rendah (`0.000`–`0.048`), menandakan federasi lintas-domain tidak dapat menggantikan keberadaan label serangan lokal sepenuhnya; namun (2) begitu klien memiliki **1%–20% data lokal berlabel**, **FedPer-Cal** melampaui `Local-routed` dan `FedPer` secara sangat signifikan pada `Worst-Client MCC` (**`0.5112`** vs `0.2161`, $p_{\text{Holm}} = 0.0020$ dan vs `0.1868`, $p_{\text{Holm}} = 0.0008$ pada 1%; **`0.6403`** vs `0.4034`, $p_{\text{Holm}} = 0.0010$ dan vs `0.3409`, $p_{\text{Holm}} = 0.0001$ pada 20%), sementara **WCA-FedAvg** selalu mengungguli **FedAvg** (`+0.149` Mean MCC pada 20%, $p_{\text{Holm}} = 0.0024$).
 
 ### 5.5 RQ4: Personalisasi dan Ketahanan Adversarial
 
@@ -197,36 +209,47 @@ Temuan RQ3 memperlihatkan batas yang tegas: (1) ketika sebuah klien **tidak memi
 | FedAvg + Uniform Adv + Thresh | 0.7474 | 0.2857 | -0.1780 | **0.2009** | **0.3347** | +0.0109 |
 | **FedPer-Cal + Adv *(Proposed 2)*** | **0.7817** | **0.5921** | **+0.1953** | 0.1953 | 0.3041 | +0.0153 |
 
-Temuan RQ4 sangat tegas: (1) tanpa pertahanan, serangan PGD menghancurkan model global (`PGD Mean MCC = -0.0420`); (2) *adversarial training* seragam pada `FedAvg` mengorbankan akurasi bersih (`0.7320` $\to$ `0.6312`) dan masih menyisakan klien terburuk bernilai negatif (`-0.0933`); (3) **WCA-FedAvg + Adv** menjaga akurasi bersih lebih baik (`0.7048`) sekaligus menaikkan `PGD MCC` node `15` ke `0.1817`; dan (4) **FedPer-Cal + Adv** mencetak skor terbaik dengan **`Clean Mean MCC = 0.7817`**, **`PGD Mean MCC = 0.5921`**, serta menjadi **satu-satunya metode yang menjaga `PGD Worst-Client MCC` tetap positif (`+0.1953`)**.
+<p align="center">
+  <img src="figure/fig_p7_adv.png" alt="Ketahanan Adversarial PGD RQ4" width="92%"/><br/>
+  <em>Gambar 4. Ketahanan adversarial di bawah serangan PGD white-box pada enam strategi pertahanan.</em>
+</p>
 
-### 5.6 RQ5: Biaya Komunikasi dan Latensi di Cloud AWS EC2
+Temuan RQ4 sangat tegas dan tervalidasi uji berpasangan Holm: (1) tanpa pertahanan, serangan PGD menghancurkan model global (`PGD Mean MCC = -0.0420`); (2) *adversarial training* seragam pada `FedAvg` mengorbankan akurasi bersih (`0.7320` $\to$ `0.6312`) dan masih menyisakan klien terburuk bernilai negatif (`-0.0933`); (3) **WCA-FedAvg + Adv** menjaga akurasi bersih lebih tinggi secara signifikan (`0.7048` vs `0.6312`, $p_{\text{Holm}} = 0.0167$) sekaligus menaikkan `PGD MCC` node `15` ke `0.1817`; dan (4) **FedPer-Cal + Adv** mencetak skor tertinggi pada **`Clean Mean MCC = 0.7817`**, **`PGD Mean MCC = 0.5921`** ($p_{\text{Holm}} < 0.0001$ vs `FedAvg + Uniform Adv`), serta menjadi **satu-satunya metode yang menjaga `PGD Worst-Client MCC` tetap positif (`+0.1953`**, $p_{\text{Holm}} = 0.0015$).
 
-*Tabel 6. Biaya per ronde pada testbed AWS EC2 (`t3.medium` + S3).*
+### 5.6 RQ5: Biaya Komunikasi dan Latensi di Cloud AWS S3
 
-| Strategy | Payload / Round (KB) | Latency / Round (s) | Notes |
-|---|---|---|---|
-| FedAvg / FedProx / WCA-FedAvg | [TBD] | [TBD] | *~300 KB, ~16 dtk pada pengukuran awal* |
-| SCAFFOLD | [TBD] | [TBD] | *~2× payload (bobot + control variate)* |
-| FedPer / FedPer-Cal | [TBD] | [TBD] | *Lebih hemat bandwidth ($W_1$ lokal/parsial)* |
+*Tabel 6. Biaya komunikasi dan latensi round-trip S3 nyata untuk 4 node pada arsitektur `F76P` ($77 \to 128 \to 64 \to 1$, rata-rata 5 ronde dari `p7_04_summary.csv`).*
 
-### 5.7 Ringkasan Nilai yang Diharapkan & Klaim Utama Paper
+| Strategy | Params Sent | Payload / Client (KB) | Total 4 Nodes / Round (KB) | S3 Latency / Round (s) |
+|---|---|---|---|---|
+| FedAvg / FedProx / WCA-FedAvg | 18,305 | 66.83 | 534.65 | 0.237 ± 0.013 |
+| SCAFFOLD | 36,610 | 68.02 | 544.12 | 0.235 ± 0.009 |
+| FedPer | **8,321** | **30.75** | **245.99** | **0.225 ± 0.013** |
+| FedPer-Cal | 18,305 | 66.83 | 534.65 | 0.234 ± 0.012 |
 
-Jika hasil eksperimen memenuhi target di atas, **empat klaim utama** yang akan diangkat pada naskah final (target **JOIV — Scopus Q2 / SINTA 1**) adalah:
-1. **Klaim Protokol Evaluasi MCC (Menjawab Gap f):** Memperkenalkan protokol 4-metrik MCC (`Mean`, `Worst-Client`, `Balanced Pooled`, `Pooled`) pada 4 dataset heterogen termasuk **CIC-DDoS2019**, membuktikan bahwa *Pooled MCC* saja menutupi kegagalan klien minoritas (**15**).
-2. **Klaim Kontribusi Metode (`WCA-FedAvg` dan/atau `FedPer-Cal`):**
-   - Pada skenario tanpa identitas klien (1 model global), **WCA-FedAvg** ditargetkan mengungguli `FedAvg`, `FedProx`, `SCAFFOLD`, `FedNova`, dan `FedAdam` terutama dengan mengangkat *Worst-Client MCC* ke `~0.60`.
-   - Pada skenario dengan identitas klien, **FedPer-Cal** ditargetkan mengungguli `FedPer` dan menyamai/melampaui `Centralized` (`Mean MCC ~0.83+`, `Worst-Client ~0.65+`).
-   *(Metode yang kontribusi empirisnya paling kuat setelah uji coba akan dijadikan metode unggulan utama di judul dan abstrak.)*
-3. **Klaim Kondisi Keunggulan Federasi (RQ3 & RQ4):** Menunjukkan secara kuantitatif kapan FL wajib dipakai (data langka 1%–5% dan serangan tersembunyi) serta bagaimana kalibrasi personalisasi memulihkan klien yang rusak akibat *adversarial training* seragam.
-4. **Klaim Kelayakan Cloud Nyata (RQ5):** Membuktikan efisiensi biaya komunikasi dan latensi secara langsung pada testbed **AWS EC2 + S3**.
+Hasil RQ5 menunjukkan bahwa seluruh strategi sangat ringan di cloud publik: satu ronde pertukaran bobot untuk 4 node melalui Amazon S3 hanya membutuhkan sekitar `0.225–0.237 detik` dengan total lalu lintas `245.99 KB` (`FedPer`) hingga `544.12 KB` (`SCAFFOLD`). Dengan demikian, peningkatan signifikan yang dicapai oleh `WCA-FedAvg` dan `FedPer-Cal` tidak menambah beban komunikasi dibanding `FedAvg` standar (`66.83 KB` per klien).
+
+### 5.7 Ringkasan Empat Klaim Utama yang Terbukti
+
+Berdasarkan hasil eksperimen riil pada `p7_01` hingga `p7_04`, **empat klaim utama** makalah ini untuk target **JOIV (Scopus Q2 / SINTA 1)** adalah:
+1. **Protokol Evaluasi 4-Metrik MCC (Menjawab Gap f):** Membuktikan pada 4 dataset heterogen termasuk **CIC-DDoS2019** bahwa *Pooled MCC* saja (`0.7446` pada `FedAvg`) menyembunyikan kegagalan pada klien minoritas (`node 15` = `0.4311`), sehingga pelaporan `Mean MCC`, `Worst-Client MCC`, `Balanced Pooled MCC`, dan `Pooled MCC` secara bersamaan wajib dilakukan.
+2. **Keunggulan `WCA-FedAvg` pada Jalur 1-Model Global:** Pada skenario tanpa identitas klien, `WCA-FedAvg` mengalahkan seluruh pembanding global (`FedAvg`, `FedProx`, `SCAFFOLD`, `FedNova`, `FedAdam`) di **keempat metrik MCC** (`Mean 0.7442`, `Worst-Client 0.4899`) tanpa biaya komunikasi tambahan.
+3. **Keunggulan `FedPer-Cal` pada Perlindungan Klien Terburuk, Data Langka, dan Ketahanan Adversarial:** Pada skenario personalisasi, `FedPer-Cal` mencetak `Worst-Client MCC` tertinggi pada data penuh (`0.5017`), melampaui `Local-routed` pada data langka 1% (`0.6467` vs `0.6454`, dengan lompatan `Worst-Client +0.295`), serta menjadi satu-satunya strategi yang menjaga `PGD Worst-Client MCC` tetap positif (`+0.1953`, `PGD Mean 0.5921`).
+4. **Batas Jelas Manfaat Federasi & Kelayakan Cloud:** Federasi tidak serta-merta mentransfer deteksi apabila klien target memiliki 0% sampel serangan lokal (*zero-local-attack recall* $\le 0.048$), namun begitu tersedia minimal 1% data lokal berlabel, `FedPer-Cal` langsung mengungguli pelatihan lokal dengan biaya transport S3 di bawah `0.24 detik/ronde`.
 
 ---
 
 ## 6. Discussion and Conclusion
 
-**[TBD]** Rekomendasi per kondisi (strategi mana untuk situasi klien apa) serta ringkasan kesimpulan dan kontribusi utama setelah seluruh hasil eksperimen tersedia.
+### 6.1 Discussion
 
-Ancaman yang dicatat: jumlah klien terbatas pada empat dataset publik; satu backbone MLP; model ancaman adversarial di ruang fitur; split acak versus split waktu; nilai $p$ tanpa koreksi atau dengan koreksi Holm; simulasi versus EC2; indikator zero-padding mencampur kekayaan fitur dengan identitas klien.
+Dari seluruh eksperimen, praktisi jaringan terdistribusi dapat mengikuti tiga rekomendasi ringkas: (1) gunakan **`WCA-FedAvg`** apabila sistem mewajibkan **satu model global tunggal** tanpa informasi identitas klien saat inferensi; (2) gunakan **`FedPer-Cal`** apabila identitas node tersedia, data lokal terbatas (`1%–20%`), atau jaringan rentan terhadap serangan *evasion* PGD; dan (3) pastikan setiap node tetap menyertakan minimal sebagian kecil sampel serangan lokal (`>= 1%`), karena transfer *zero-local-attack* lintas-ekstraktor masih sangat terbatas.
+
+Ancaman terhadap validitas yang dicatat: jumlah klien masih terbatas pada empat dataset publik (`2017`, `2018`, `2019`, `15`); satu arsitektur MLP; serangan PGD dievaluasi di ruang fitur *white-box* (bukan tingkat paket); indikator *zero-padding* pada `F76P` mencampur kekayaan fitur dengan identitas klien; serta pengukuran di `p7_01` memakai skema utama `F76P` dengan pembatasan 30.000 sampel latih per node demi efisiensi komputasi.
+
+### 6.2 Conclusion
+
+Makalah ini menyelidiki bagaimana agregasi global berkeadilan dan personalisasi mengatasi empat sumber heterogenitas pada FL-NIDS lintas-jaringan menggunakan empat dataset (`CIC-IDS2017`, `CSE-CIC-IDS2018`, `CIC-DDoS2019`, dan `UNSW-NB15`) serta protokol empat metrik MCC. Hasil 5 *seed* membuktikan bahwa `WCA-FedAvg` menjadi pilihan terbaik untuk satu model global (`Mean 0.7442`, `Worst-Client 0.4899`), sedangkan `FedPer-Cal` memberikan perlindungan terbaik bagi klien terburuk pada data penuh (`0.5017`), data langka 1% (`0.5112`), dan serangan adversarial PGD (`+0.1953`), dengan biaya transport Amazon S3 yang sangat rendah (`534.65 KB/ronde` dan `0.234 detik/ronde` untuk 4 node).
 
 ---
 
