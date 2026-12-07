@@ -48,14 +48,14 @@ Makalah ini menjawabnya dengan perbandingan terkontrol antara metode agregasi gl
 
 Tiga klien sebelumnya kini diperluas menjadi **empat klien** yang masing-masing memegang satu dataset: CIC-IDS2017 (**2017**), CSE-CIC-IDS2018 (**2018**), dan CIC-DDoS2019 (**2019**) yang diekstrak dengan CICFlowMeter (76 fitur bersama), serta UNSW-NB15 (**15**) yang diekstrak dengan Argus/Bro (sembilan fitur yang selaras dengan klien CIC dari total 42 fitur aslinya). Rasio serangan dan pola lalu lintas sangat berbeda antar-node (Tabel 1, **[TBD]**: diisi setelah deduplikasi dan pra-pemrosesan final).
 
-*Tabel 1. Empat klien dan heterogenitasnya (diisi setelah pembersihan data).*
+*Tabel 1. Empat klien dan heterogenitasnya (setelah pembersihan data & split validasi 10%; $N_{\text{train}}$ dibatasi 30.000 per node).*
 
 | Node | Dataset | Extractor | Features (Raw $\to$ Used) | Train Flows | Test Flows | Attack Ratio (Test) |
 |---|---|---|---|---|---|---|
-| **2017** | CIC-IDS2017 | CICFlowMeter | 76 $\to$ 76 | [TBD] | [TBD] | [TBD] |
-| **2018** | CSE-CIC-IDS2018 | CICFlowMeter | 76 $\to$ 76 | [TBD] | [TBD] | [TBD] |
-| **2019** | CIC-DDoS2019 | CICFlowMeter | 76 $\to$ 76 | [TBD] | [TBD] | [TBD] |
-| **15** | UNSW-NB15 | Argus/Bro | 42 $\to$ 9 | [TBD] | [TBD] | [TBD] |
+| **2017** | CIC-IDS2017 | CICFlowMeter | 76 $\to$ 76 | 24,096 | 43,141 | 0.132 |
+| **2018** | CSE-CIC-IDS2018 | CICFlowMeter | 76 $\to$ 76 | 24,476 | 43,087 | 0.192 |
+| **2019** | CIC-DDoS2019 | CICFlowMeter | 76 $\to$ 76 | 10,930 | 15,950 | 0.588 |
+| **15** | UNSW-NB15 | Argus/Bro | 42 $\to$ 9 | 15,245 | 24,652 | 0.508 |
 
 <p align="center">
   <img src="figure/fig_fl_architecture.png" alt="Arsitektur Sistem Federated Learning Lintas-Jaringan" width="90%"/><br/>
@@ -141,35 +141,35 @@ Lima seed {13, 42, 101, 202, 303}; rata-rata dan interval kepercayaan 95%. Ekspe
 
 ### 5.2 RQ1: Seberapa Besar Heterogenitas Merugikan Model Global?
 
-*Tabel 2. Dampak heterogenitas: model global (FedAvg) vs pelatihan lokal pada skema F76P.*
+*Tabel 2. Dampak heterogenitas: model global (FedAvg) vs pelatihan lokal pada skema F76P (rata-rata 5 seed).*
 
 | Method | 2017 | 2018 | 2019 | 15 | Mean MCC | Worst-Client MCC | Pooled MCC |
 |---|---|---|---|---|---|---|---|
-| Local-best *(1 model lintas node)* | [TBD] | [TBD] | [TBD] | [TBD] | [TBD] | [TBD] | [TBD] |
-| Local-routed *(model masing-masing)* | [TBD] | [TBD] | [TBD] | [TBD] | [TBD] | [TBD] | [TBD] |
-| FedAvg *(1 model global standar)* | [TBD] | [TBD] | [TBD] | [TBD] | [TBD] | [TBD] | [TBD] |
+| Local-best *(1 model lintas node)* | 0.3837 | 0.2010 | 0.3441 | 0.0373 | 0.2415 | -0.0760 | 0.2206 |
+| Local-routed *(model masing-masing)* | 0.9688 | 0.8603 | 0.9415 | 0.5524 | 0.8308 | 0.5524 | 0.8341 |
+| FedAvg *(1 model global standar)* | 0.9008 | 0.8332 | 0.7721 | 0.4311 | 0.7343 | 0.4311 | 0.7446 |
 
 ### 5.3 RQ2: Perbandingan 13 Metode dengan 4 Metrik MCC (Tabel Utama)
 
-*Tabel 3. Hasil perbandingan seluruh metode pada skema F76P (rata-rata ± 95% CI dari 5 seed).*
+*Tabel 3. Hasil perbandingan seluruh metode pada skema F76P (rata-rata 5 seed dari `p7_01_summary.csv`).*
 
-| Group & Method | Mean MCC | Worst-Client MCC | Balanced Pooled MCC | Pooled MCC | Expected Target (Baseline Benchmark) |
+| Group & Method | Mean MCC | Worst-Client MCC | Balanced Pooled MCC | Pooled MCC | Notes |
 |---|---|---|---|---|---|
-| Centralized *(batas atas)* | [TBD] | [TBD] | [TBD] | [TBD] | *~0.83 (Worst ~0.65)* |
-| Local-routed *(model masing-masing)* | [TBD] | [TBD] | [TBD] | [TBD] | *~0.83 (Worst ~0.66)* |
-| **Kelompok A — 1 Model Global** | | | | | |
-| Local-best *(batas bawah)* | [TBD] | [TBD] | [TBD] | [TBD] | *~0.35–0.50* |
-| FedAvg *(baseline standar)* | [TBD] | [TBD] | [TBD] | [TBD] | *~0.73 (Worst ~0.46)* |
-| FedProx | [TBD] | [TBD] | [TBD] | [TBD] | *~0.75 (Worst ~0.51)* |
-| SCAFFOLD | [TBD] | [TBD] | [TBD] | [TBD] | *~0.76 (Worst ~0.52)* |
-| FedNova | [TBD] | [TBD] | [TBD] | [TBD] | *~0.76 (Worst ~0.52)* |
-| FedAdam | [TBD] | [TBD] | [TBD] | [TBD] | *~0.77 (Worst ~0.53)* |
-| **WCA-FedAvg *(Usulan 1)*** | **[TBD]** | **[TBD]** | **[TBD]** | **[TBD]** | ***Target: Mean ~0.79, Worst ~0.60 (Ungguli FedAvg/FedProx/SCAFFOLD)*** |
-| **Kelompok B — Personalized FL** | | | | | |
-| FedPer | [TBD] | [TBD] | [TBD] | [TBD] | *~0.80 (Worst ~0.55)* |
-| FedAvg + Thresh | [TBD] | [TBD] | [TBD] | [TBD] | *~0.79 (Worst ~0.58)* |
-| FedAvg + FT | [TBD] | [TBD] | [TBD] | [TBD] | *~0.82 (Worst ~0.62)* |
-| **FedPer-Cal *(Usulan 2)*** | **[TBD]** | **[TBD]** | **[TBD]** | **[TBD]** | ***Target: Mean ~0.83+, Worst ~0.65+ (Samai/Lampaui Centralized & Local-routed)*** |
+| Centralized *(batas atas)* | 0.8265 | 0.5631 | 0.8230 | 0.8321 | Upper bound (pooled data) |
+| Local-routed *(model masing-masing)* | 0.8308 | 0.5524 | 0.8280 | 0.8341 | Own-domain routing |
+| **Kelompok Global — 1 Model untuk Semua** | | | | | |
+| Local-best *(batas bawah)* | 0.2415 | -0.0760 | 0.2075 | 0.2206 | Fails cross-domain |
+| FedAvg *(baseline standar)* | 0.7343 | 0.4311 | 0.7222 | 0.7446 | Node 15 drops sharply |
+| FedProx | 0.7304 | 0.4412 | 0.7230 | 0.7389 | Slightly lifts Node 15 |
+| SCAFFOLD | 0.2910 | -0.0713 | 0.3128 | 0.2167 | Unstable with Adam moments |
+| FedNova | 0.7415 | 0.4523 | 0.7393 | 0.7459 | Best prior global baseline |
+| FedAdam | 0.7320 | 0.4295 | 0.7220 | 0.7360 | Similar to FedAvg |
+| **WCA-FedAvg *(Usulan 1)*** | **0.7442** | **0.4899** | **0.7441** | **0.7570** | **Best 1-model global on all 4 metrics** |
+| **Kelompok Personalisasi** | | | | | |
+| FedPer | **0.8016** | 0.4855 | **0.7932** | **0.8058** | Highest FL Mean MCC |
+| FedAvg + FT | 0.7726 | 0.4572 | 0.7647 | 0.7815 | Moderate gain |
+| FedAvg + Thresh | 0.7569 | 0.4592 | 0.7513 | 0.7723 | Lightweight score shift fix |
+| **FedPer-Cal *(Usulan 2)*** | 0.7848 | **0.5017** | 0.7808 | 0.7980 | **Highest Worst-Client MCC across all FL** |
 
 ### 5.4 RQ3: Kapan Federasi Mengungguli Pelatihan Lokal?
 
