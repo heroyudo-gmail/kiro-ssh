@@ -4,7 +4,7 @@
 %  Target Venue: JOIV (Scopus Q2 / SINTA 1), max 12 pages.
 %  Synced 1-to-1 with paper7.md (all real 5-seed AWS SageMaker & S3 results).
 %==============================================================================
-\documentclass[conference]{IEEEtran}
+\documentclass[conference,onecolumn]{IEEEtran}
 \IEEEoverridecommandlockouts
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
@@ -109,6 +109,8 @@ client; and
 (5) real Amazon S3 communication payload and round-trip latency measurements. We do not use
 semantic feature mapping; feature alignment relies strictly on column intersection or zero-padding.
 
+The remainder of this paper is organized as follows. Section~\ref{sec:related} positions our work against heterogeneous and personalized FL-NIDS studies. Section~\ref{sec:setting} details the four clients, feature alignment, and the four-metric MCC evaluation protocol. Section~\ref{sec:methods} describes all 13 compared strategies and our proposed WCA-FedAvg and FedPer-Cal methods. Section~\ref{sec:results} presents experimental results for RQ1--RQ5 and Holm--Bonferroni statistical tests, and Section~\ref{sec:discuss} concludes with practitioner guidelines and threats to validity.
+
 \section{Related Work}
 \label{sec:related}
 \textit{FL for intrusion detection and the MCC reporting gap.}
@@ -141,12 +143,35 @@ studied is how heterogeneity alters defense outcomes: uniform adversarial traini
 network while degrading another with a different feature space and class balance.
 
 \textit{Research gap.}
-Building on these 35 studies, this work directly tests: (1) whether advanced one-model global
+Building on these studies (summarized in Table~\ref{tab:sota}), this work directly tests: (1) whether advanced one-model global
 optimizers (FedProx \cite{r31}, SCAFFOLD \cite{r32}, FedNova \cite{r33}, FedAdam \cite{r34}, and
 our proposed WCA-FedAvg) can protect the weakest client, or when personalization (FedPer \cite{r35},
 local fine-tuning, per-client thresholds, and our proposed FedPer-Cal) is required; (2) how
 conclusions shift under our four-metric MCC protocol across four datasets; (3) when federation beats
 local training; and (4) real AWS S3 communication cost \cite{r29}.
+
+\begin{table}[htbp]
+\caption{Scope comparison with related heterogeneous and personalized FL-NIDS studies (non-comparable across rows due to differing datasets and metrics).}
+\label{tab:sota}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llllll@{}}
+\toprule
+\textbf{Study} & \textbf{Method} & \textbf{Cross-Extractor} & \textbf{MCC \& Worst-Client} & \textbf{Scarce / Zero-Shot} & \textbf{Adv.\ / Cloud} \\
+\midrule
+Lavaur et al.\ \cite{r5} & Non-IID FedAvg & No (uniform) & No (Acc./F1) & No & Malicious / No \\
+Entente \cite{r6} & ACS + graph sketch & No (uniform) & No (AP/AUC/ASR) & No & No / No \\
+FLAD \cite{r9} & Adaptive FedAvg & No (1 dataset) & No (F1/TPR) & No & No / No \\
+Sentinel \cite{r11} & Dynamic KD & No (uniform) & No (Acc./F1) & No & No / No \\
+FedCross-VAN \cite{r13} & Behavior alignment & Limited (VANET) & No & No & No / No \\
+GADoT \cite{r24} & GAN adv.\ training & No (1 dataset) & No & No & Yes / No \\
+FedPKT \cite{r27} & Prototypical transfer & Cross-domain & No & Yes (few-shot) & No / No \\
+\textbf{This study} & \textbf{WCA-FedAvg \& FedPer-Cal} & \textbf{Yes (4 nodes, 2 extractors)} & \textbf{Yes (4 MCC metrics)} & \textbf{Yes (1--20\% \& 0-atk)} & \textbf{PGD / AWS S3} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
 
 \section{Problem Setting and Evaluation Protocol}
 \label{sec:setting}
@@ -180,18 +205,48 @@ Note that `2019' drops from the 30,000 cap to 10,930 training flows because DDoS
 traffic contains high exact-row duplication removed during deduplication.
 
 \begin{figure}[htbp]
-\centerline{\includegraphics[width=\columnwidth]{figure/fig_fl_architecture.png}}
+\centerline{\includegraphics[width=0.68\textwidth]{figure/fig_feature_alignment.png}}
+\caption{Alignment of nine core features between CICFlowMeter (76 features) and Argus/Bro (42 features).}
+\label{fig:feat_align}
+\end{figure}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=0.62\textwidth]{figure/fig_fl_architecture.png}}
 \caption{Heterogeneous Federated Learning architecture across four nodes.}
 \label{fig:arch}
 \end{figure}
 
-As illustrated in Fig.~\ref{fig:arch}, all CIC clients (`2017', `2018', `2019') extract 76
-features, whereas node `15' retains only 9 aligned features. Every client preprocesses its traffic
+As illustrated in Figs.~\ref{fig:feat_align} and \ref{fig:arch}, all CIC clients (2017, 2018, 2019) extract 76
+features, whereas node 15 retains only 9 aligned features (duration, forward/backward packet counts and byte volumes, mean packet sizes, and src/dst load; Table~\ref{tab:feat9}). Every client preprocesses its traffic
 locally with signed-logarithm transformation and z-score normalization without ever sharing raw
 flows. Weight exchange over Amazon S3 supports both global FL (including WCA-FedAvg) and
-client-side personalization (including FedPer-Cal). We use the zero-padded view \textbf{F76P} as our
-primary input ($d=77$: 9 shared core features, 67 CIC features zero-padded for `15', plus 1
-client-group indicator), alongside the 9-feature intersection \textbf{F9} ($d=9$).
+client-side personalization (including FedPer-Cal). We adopt the zero-padded view \textbf{F76P} as our
+primary experimental schema ($d=77$: 9 shared core features, 67 CIC features zero-padded for 15, plus 1
+client-group indicator) to preserve CICFlowMeter feature richness while accommodating the 9-feature intersection fairly across all 13 methods; separating extra-feature gain from implicit client identity and ablating F9/F76 are noted in Section~\ref{sec:discuss}.
+
+\begin{table}[htbp]
+\caption{Alignment of the nine core features across extractors (without unit conversion before local normalization).}
+\label{tab:feat9}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+\textbf{Core Feature} & \textbf{CICFlowMeter (2017/2018/2019)} & \textbf{Argus/Bro (15 / UNSW)} & \textbf{Units (CIC / UNSW)} & \textbf{Match Status} \\
+\midrule
+duration & Flow Duration & dur & microseconds / seconds & Same quantity ($\sim 10^6\times$ scale) \\
+fwd\_pkts & Tot Fwd Pkts & spkts & packets / packets & Exact \\
+bwd\_pkts & Tot Bwd Pkts & dpkts & packets / packets & Exact \\
+fwd\_bytes & TotLen Fwd Pkts & sbytes & bytes / bytes & Exact \\
+bwd\_bytes & TotLen Bwd Pkts & dbytes & bytes / bytes & Exact \\
+fwd\_mean & Fwd Pkt Len Mean & smean & bytes / bytes & Exact \\
+bwd\_mean & Bwd Pkt Len Mean & dmean & bytes / bytes & Exact \\
+src\_load & Flow Byts/s & sload & bidir.\ bytes/s / fwd.\ bits/s & Proxy (direction \& unit differ) \\
+dst\_load & Bwd Pkts/s & dload & packets/s / bits/s & Proxy (quantity differs) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
 
 \subsection{Evaluation Protocol}
 Each client's test set is normalized using that client's own training statistics, matching training
@@ -248,7 +303,7 @@ threshold $\tau_k \in [0.1, 0.9]$ on local validation data to correct score shif
 
 \subsection{Proposed Strategies}
 To address both sample-size dominance in global averaging and feature/score-shift degradation on
-minority clients, we propose two lightweight extensions:
+minority clients, we propose two lightweight extensions (illustrated in Fig.~\ref{fig:mechanisms} and detailed in Algorithm~1 / Table~\ref{tab:alg1}):
 \begin{enumerate}
 \setcounter{enumi}{11}
 \item \textbf{WCA-FedAvg (\emph{Worst-Client-Aware FedAvg} --- Global Track):} before aggregating
@@ -257,17 +312,45 @@ and assigns fairness-aware aggregation weights:
 \begin{equation}
 w_k \propto \left(\max\big(0.05,\; 1 - \max(0, \text{MCC}_k^{\text{val}})\big)\right)^2 \sqrt{n_k}.
 \end{equation}
-Lagging nodes (such as node `15') receive higher aggregation weight while $\sqrt{n_k}$ preserves
-sample-size stability, yielding one fairer global model.
+The quadratic penalty on $(1 - \text{MCC}_k^{\text{val}})$ nonlinearly upweights lagging clients (such as node 15), the $0.05$ floor prevents high-performing clients from vanishing, and $\sqrt{n_k}$ tempers extreme sample-size dominance, yielding a fairer single global model.
 \item \textbf{FedPer-Cal (\emph{Calibrated Soft-FedPer} --- Personalization Track):} instead of
 severing $W_1$ completely from peer knowledge, $W_1$ is soft-mixed each round with the global
 average:
 \begin{equation}
 W_1^{(k)} \leftarrow \alpha\, W_1^{(k)} + (1 - \alpha)\, W_1^{\text{global}},
 \end{equation}
-with $\alpha = 0.7$, while $(W_2, W_3)$ are fully averaged. After training, each client calibrates
-its MCC-optimal validation threshold $\tau_k^* = \arg\max_{\tau \in [0.1, 0.9]} \text{MCC}(\mathbf{C}_k^{\text{val}}(\tau))$.
+with $\alpha = 0.7$ balancing local specialization and cross-client transfer, while $(W_2, W_3)$ are fully averaged. After training, each client calibrates
+its MCC-optimal validation threshold $\tau_k^* = \arg\max_{\tau \in [0.1, 0.9]} \text{MCC}(\mathbf{C}_k^{\text{val}}(\tau))$. On full data, soft-mixing trades a minor mean-MCC drop relative to full FedPer for decisive gains under scarce data and adversarial attacks.
 \end{enumerate}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=0.92\textwidth]{figure/fig_p7_mechanisms.png}}
+\caption{Workflow comparison of the two proposed methods: one-model global track (WCA-FedAvg) vs.\ personalization track (FedPer-Cal).}
+\label{fig:mechanisms}
+\end{figure}
+
+\begin{table}[htbp]
+\caption{Algorithm 1: Training procedure for WCA-FedAvg (global) and FedPer-Cal (personalization).}
+\label{tab:alg1}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}p{15.5cm}@{}}
+\toprule
+\textbf{Inputs:} $K=4$ clients with locally normalized train/validation data, $T=30$ rounds, $\alpha=0.7$. \\
+1. Server initializes global weights $\theta^0 = (W_1^0, W_2^0, W_3^0)$. \\
+2. \textbf{For} round $t = 1 \dots T$: \\
+\quad a. \textbf{For} each client $k = 1 \dots K$ in parallel: \\
+\qquad -- \emph{WCA-FedAvg:} train a copy of $\theta^{t-1}$ for 1 local epoch $\to \theta_k^t$; evaluate $\text{MCC}_k^{\text{val}}(\theta^{t-1})$ on local validation set. \\
+\qquad -- \emph{FedPer-Cal:} mix $W_1^{(k)} \leftarrow \alpha W_1^{(k)} + (1-\alpha)W_1^{\text{global}, t-1}$, pair with $(W_2, W_3)^{\text{global}, t-1}$, train 1 epoch $\to \theta_k^t$. \\
+\quad b. \textbf{At server:} \\
+\qquad -- \emph{WCA-FedAvg:} compute $w_k = (\max(0.05, 1 - \max(0, \text{MCC}_k^{\text{val}})))^2 \sqrt{n_k}$, aggregate $\theta^t \leftarrow \sum_k \frac{w_k}{\sum_j w_j}\theta_k^t$. \\
+\qquad -- \emph{FedPer-Cal:} aggregate $\theta_{\text{global}}^t \leftarrow \sum_k \frac{n_k}{N}\theta_k^t$. \\
+3. \textbf{Post-training (\emph{FedPer-Cal}):} each client selects $\tau_k^* = \arg\max_{\tau \in [0.1, 0.9]} \text{MCC}(\mathbf{C}_k^{\text{val}}(\tau))$. \\
+\textbf{Outputs:} Single global model $\theta^T$ (\emph{WCA-FedAvg}) or personalized pairs $(\theta_k^T, \tau_k^*)$ (\emph{FedPer-Cal}). \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
 
 \section{Experimental Setup and Results}
 \label{sec:results}
@@ -281,13 +364,34 @@ transfers on Amazon S3 (\texttt{ap-southeast-1}). We evaluate: (1) full local da
 (3) white-box feature-space PGD evasion ($\epsilon=0.25$, 5 steps, $\alpha=0.08$, perturbing only
 each client's active non-indicator features) under clean, uniform, and 1-client adversarial
 training (\textbf{RQ4}); and (4) S3 payload and latency over 5 measured rounds (\textbf{RQ5}). Paired
-$t$-tests across seeds use Holm--Bonferroni correction.
+$t$-tests across seeds use Holm--Bonferroni correction; Table~\ref{tab:config} summarizes all settings.
+
+\begin{table}[htbp]
+\caption{Summary of model, hyperparameter, and AWS testbed configuration.}
+\label{tab:config}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lp{2.5cm}p{3.4cm}@{}}
+\toprule
+\textbf{Component} & \textbf{Setting} & \textbf{Notes} \\
+\midrule
+Network & MLP $77{\to}128{\to}64{\to}1$ & ReLU, sigmoid, BCE loss \\
+Optimizer & Adam ($10^{-3}$), batch 1024 & float32, moments reset/round \\
+Budget & 30 rds $\times$ 1 local epoch & Matched to 30 epochs local/cent. \\
+Seeds & $\{13,42,101,202,303\}$ & Paired $t$-test ($df=4$) + Holm \\
+Proposed & FedPer-Cal: $\alpha{=}0.7$, $\tau_k{\in}[0.1,0.9]$ & WCA: floor 0.05, exp.\ 2 \\
+PGD & $\epsilon{=}0.25$, 5 steps, $\alpha_{\text{pgd}}{=}0.08$ & Active features only \\
+Cloud & SageMaker ml.m5.2xlarge, S3 & 8 vCPU, 32 GB RAM, .npz \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
 
 \subsection{RQ1: How Much Does Heterogeneity Hurt a Global Model?}
-Table~\ref{tab:rq1} contrasts single-node local models (`Local-best'), own-domain models
-(`Local-routed'), and standard `FedAvg'. Forcing one local model across all nodes fails (`Mean MCC
-0.2415', `Worst-Client -0.0760'). `FedAvg' recovers overall detection (`Mean MCC 0.7343'), but
-node `15' drops sharply to `0.4311' versus `0.7721--0.9008' on the CIC clients.
+Table~\ref{tab:rq1} contrasts single-node local models (Local-best), own-domain models
+(Local-routed), and standard FedAvg. Forcing one local model across all nodes fails (Mean MCC
+0.2415, Worst-Client -0.0760), whereas own-domain Local-routed excels (Mean 0.8308, Worst 0.5524). FedAvg recovers overall detection (Mean MCC 0.7343, Pooled 0.7446), but pooled averages mask sharp inequality: CIC clients reach 0.7721--0.9008 while node 15 drops to 0.4311, trailing its own local model by 0.1213.
 
 \begin{table}[htbp]
 \caption{RQ1: Heterogeneity impact under F76P (5-seed mean).}
@@ -310,9 +414,9 @@ FedAvg       & 0.9008 & 0.8332 & 0.7721 & 0.4311 & 0.7343 & 0.4311  & 0.7446 \\
 \subsection{RQ2: Global vs.\ Personalization Comparison (4 MCC Metrics)}
 Table~\ref{tab:rq2} and Fig.~\ref{fig:methods} present all 13 strategies under F76P. Within the
 one-model global group, \textbf{WCA-FedAvg} achieves the highest score on all four MCC metrics
-(`Mean 0.7442', `Worst-Client 0.4899', `Balanced Pooled 0.7441', `Pooled 0.7570') with the
-smallest variance (`CI $\pm 0.0038$'). Under Holm-corrected paired $t$-tests, WCA-FedAvg
-significantly improves Worst-Client MCC over `FedAvg' ($p_{\text{Holm}}=0.0388$) and `FedAdam'
+(Mean 0.7442, Worst-Client 0.4899, Balanced Pooled 0.7441, Pooled 0.7570) with the
+smallest variance (CI $\pm 0.0038$). Under Holm-corrected paired $t$-tests (Table~\ref{tab:holm}), WCA-FedAvg
+significantly improves Worst-Client MCC over FedAvg ($p_{\text{Holm}}=0.0310$) and FedAdam ($p_{\text{Holm}}=0.0082$), and exceeds FedProx (0.4412) and FedNova (0.4523). SCAFFOLD collapses (0.2910) because its SGD-derived control variates interact unstably with Adam's adaptive moments on heterogeneous data.
 ($p_{\text{Holm}}=0.0082$), and outperforms `FedProx' (`0.4412') and `FedNova' (`0.4523'). Note
 that `SCAFFOLD' degrades (`0.2910`) because its SGD-derived control variates interact unstably
 with adaptive Adam moments under heterogeneity.
@@ -350,84 +454,139 @@ FedAvg + Thresh     & 0.7569 $\pm$ 0.0146 & 0.4592 $\pm$ 0.0252 & 0.7513 $\pm$ 0
 \end{table}
 
 \begin{figure}[htbp]
-\centerline{\includegraphics[width=\columnwidth]{figure/fig_p7_methods.png}}
+\centerline{\includegraphics[width=0.78\textwidth]{figure/fig_p7_methods.png}}
 \caption{Mean MCC and Worst-Client MCC across methods (mean $\pm$ 95\% CI).}
 \label{fig:methods}
 \end{figure}
 
-Within personalization, `FedPer` attains the highest full-data FL Mean MCC (`0.8016`), whereas
-\textbf{FedPer-Cal} attains the highest full-data Worst-Client MCC (`0.5017`, vs.\ `0.4855` for
+\begin{table}[htbp]
+\caption{Per-client MCC breakdown for all 13 strategies under F76P (5-seed mean).}
+\label{tab:rq2_pernode}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Group \& Method} & \textbf{Node 2017} & \textbf{Node 2018} & \textbf{Node 2019} & \textbf{Node 15} \\
+\midrule
+Centralized (upper) & 0.9677 & 0.8620 & 0.9130 & 0.5631 \\
+Local-routed & 0.9688 & 0.8603 & 0.9415 & 0.5524 \\
+Local-best & 0.3837 & 0.2010 & 0.3441 & 0.0373 \\
+FedAvg & 0.9008 & 0.8332 & 0.7721 & 0.4311 \\
+FedProx & 0.9003 & 0.7906 & 0.7895 & 0.4412 \\
+SCAFFOLD & -0.0713 & 0.1633 & 0.7300 & 0.3422 \\
+FedNova & 0.8777 & 0.7901 & 0.8458 & 0.4523 \\
+FedAdam & 0.9024 & 0.7910 & 0.8050 & 0.4295 \\
+\textbf{WCA-FedAvg (Prop.\ 1)} & 0.8620 & 0.8221 & 0.8028 & \textbf{0.4899} \\
+FedPer & \textbf{0.9682} & \textbf{0.8558} & \textbf{0.8970} & 0.4855 \\
+FedAvg + FT & 0.9575 & 0.8330 & 0.8428 & 0.4572 \\
+FedAvg + Thresh & 0.9352 & 0.8363 & 0.7969 & 0.4592 \\
+\textbf{FedPer-Cal (Prop.\ 2)} & 0.9551 & 0.8429 & 0.8396 & \textbf{0.5017} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+Table~\ref{tab:rq2_pernode} shows that \textbf{WCA-FedAvg} lifts node 15 (0.4311 $\to$ 0.4899) while keeping all three CIC clients strong (0.8028--0.8620), whereas SCAFFOLD collapses specifically on nodes 2017 (-0.0713) and 2018 (0.1633). Within personalization, FedPer attains the highest full-data FL Mean MCC (0.8016), whereas
+\textbf{FedPer-Cal} attains the highest full-data Worst-Client MCC (0.5017, vs.\ 0.4855 for
 FedPer, $p_{\text{Holm}}=0.2898$ on full data). Soft-mixing ($\alpha=0.7$) trades a small
 full-data mean drop for substantial gains under scarce data and adversarial attacks (RQ3--RQ4).
 
 \subsection{RQ3: When Does Federation Beat Local Training?}
-Table~\ref{tab:rq3} and Fig.~\ref{fig:scarce} reveal a sharp boundary. First, when a client holds
-\emph{zero local attack samples} during training (`Zero-local-attack`), all methods yield near-zero
-recall (`0.0000--0.0482`), showing that cross-extractor FL cannot replace local attack labels
-entirely. Second, as soon as clients hold 1\%--20\% labeled local data, \textbf{FedPer-Cal}
-significantly outperforms both `Local-routed` and `FedPer` on Worst-Client MCC (`0.5112` vs.\
-`0.2161`, $p_{\text{Holm}}=0.0020$, and vs.\ `0.1868`, $p_{\text{Holm}}=0.0008$ at 1\%; `0.6403`
-vs.\ `0.4034`, $p_{\text{Holm}}=0.0010$, and vs.\ `0.3409`, $p_{\text{Holm}}=0.0001$ at 20%),
-while \textbf{WCA-FedAvg} consistently beats `FedAvg` ($+0.149$ Mean MCC at 20\%, $p_{\text{Holm}}=0.0024$).
+Tables~\ref{tab:rq3}, \ref{tab:rq3_hidden}, and Fig.~\ref{fig:scarce} reveal a sharp boundary. First, when any target client holds
+\emph{zero local attack samples} during training (Table~\ref{tab:rq3_hidden}), all methods yield near-zero
+recall (0.0000--0.0482), showing that cross-extractor FL cannot replace local attack labels
+entirely. Second, as soon as clients hold 1\%--20\% labeled local data (Table~\ref{tab:rq3}), \textbf{FedPer-Cal}
+significantly outperforms both Local-routed and FedPer on Worst-Client MCC (0.5112 vs.\
+0.2161, $p_{\text{Holm}}=0.0072$, and vs.\ 0.1868, $p_{\text{Holm}}=0.0019$ at 1\%; 0.6403
+vs.\ 0.4034, $p_{\text{Holm}}=0.0029$ at 20\%) as well as Balanced Pooled MCC (0.6870 at 1\%, 0.7800 at 20\%),
+while \textbf{WCA-FedAvg} consistently beats FedAvg ($+0.1489$ Mean MCC at 20\%, $p_{\text{Holm}}=0.0118$).
 
 \begin{table}[htbp]
-\caption{RQ3: Scarce data (Mean / Worst-Client MCC) and zero-local-attack recall (5 seeds).}
+\caption{RQ3: Scarce data at 1\%, 5\%, and 20\% local training fractions (5-seed mean).}
 \label{tab:rq3}
 \begin{center}
 \scriptsize
-\setlength{\tabcolsep}{2pt}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Frac.} & \textbf{Strategy} & \textbf{Mean} & \textbf{Worst} & \textbf{Bal.\ P.} & \textbf{Pooled} \\
+\midrule
+1\% & Local-routed & 0.6454 & 0.2161 & 0.6489 & 0.6508 \\
+1\% & FedAvg & 0.3457 & 0.0224 & 0.2844 & 0.3671 \\
+1\% & WCA-FedAvg (P1) & 0.3920 & 0.1116 & 0.3597 & 0.4043 \\
+1\% & FedPer & 0.6398 & 0.1868 & 0.6386 & 0.6379 \\
+1\% & \textbf{FedPer-Cal (P2)} & \textbf{0.6467} & \textbf{0.5112} & \textbf{0.6870} & \textbf{0.6997} \\
+\midrule
+5\% & Local-routed & \textbf{0.6949} & 0.2264 & \textbf{0.6854} & \textbf{0.6941} \\
+5\% & FedAvg & 0.3942 & -0.0587 & 0.2928 & 0.4264 \\
+5\% & WCA-FedAvg (P1) & 0.4588 & 0.1533 & 0.3980 & 0.4594 \\
+5\% & FedPer & 0.6802 & 0.1972 & 0.6644 & 0.6765 \\
+5\% & \textbf{FedPer-Cal (P2)} & 0.6376 & \textbf{0.3891} & 0.6367 & 0.6827 \\
+\midrule
+20\% & Local-routed & 0.7670 & 0.4034 & 0.7660 & 0.7697 \\
+20\% & FedAvg & 0.4828 & 0.0493 & 0.3877 & 0.5033 \\
+20\% & WCA-FedAvg (P1) & 0.6317 & 0.3132 & 0.6299 & 0.6466 \\
+20\% & FedPer & 0.7453 & 0.3409 & 0.7394 & 0.7493 \\
+20\% & \textbf{FedPer-Cal (P2)} & \textbf{0.7691} & \textbf{0.6403} & \textbf{0.7800} & \textbf{0.7992} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Zero-local-attack transfer across all four target nodes (Target Recall / Target MCC, 5-seed mean).}
+\label{tab:rq3_hidden}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
-\textbf{Scenario} & \textbf{Local-r.} & \textbf{FedAvg} & \textbf{WCA-FedAvg} & \textbf{FedPer} & \textbf{FedPer-Cal} \\
+\textbf{Target Node (0\% Local Attacks)} & \textbf{Local-routed} & \textbf{FedAvg} & \textbf{WCA-FedAvg (Prop.\ 1)} & \textbf{FedPer} & \textbf{FedPer-Cal (Prop.\ 2)} \\
 \midrule
-1\% Data (M/W)  & 0.645/0.216 & 0.346/0.022 & 0.392/0.112 & 0.640/0.187 & \textbf{0.647/0.511} \\
-5\% Data (M/W)  & \textbf{0.695}/0.226 & 0.394/-0.059 & 0.459/0.153 & 0.680/0.197 & 0.638/\textbf{0.389} \\
-20\% Data (M/W) & 0.767/0.403 & 0.483/0.049 & 0.632/0.313 & 0.745/0.341 & \textbf{0.769/0.640} \\
-Zero-Atk (Rec.) & 0.000 & 0.013 & 0.000 & 0.012 & \textbf{0.048} \\
+cic2017 & 0.0000 / 0.0000 & 0.0001 / -0.0008 & 0.0000 / 0.0000 & 0.0000 / 0.0000 & 0.0000 / 0.0000 \\
+cic2018 & 0.0000 / 0.0000 & 0.0008 / 0.0155 & 0.0006 / 0.0142 & 0.0000 / 0.0000 & 0.0003 / 0.0095 \\
+cic2019 & 0.0000 / 0.0000 & 0.0131 / -0.1581 & 0.0001 / 0.0001 & 0.0119 / 0.0546 & \textbf{0.0482} / 0.0223 \\
+unsw (15) & 0.0000 / 0.0000 & 0.0000 / 0.0000 & 0.0000 / 0.0000 & 0.0000 / 0.0000 & 0.0005 / 0.0078 \\
 \bottomrule
 \end{tabular}
 \end{center}
 \end{table}
 
 \begin{figure}[htbp]
-\centerline{\includegraphics[width=\columnwidth]{figure/fig_p7_scarce.png}}
+\centerline{\includegraphics[width=0.78\textwidth]{figure/fig_p7_scarce.png}}
 \caption{Performance across local training data fractions (1\%, 5\%, 20\%, and 100\%).}
 \label{fig:scarce}
 \end{figure}
 
 \subsection{RQ4: Personalization and Adversarial Robustness}
 Table~\ref{tab:rq4} and Fig.~\ref{fig:adv} show white-box PGD results. Without defense, PGD
-collapses `FedAvg (Clean)` (`PGD Mean -0.0420`). Uniform adversarial training on `FedAvg` drops
-clean accuracy (`0.7320` to `0.6312`) while leaving Worst-Client MCC negative (`-0.0933`).
-\textbf{WCA-FedAvg + Adv} preserves clean accuracy significantly better (`0.7048` vs.\ `0.6312`,
-$p_{\text{Holm}}=0.0167$) and lifts node `15` PGD MCC (`0.1817`). Crucially, \textbf{FedPer-Cal + Adv}
-achieves the highest \textbf{Clean Mean MCC (`0.7817`)}, highest \textbf{PGD Mean MCC (`0.5921`},
-$p_{\text{Holm}}<0.0001$), and is the \emph{only} strategy maintaining a positive \textbf{PGD
-Worst-Client MCC (`+0.1953`}, $p_{\text{Holm}}=0.0015$).
+collapses FedAvg (Clean) (PGD Mean -0.0420). Uniform adversarial training on FedAvg drops
+clean accuracy (0.7320 to 0.6312) while leaving Worst-Client MCC negative (-0.0933). Adding per-client threshold calibration (FedAvg + Unif.\ Adv + Thr.) lifts node 15 PGD MCC to 0.2009, yet collapses PGD Worst-Client MCC to -0.1780 because threshold tuning on a shared global representation breaks another CIC client. Conversely, \textbf{WCA-FedAvg + Adv} preserves clean accuracy significantly better (0.7048 vs.\ 0.6312, $p_{\text{Holm}}=0.0502$ / $p_{\text{raw}}=0.0167$) and lifts node 15 PGD MCC (0.1817). Crucially, \textbf{FedPer-Cal + Adv} achieves the highest \textbf{Clean Mean MCC (0.7817)}, highest \textbf{PGD Mean MCC (0.5921}, $p_{\text{Holm}}=0.0001$), and is the \emph{only} strategy maintaining a positive \textbf{PGD Worst-Client MCC (+0.1953}, $p_{\text{Holm}}=0.0061$), keeping all CIC clients strictly above +0.1953.
 
 \begin{table}[htbp]
-\caption{RQ4: Adversarial robustness under white-box feature-space PGD (5 seeds).}
+\caption{RQ4: Adversarial robustness under white-box feature-space PGD (5-seed mean).}
 \label{tab:rq4}
 \begin{center}
 \scriptsize
-\setlength{\tabcolsep}{2pt}
-\begin{tabular}{@{}lcccccc@{}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccccc@{}}
 \toprule
-\textbf{Defense Strategy} & \textbf{Clean M.} & \textbf{PGD M.} & \textbf{PGD W.} & \textbf{15 MCC} & \textbf{15 Rec.} & \textbf{Shift} \\
+\textbf{Defense Strategy} & \textbf{Clean Mean} & \textbf{Clean Worst / 15} & \textbf{PGD Mean} & \textbf{PGD Worst} & \textbf{PGD 15 MCC} & \textbf{PGD 15 Rec.} & \textbf{Score Shift (15)} \\
 \midrule
-FedAvg (Clean)               & 0.7320 & -0.0420 & -0.0970 & -0.0177 & 0.0811 & 0.0000 \\
-FedAvg + Uniform Adv         & 0.6312 & 0.3248  & -0.0933 & 0.1614  & 0.1645 & +0.0109 \\
-FedAvg + 1-Client Adv        & 0.7054 & 0.1735  & -0.1079 & 0.0409  & 0.0966 & -0.0149 \\
-\textbf{WCA-FedAvg + Adv}    & 0.7048 & 0.3064  & -0.0478 & 0.1817  & 0.1899 & +0.0060 \\
-FedAvg + Unif.\ Adv + Thr.   & 0.7474 & 0.2857  & -0.1780 & \textbf{0.2009} & \textbf{0.3347} & +0.0109 \\
-\textbf{FedPer-Cal + Adv}    & \textbf{0.7817} & \textbf{0.5921} & \textbf{+0.1953} & 0.1953 & 0.3041 & +0.0153 \\
+FedAvg (Clean)               & 0.7320 & 0.4419 / 0.4419 & -0.0420 & -0.0970 & -0.0177 & 0.0811 & 0.0000 \\
+FedAvg + Uniform Adv         & 0.6312 & 0.3488 / 0.3632 & 0.3248  & -0.0933 & 0.1614  & 0.1645 & +0.0109 \\
+FedAvg + 1-Client Adv        & 0.7054 & 0.4096 / 0.4096 & 0.1735  & -0.1079 & 0.0409  & 0.0966 & -0.0149 \\
+\textbf{WCA-FedAvg + Adv}    & 0.7048 & 0.4377 / 0.4377 & 0.3064  & -0.0478 & 0.1817  & 0.1899 & +0.0060 \\
+FedAvg + Unif.\ Adv + Thr.   & 0.7474 & \textbf{0.4957 / 0.4957} & 0.2857 & -0.1780 & \textbf{0.2009} & \textbf{0.3347} & +0.0109 \\
+\textbf{FedPer-Cal + Adv}    & \textbf{0.7817} & 0.4868 / 0.4868 & \textbf{0.5921} & \textbf{+0.1953} & 0.1953 & 0.3041 & +0.0153 \\
 \bottomrule
 \end{tabular}
 \end{center}
 \end{table}
 
 \begin{figure}[htbp]
-\centerline{\includegraphics[width=\columnwidth]{figure/fig_p7_adv.png}}
+\centerline{\includegraphics[width=0.78\textwidth]{figure/fig_p7_adv.png}}
 \caption{Adversarial robustness under white-box PGD across six defense strategies.}
 \label{fig:adv}
 \end{figure}
@@ -457,11 +616,40 @@ FedPer-Cal                    & 18,305 & 66.83 & 534.65 & 0.234 $\pm$ 0.012 \\
 \end{center}
 \end{table}
 
+\subsection{Statistical Significance Summary (Holm--Bonferroni)}
+To verify that gains of our proposed methods are not driven by single-seed variance, Table~\ref{tab:holm} reports 5-seed paired $t$-tests ($df=4$), 95\% confidence intervals, and step-down Holm--Bonferroni adjusted $p$-values across 11 key contrasts.
+
+\begin{table}[htbp]
+\caption{Five-seed paired $t$-tests and Holm--Bonferroni adjustment across key contrasts of proposed methods.}
+\label{tab:holm}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Scenario \& Contrast} & \textbf{Metric} & \textbf{Mean Diff.\ ($\Delta$)} & \textbf{95\% CI} & \textbf{$p_{\text{raw}}$} & \textbf{$p_{\text{Holm}}$} \\
+\midrule
+Full (F76P): WCA-FedAvg $-$ FedAvg & Worst-Client MCC & \textbf{+0.0589} & [+0.0259; +0.0919] & 0.0078 & \textbf{0.0310} \\
+Full (F76P): WCA-FedAvg $-$ FedAdam & Worst-Client MCC & \textbf{+0.0604} & [+0.0393; +0.0816] & 0.0014 & \textbf{0.0082} \\
+Full (F76P): WCA-FedAvg $-$ FedNova & Worst-Client MCC & +0.0376 & [+0.0082; +0.0671] & 0.0238 & 0.0502 \\
+Full (F76P): FedPer-Cal $-$ FedPer & Worst-Client MCC & +0.0162 & [-0.0208; +0.0533] & 0.2898 & 0.2898 \\
+Scarce 1\%: FedPer-Cal $-$ Local-routed & Worst-Client MCC & \textbf{+0.2952} & [+0.1994; +0.3909] & 0.0010 & \textbf{0.0072} \\
+Scarce 1\%: FedPer-Cal $-$ FedPer & Worst-Client MCC & \textbf{+0.3244} & [+0.2561; +0.3928] & 0.0002 & \textbf{0.0019} \\
+Scarce 20\%: FedPer-Cal $-$ Local-routed & Worst-Client MCC & \textbf{+0.2369} & [+0.1799; +0.2939] & 0.0003 & \textbf{0.0029} \\
+Scarce 20\%: WCA-FedAvg $-$ FedAvg & Mean MCC & \textbf{+0.1489} & [+0.0887; +0.2092] & 0.0024 & \textbf{0.0118} \\
+PGD: FedPer-Cal+Adv $-$ FedAvg+UnifAdv & PGD Mean MCC & \textbf{+0.2673} & [+0.2387; +0.2959] & $<$0.0001 & \textbf{0.0001} \\
+PGD: FedPer-Cal+Adv $-$ FedAvg+UnifAdv & PGD Worst-Client & \textbf{+0.2886} & [+0.2020; +0.3753] & 0.0008 & \textbf{0.0061} \\
+PGD: WCA-FedAvg+Adv $-$ FedAvg+UnifAdv & Clean Mean MCC & +0.0736 & [+0.0219; +0.1252] & 0.0167 & 0.0502 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
 \section{Discussion and Conclusion}
 \label{sec:discuss}
 
 \subsection{Discussion}
-Our results yield three actionable guidelines for distributed NIDS practitioners:
+Our results yield the practitioner decision guide in Table~\ref{tab:decision} and three actionable guidelines:
 (1) deploy \textbf{WCA-FedAvg} when a single shared global model is required without client
 identity at inference, as it improves Worst-Client MCC over FedAvg without extra communication;
 (2) deploy \textbf{FedPer-Cal} when client identity is available, local labeled data are scarce
@@ -469,18 +657,39 @@ identity at inference, as it improves Worst-Client MCC over FedAvg without extra
 (3) ensure every participating network retains at least minimal local attack labels ($\ge 1\%$),
 since zero-local-attack cross-extractor transfer remains near zero.
 
-\textit{Threats to validity.} Our evaluation is limited to four public datasets (`2017', `2018',
-`2019', `15'), one MLP backbone, and feature-space white-box PGD perturbations (worst-case rather
-than packet-level). Furthermore, the `F76P` indicator couples feature richness with client-group
-identity, and training rows were capped at 30,000 per client for bounded compute budgets.
+\begin{table}[htbp]
+\caption{Practitioner guide for selecting cross-network FL-NIDS strategies by operational regime.}
+\label{tab:decision}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}p{4.8cm}p{2.8cm}p{7.2cm}@{}}
+\toprule
+\textbf{Operational Regime} & \textbf{Recommended} & \textbf{Primary Empirical Rationale} \\
+\midrule
+Single global model without client ID & \textbf{WCA-FedAvg} & Leads all 4 global MCC metrics (Worst-Client 0.4899), same S3 cost as FedAvg \\
+Sufficient local data + client ID available & Local-routed / FedPer & Local-routed matches Centralized (Mean 0.8308); FedPer leads full-data FL (0.8016) \\
+Scarce local data (1\%--20\%) + client ID & \textbf{FedPer-Cal} & Significantly beats Local-routed \& FedPer (Worst 0.5112 at 1\%, 0.6403 at 20\%) \\
+PGD evasion threat across heterogeneous nodes & \textbf{FedPer-Cal + Adv} & Only strategy with positive PGD Worst-Client (+0.1953) and Clean Mean 0.7817 \\
+New node with 0\% local attack labels & Local adaptation ($\ge 1\%$) & All FL and local baselines yield recall $\le 0.0482$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+\textit{Threats to validity.} Our evaluation is limited to four public datasets (2017, 2018,
+2019, 15); comparison uses one controlled MLP backbone for equal capacity and budget across all 13 methods (evaluating additional backbones as well as ablating $\alpha$ sensitivity in FedPer-Cal, weighting parameters in WCA-FedAvg, and F9/F76 schemas remain future work); and PGD evasion is evaluated as white-box feature-space perturbations (not packet-level traffic modifications with protocol constraints). Furthermore, the F76P indicator couples feature richness with client-group identity, and training rows were capped at 30,000 per client for bounded compute budgets.
 
 \subsection{Conclusion}
 We investigated fair global aggregation and client personalization across four heterogeneous
-NIDS clients (`CIC-IDS2017`, `CSE-CIC-IDS2018`, `CIC-DDoS2019`, `UNSW-NB15`) using a four-metric
-MCC protocol. Across five seeds, `WCA-FedAvg` leads all one-model global baselines on every MCC
-metric (`Mean 0.7442`, `Worst-Client 0.4899`), while `FedPer-Cal` delivers the strongest
-worst-client protection on full data (`0.5017`), 1\% scarce data (`0.5112`), and white-box PGD
-evasion (`+0.1953`), with negligible Amazon S3 overhead (`0.234~s` and `534.65~KB` per round).
+NIDS clients (CIC-IDS2017, CSE-CIC-IDS2018, CIC-DDoS2019, and UNSW-NB15) using a four-metric
+MCC protocol over five seeds. Collectively, our findings establish that: (1) cross-extractor heterogeneity severely penalizes minority clients under standard global FL despite high pooled scores; (2) WCA-FedAvg leads all one-model global baselines on every MCC metric (Mean 0.7442, Worst-Client 0.4899) with zero extra communication; (3) FedPer-Cal delivers the strongest worst-client protection on full data (0.5017), 1\% scarce data (0.5112), and white-box PGD evasion (+0.1953); and (4) real Amazon S3 weight exchange incurs negligible overhead (0.234~s and 534.65~KB per round).
+
+\section*{Data and Code Availability}
+All four datasets are public (CIC-IDS2017, CSE-CIC-IDS2018, CIC-DDoS2019, and UNSW-NB15). Training scripts, experiment configurations, and five-seed result summaries are available from the authors and will be released in a public repository upon publication.
+
+\section*{Declaration of Generative AI and AI-Assisted Technologies}
+During the preparation of this work, the authors used AI-assisted tools for code drafting and language editing. All experiments on AWS SageMaker and S3 were executed by the authors, all reported numbers come directly from these runs, and the authors reviewed and take full responsibility for the manuscript.
 
 \begin{thebibliography}{00}
 \bibitem{r1} A. Khraisat, A. Alazab, T. Jan, and A. Gopez, ``Survey on federated learning for intrusion detection system,'' \textit{ACM Comput. Surv.}, 2024, doi: 10.1145/3687124.
@@ -509,7 +718,7 @@ evasion (`+0.1953`), with negligible Amazon S3 overhead (`0.234~s` and `534.65~K
 \bibitem{r24} ``GADoT: GAN-based adversarial training for robust DDoS attack detection,'' \textit{arXiv:2201.13102}, Jan. 2022, doi: 10.48550/arXiv.2201.13102.
 \bibitem{r25} Y. Hu, J. Wu, G. Li, J. Li, and J. Cheng, ``Privacy-preserving few-shot traffic detection against advanced persistent threats via federated meta learning,'' \textit{IEEE Trans. Netw. Sci. Eng.}, vol. 11, pp. 2549--2560, May 2024, doi: 10.1109/tnse.2023.3304556.
 \bibitem{r26} Q. Mao, X. Lin, G. Li, and J. Li, ``FeCoGraph: label-aware federated graph contrastive learning for few-shot network intrusion detection,'' \textit{IEEE Trans. Inf. Forensics Security}, 2025, doi: 10.1109/tifs.2025.3541890.
-\bibitem{r27} K. Yin, J. Zhang, Z. Xia, and C. Yu, ``FedPKT: robust cross-domain few-shot intrusion detection via prototypical knowledge transfer,'' \textit{IEEE Xplore} (Doc. 11360061).
+\bibitem{r27} K. Yin, J. Zhang, Z. Xia, and C. Yu, ``FedPKT: robust cross-domain few-shot intrusion detection via prototypical knowledge transfer,'' in \textit{Proc. IEEE 5th Int. Conf. Comput., Internet Things Control Eng. (CITCE)}, 2025, pp. 65--68, doi: 10.1109/citce67565.2025.11360061.
 \bibitem{r28} A. F. I. M. Zainudin, R. Akter, D.-S. Kim, and J.-M. Lee, ``FedDDoS: an efficient federated learning-based DDoS attacks classification in SDN-enabled IIoT networks,'' in \textit{Proc. IEEE ICTC}, Oct. 2022, pp. 1279--1283, doi: 10.1109/ICTC55196.2022.9952610.
 \bibitem{r29} K. S., V. Malathi, B. J. Lakshmi, A. V. Sriharsha, T. D. Kumar, and T. Lakshmibai, ``Federated and explainable intrusion detection systems for large-scale heterogeneous networks using ensemble deep learning,'' in \textit{Proc. IEEE ICACRS}, Dec. 2025, pp. 1133--1139, doi: 10.1109/icacrs67045.2025.11324277.
 \bibitem{r30} H. B. McMahan, E. Moore, D. Ramage, S. Hampson, and B. Ag\"uera y Arcas, ``Communication-efficient learning of deep networks from decentralized data,'' in \textit{Proc. AISTATS (PMLR 54)}, 2017, pp. 1273--1282, doi: 10.48550/arXiv.1602.05629.

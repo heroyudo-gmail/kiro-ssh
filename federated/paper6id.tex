@@ -1,0 +1,602 @@
+%==============================================================================
+%  Paper 6 (Bahasa Indonesia) - Federated Learning Lintas-Dataset untuk Deteksi
+%  Intrusi Jaringan: Evaluasi Model Global dan Lokal pada Klien Heterogen.
+%  Dikonversi dari paper6-federated.md dengan format IEEEtran yang sama
+%  seperti paper6-federated.tex. Siap compile di Overleaf.
+%==============================================================================
+\documentclass[conference,onecolumn]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\graphicspath{{figure-fed/}}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{Federated Learning Lintas-Dataset untuk Deteksi Intrusi Jaringan: Evaluasi Model Global dan Lokal pada Klien Heterogen}
+
+\author{\IEEEauthorblockN{Hero Yudo Martono}
+\IEEEauthorblockA{\textit{Dept. of Informatics and Computer Eng.} \\
+\textit{Politeknik Elektronika Negeri Surabaya}\\
+Surabaya, Indonesia \\
+hero@pens.ac.id}
+\and
+\IEEEauthorblockN{Iwan Syarif}
+\IEEEauthorblockA{\textit{Dept. of Informatics and Computer Eng.} \\
+\textit{Politeknik Elektronika Negeri Surabaya}\\
+Surabaya, Indonesia \\
+iwanarif@pens.ac.id}
+\and
+\IEEEauthorblockN{Ferry Astika Saputra}
+\IEEEauthorblockA{\textit{Dept. of Informatics and Computer Eng.} \\
+\textit{Politeknik Elektronika Negeri Surabaya}\\
+Surabaya, Indonesia \\
+ferryas@pens.ac.id}
+}
+
+\maketitle
+
+\begin{abstract}
+Federated learning (FL) memungkinkan berbagai organisasi melatih sistem deteksi intrusi jaringan (NIDS) bersama tanpa membagikan data lalu lintas mentah, namun hasil antar-penelitian sulit dibandingkan karena perbedaan data pembanding, normalisasi, dan metrik evaluasi. Studi ini disusun untuk menguji secara adil kapan FL benar-benar bermanfaat pada NIDS lintas-dataset dan kapan model lokal lebih tepat digunakan. Kami mengevaluasi tiga klien heterogen (CIC-IDS2017, CSE-CIC-IDS2018, dan UNSW-NB15) yang berbeda distribusi serangan maupun alat ekstraksi fiturnya menggunakan \emph{Matthews correlation coefficient} (MCC) gabungan, per klien, dan klien terendah. Seluruh metode (Local-only, Local-routed, FedAvg, FedProx, FedPer, dan pelatihan terpusat) dijalankan dengan arsitektur jaringan saraf seragam, beban pelatihan yang setara, dan data tanpa duplikat. Hasilnya menunjukkan tiga pelajaran utama: pertama, FL mengungguli satu model lokal tunggal yang dipaksakan ke semua jaringan (MCC gabungan hingga 0.78 dibanding paling tinggi 0.52); kedua, apabila identitas jaringan pengirim diketahui, melatih model lokal masing-masing (Local-routed) sudah sebanding dengan pelatihan terpusat dan lebih baik daripada model global FL; ketiga, nilai rata-rata gabungan sering menutupi kegagalan pada klien minoritas seperti UNSW-NB15 (0.26--0.51 pada FL global dibanding 0.66 secara lokal), sementara ketidaksesuaian statistik normalisasi dan pengujian langsung ke jaringan keempat yang belum pernah dilihat (CIC-DDoS2019) tanpa adaptasi lokal menurunkan kinerja secara tajam. Studi ini diharapkan menjadi landasan evaluasi dan tolok ukur awal yang terstandar bagi peneliti yang ingin mempelajari serta mengembangkan FL-NIDS lintas-jaringan.
+\end{abstract}
+
+\begin{IEEEkeywords}
+federated learning, deteksi intrusi jaringan, generalisasi lintas-dataset, evaluasi gabungan, koefisien korelasi Matthews, heterogenitas fitur, normalisasi
+\end{IEEEkeywords}
+
+
+
+\section{Introduction}
+
+Sistem deteksi intrusi jaringan (NIDS) berbasis pembelajaran mesin membutuhkan data lalu lintas yang besar dan representatif, yang jarang boleh dibagikan antar-organisasi karena alasan privasi dan kepatuhan. Federated learning (FL) menawarkan jalan keluar dengan mempertukarkan pembaruan model alih-alih lalu lintas mentah \cite{b1,b2,b3,b4}, \cite{b31}. Namun dari telaah 78 makalah FL-NIDS (2020--2026), mayoritas studi masih melaporkan akurasi atau F1 pada partisi satu dataset; hanya tiga makalah yang melaporkan \emph{Matthews Correlation Coefficient} (MCC) secara eksplisit. Selain itu, FL lintas-dataset rentan terhadap heterogenitas ganda: dalam setelan kami, klien berbeda baik dalam distribusi serangan (rasio uji 0.136--0.502) maupun ruang fitur (ekstraktor berbeda yang hanya berbagi sembilan fitur selaras) \cite{b4,b5}.
+
+Dua pilihan evaluasi turut mengubah kesimpulan studi FL-NIDS. Pertama, di mana model diuji: pada \emph{test} tiap klien sendiri (di mana model lokal unggul) atau pada \emph{test} gabungan semua klien yang harus dilayani satu detektor bersama (misalnya pada \emph{security operations center}). Kedua, \emph{baseline} lokal mana yang dipakai: satu model lokal yang dipaksakan ke jaringan asing akan runtuh, padahal di praktik tiap organisasi menjalankan model lokalnya masing-masing (\emph{Local-routed}).
+
+Makalah ini mengkaji strategi federated mana yang memberi kinerja terbaik pada data uji gabungan tiga klien heterogen (CIC-IDS2017, CSE-CIC-IDS2018, UNSW-NB15) dibandingkan pembelajaran lokal dan terpusat, melalui empat pertanyaan penelitian:
+\begin{itemize}
+\item \textbf{RQ1.} Bagaimana kinerja FL dibandingkan model lokal yang dilatih sendiri-sendiri pada data uji gabungan ketiga klien?
+\item \textbf{RQ2.} Di antara model global federated (FedAvg, FedProx), strategi mana yang terbaik pada kinerja gabungan dan seberapa jauh dari pelatihan terpusat; serta apa tambahan personalisasi (FedPer)?
+\item \textbf{RQ3.} Bagaimana heterogenitas ruang fitur dan normalisasi spesifik-klien memengaruhi model global?
+\item \textbf{RQ4.} Apakah kinerja gabungan menyembunyikan klien yang lemah?
+\end{itemize}
+
+Studi ini mengeksplorasi dan membandingkan secara terkontrol berbagai metode FL standar pada kondisi heterogen, dengan penyelarasan fitur diperlakukan sebagai pengaturan eksperimen agar fokus tertuju pada keadilan evaluasi. Tiga kontribusi utama kami adalah: (1) protokol evaluasi FL-NIDS lintas-dataset tiga klien dengan \emph{pooled MCC} sebagai metrik utama pada data terdeduplikasi dan beban pelatihan setara; (2) pelaporan MCC per klien, seimbang, dan minimum untuk membongkar bahwa skor gabungan yang tinggi dapat menyembunyikan klien lemah; serta (3) penyertaan baseline Local-routed, yang berkinerja sebanding dengan pelatihan terpusat dan di atas model global FL. Analisis pendukung mencakup uji normalisasi lokal vs. bersama, audit duplikat lintas-klien, validasi \emph{training-only imputation}, ablasi fitur proksi dan konversi satuan durasi, serta uji transfer \emph{zero-shot} ke jaringan ke-4 tak terlihat (CIC-DDoS2019). Sisa makalah membahas karya terkait (Bagian 2), metodologi (Bagian 3), hasil utama (Bagian 4), analisis dan uji sensitivitas (Bagian 5), serta diskusi dan kesimpulan (Bagian 6), dengan eksperimen pendukung dua klien tersedia sebagai materi suplemen.
+
+
+\section{Related Work}
+
+Federated learning (FL) memungkinkan organisasi melatih sistem deteksi intrusi bersama tanpa memindahkan lalu lintas mentah ke pusat \cite{b1,b2,b3,b4}, \cite{b31}, dengan skema horizontal \emph{cross-silo} sebagai pola yang paling umum \cite{b1,b11}. Di atas baseline FedAvg \cite{b31} dan regularisasi proksimal FedProx \cite{b32}, berbagai varian deteksi menyempurnakan agregasi atau pembobotan klien \cite{b11,b12,b13,b14,b15}. Namun, studi yang evaluasinya dapat kami periksa umumnya mensimulasikan klien dari satu sumber atau satu skema---misalnya FLAD yang membagi CIC-DDoS2019 menjadi 13 dan 50 klien \cite{b14}, serta Entente pada graf log berskema seragam \cite{b11}---sehingga seluruh klien berada dalam ruang fitur yang sama.
+
+Dalam praktik nyata, organisasi mengalami dua bentuk heterogenitas sekaligus: \emph{heterogenitas distribusi} (perbedaan proporsi kelas dan pola serangan) serta \emph{heterogenitas ruang fitur} (ekstraktor berbeda menghasilkan skema fitur berbeda). Pengklasifikasi konvensional merosot tajam lintas-dataset \cite{b39,b40,b41}, dan distribusi yang sangat heterogen dapat menggagalkan konvergensi FL \cite{b5}. Pendekatan personalisasi (FedPer \cite{b33}, Sentinel \cite{b16}, FedDB \cite{b17}, FedCross-VAN \cite{b18}, desain hierarkis \cite{b19,b20}) dan pemetaan fitur laten (FLIC \cite{b38}) menangani sebagian aspek tersebut, tetapi belum membandingkan dampak keduanya secara terkontrol pada data intrusi lintas-ekstraktor. Klien kami memiliki keduanya sekaligus (rasio serangan uji 0.136--0.502 dan irisan hanya 9 fitur bersama vs. 67 fitur khusus-CIC), yang kami uji lewat trek F9, F76P, dan F76 tanpa mengekstrak ulang aliran.
+
+Celah berikutnya terletak pada protokol penilaian. Mayoritas studi melaporkan akurasi atau F1 \cite{b14} alih-alih koefisien korelasi Matthews (MCC) yang tahan ketidakseimbangan kelas \cite{b37}, mengandalkan skor gabungan yang menyembunyikan klien lemah, serta membandingkan FL hanya dengan varian FL lain atau pelatihan terpusat tanpa baseline model lokal yang dirutekan per klien. Studi ketahanan adversarial/Byzantine dan \emph{few-shot} \cite{b6,b9,b21,b22,b23,b28,b29,b30} berada di luar cakupan makalah ini. Tabel 1 merangkum studi terkait (kinerja antar-baris tidak sebanding karena metrik dan dataset berbeda) dan menunjukkan bahwa belum ada yang menggabungkan \emph{pooled MCC}, MCC per klien/minimum, dan baseline Local-routed pada NIDS lintas-ekstraktor.
+
+\begin{table}[htbp]
+\caption{Perbandingan studi FL-NIDS dan FL heterogen terkait.}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{|p{1.6cm}|p{2.0cm}|p{2.0cm}|p{2.5cm}|p{1.9cm}|p{1.4cm}|p{1.5cm}|p{1.6cm}|}
+\hline
+\textbf{Studi} & \textbf{Metode FL} & \textbf{Dataset} & \textbf{Setelan evaluasi} & \textbf{Heterogenitas fitur} & \textbf{Metrik utama} & \textbf{Hasil per klien} & \textbf{Baseline lokal dirutekan} \\
+\hline
+FLAD \cite{b14} & adaptive FedAvg & CIC-DDoS2019 & dalam-dataset; 13 \& 50 klien (simulasi) & tidak ada (skema seragam) & F1, TPR & ya (TPR klien) & Tidak dilaporkan \\
+Entente \cite{b11} & ACS + graph sketch & LANL, OpTC, Pivoting & graf log; cross-silo simulasi & skema log sama & AP, AUC, ASR & sebagian & Tidak (vs. terpusat) \\
+Lavaur et al. \cite{b5} & FedAvg (demo) & dataset publik terstandar & non-IID \& pembaruan berbahaya & skema seragam & akurasi/F1 & Tidak dilaporkan & Tidak dilaporkan \\
+FedIn-NID \cite{b13} & seleksi klien + EMA & trafik IIoT & non-IID skala besar & skema seragam & akurasi/F1 & Tidak dilaporkan & Tidak dilaporkan \\
+Sentinel \cite{b16} & dynamic KD (teacher-student) & IoTID20, 5GNIDD & dalam-dataset non-IID ekstrem & skema seragam & akurasi/F1 & personal per klien & Tidak dilaporkan \\
+FedDB \cite{b17} & klasterisasi DBSCAN & CIC-DDoS2019 & dalam-dataset non-IID DDoS & skema seragam & akurasi/F1 & per klaster & Tidak dilaporkan \\
+FLIC \cite{b38} & local embedding + Wasserstein & sinyal BCI (non-NIDS) & personalisasi lintas-ruang fitur & ruang fitur berbeda & akurasi & ya & Tidak dilaporkan \\
+Studi ini & FedAvg, FedProx, FedPer & CIC2017, CIC2018, UNSW-NB15 & lintas-dataset (3 klien) & 9 bersama + 67 zero-padded & MCC gabungan & ya (MCC, min, seimbang) & ya (Local-routed) \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+
+\emph{Posisi studi ini.} Dalam karya yang kami tinjau (Tabel 1 dan \cite{b1}--\cite{b30}), kami tidak menemukan laporan yang sekaligus (i) memakai MCC pada test gabungan beberapa dataset heterogen sebagai metrik utama, (ii) melaporkan MCC per klien di sampingnya, dan (iii) menyertakan baseline model lokal yang dirutekan per klien. Tinjauan kami terbatas dan bukan tinjauan sistematis, sehingga ini bukan klaim bahwa celah tersebut belum pernah ditangani.
+
+
+\section{Methodology}
+
+\subsection{Clients and Data}
+
+Tiga kliennya adalah CIC-IDS2017 (CIC2017) dan CSE-CIC-IDS2018 (CIC2018), keduanya diekstrak dengan CICFlowMeter dan berbagi 76 fitur, serta UNSW-NB15 (UNSW), diekstrak dengan Argus dan Bro (42 fitur) \cite{b35,b36}. Hanya sembilan fitur yang menjadi kandidat padanan di ketiga skema (durasi aliran, jumlah dan volume paket maju/mundur, rata-rata ukuran paket, dan beban/load); 67 fitur CICFlowMeter lainnya hanya ada pada dua klien CIC. Jumlah fitur bersama adalah konsekuensi ekstraktor, bukan pilihan desain, dan penyelarasan nama manual kami perlakukan sebagai setup eksperimen. Tiap klien memegang hingga 100,000 aliran latih dan set uji tertahan (dibatasi 300,000 aliran). Labelnya biner: benign vs serangan. Urutan langkah praproses sesuai implementasi dirangkum pada Tabel 2, dengan rincian imputasi (Langkah 4) dibahas di bawah dan deduplikasi (Langkah 7) khusus diterapkan pada varian bersih.
+
+
+\begin{table}[htbp]
+\caption{Urutan langkah praproses data per klien.}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|c|l|p{5.5cm}|p{5.2cm}|}
+\hline
+\textbf{Langkah} & \textbf{Operasi} & \textbf{CIC2017 dan CIC2018} & \textbf{UNSW} \\
+\hline
+1 & Sumber & Berkas CSV mentah; nama kolom kedua rilis disamakan; label biner (benign 0) & Berkas CSV latih dan uji resmi; label biner \\
+2 & Fitur & 76 kolom yang sama pada kedua rilis; kolom metadata dibuang; nilai tak hingga dijadikan hilang & Sembilan kolom selaras (Tabel 6); nilai tak hingga dijadikan hilang \\
+3 & Batas per berkas & Berkas lebih dari 100,000 baris disubsampel, proporsional per kelas, seed 42 & Tidak perlu \\
+4 & Imputasi & Median seluruh data klien, sebelum split & Median tiap berkas terpisah (tidak ada nilai hilang) \\
+5 & Split latih/uji & Acak terstratifikasi 70/30, seed 42 & Partisi resmi \\
+6 & Batas data latih & Subsampel terstratifikasi ke 100,000 aliran latih, seed 42; batas uji 300,000 tidak tercapai & Tidak perlu (82,332 latih, 175,341 uji) \\
+7 & Deduplikasi & Duplikat persis pada semua fitur, label tidak ada dalam kunci & Sama \\
+8 & Split validasi & 10\% kumpulan latih, terstratifikasi menurut kelas, seed 0, tetap untuk semua seed & Sama \\
+9 & Transformasi & Logaritma bertanda, lalu z-score dengan statistik latih klien sendiri (bagian latih saja) & Sama \\
+10 & Pelatihan & Semua metode, lima seed & Sama \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+
+Dua batas ukuran berlaku untuk klien CIC sebelum deduplikasi: berkas CSV dengan lebih dari 100,000 baris disubsampel proporsional per kelas ke 100,000 baris (seed 42), dan setelah split acak terstratifikasi 70/30, kumpulan latih dibatasi 100,000 aliran (seed 42). Seluruh sisa split menjadi set uji karena di bawah batas 300,000 aliran. UNSW berada di bawah kedua batas dan memakai partisi resmi.
+
+Dua varian data dipakai. Varian utama adalah data \emph{bersih}, yang dibangun per klien setelah pembatasan jumlah dengan menghapus duplikat fitur persis (hash 64-bit seluruh fitur pasca-imputasi tanpa label): pada kumpulan latih hanya kemunculan pertama dipertahankan, lalu aliran uji yang mengulang aliran uji lain atau cocok dengan aliran latih/validasi dibuang. Split validasi 10\% terstratifikasi (seed 0, tetap untuk semua seed) diambil dari kumpulan latih bersih hanya untuk pemilihan hiperparameter. Varian \emph{asli} melewati deduplikasi sebagai analisis sensitivitas. Ukuran tiap partisi tercantum pada Tabel 3.
+
+\begin{table}[htbp]
+\caption{Klien dan pembagian data setelah pembersihan serta validasi 10\%.}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|c|c|c|c|c|c|}
+\hline
+\textbf{Data} & \textbf{Klien} & \textbf{Latih} & \textbf{Val.} & \textbf{Uji} & \textbf{Rasio serangan (uji)} & \textbf{Porsi uji} \\
+\hline
+Bersih & CIC-IDS2017 & 78,189 & 8,688 & 199,382 & 0.136 & 38.6\% \\
+Bersih & CSE-CIC-IDS2018 & 78,357 & 8,706 & 237,629 & 0.171 & 46.0\% \\
+Bersih & UNSW-NB15 & 38,992 & 4,333 & 79,921 & 0.502 & 15.5\% \\
+Asli & CIC-IDS2017 & 90,000 & 10,000 & 239,997 & 0.193 & 33.6\% \\
+Asli & CSE-CIC-IDS2018 & 90,000 & 10,000 & 299,997 & 0.238 & 41.9\% \\
+Asli & UNSW-NB15 & 74,099 & 8,233 & 175,341 & 0.681 & 24.5\% \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+Dalam studi ini, tiap klien merepresentasikan satu dataset NIDS publik beserta ekstraktor fiturnya (heterogenitas lintas-dataset, bukan jaringan organisasi independen). Klien CIC memakai split acak 70/30 terstratifikasi sehingga rasio serangan latih dan uji sama (0.193 pada CIC2017; 0.238 pada CIC2018), sedangkan UNSW memakai partisi resmi UNSW\_NB15\_training-set.csv (82,332 aliran, rasio serangan 0.551) dan UNSW\_NB15\_testing-set.csv (175,341 aliran, rasio serangan 0.681). Pergeseran prior kelas dan porsi uji kecil pada UNSW (15.5\% dari uji gabungan bersih) membuat skor absolut antar-klien tidak sebanding langsung; karena itu perbandingan antar-metode dievaluasi di dalam tiap klien serta pada uji gabungan.
+
+Nilai tak hingga diubah menjadi hilang lalu diimputasi dengan median fitur sebelum split pada klien CIC (tanpa memakai label uji) dan terpisah per berkas pada UNSW (tidak ada nilai hilang). Audit terhadap imputasi latih-saja menunjukkan hanya 0.002\% sel CIC2017 dan 0.015--0.016\% sel CIC2018 yang terdampak (Bagian 5.4). Pembersihan membuang 12.9--13.1\% aliran latih+validasi CIC dan 47.4\% milik UNSW, serta 16.9\%, 20.8\%, dan 54.4\% aliran uji masing-masing klien (Tabel 4), terutama duplikat serangan sehingga rasio serangan turun di semua klien.
+
+
+\begin{table}[htbp]
+\caption{Efek pembersihan data (asli $\rightarrow$ bersih; rasio latih diestimasi pada validasi 10\%).}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|c|c|c|c|c|c|}
+\hline
+\textbf{Klien} & \textbf{Latih+val aliran} & \textbf{Dibuang} & \textbf{Rasio serangan (val)} & \textbf{Uji aliran} & \textbf{Dibuang} & \textbf{Rasio serangan uji} \\
+\hline
+CIC2017 & 100,000 $\rightarrow$ 86,877 & 13.1\% & 0.193 $\rightarrow$ 0.134 & 239,997 $\rightarrow$ 199,382 & 16.9\% & 0.193 $\rightarrow$ 0.136 \\
+CIC2018 & 100,000 $\rightarrow$ 87,063 & 12.9\% & 0.238 $\rightarrow$ 0.194 & 299,997 $\rightarrow$ 237,629 & 20.8\% & 0.238 $\rightarrow$ 0.171 \\
+UNSW & 82,332 $\rightarrow$ 43,325 & 47.4\% & 0.551 $\rightarrow$ 0.354 & 175,341 $\rightarrow$ 79,921 & 54.4\% & 0.681 $\rightarrow$ 0.502 \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+
+\subsection{Feature Tracks}
+
+Semua metode dalam satu eksperimen menerima masukan yang sama melalui tiga trek fitur (Tabel 5): F9 (9 fitur bersama), F76P (76 fitur CIC dengan nol pada 67 fitur khusus-CIC untuk UNSW ditambah indikator 1 untuk CIC dan 0 untuk UNSW), dan F76 (F76P tanpa indikator, sebagai kontrol terhadap sinyal zero-padding). Indikator bernilai 1 untuk kedua klien CIC sehingga memisahkan kelompok CIC dari UNSW tanpa mengidentifikasi CIC2017 vs. CIC2018. Model lokal UNSW menerima nol pada 67 posisi tersebut dan indikator saat latihnya ketika diuji pada klien lain.
+
+\begin{table}[htbp]
+\caption{Apa yang diwakili dan diuji tiap trek fitur.}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|p{5.5cm}|p{6.5cm}|}
+\hline
+\textbf{Trek} & \textbf{Representasi} & \textbf{Pertanyaan yang diuji} \\
+\hline
+F9 & Sembilan fitur bersama & Apakah fitur bersama cukup untuk FL? \\
+F76P & 76 fitur (nol untuk UNSW pada 67 posisi khusus-CIC) ditambah indikator (1 untuk CIC, 0 untuk UNSW) & Apakah representasi yang diperluas membantu model global? \\
+F76 & Sama dengan F76P tanpa indikator & Apakah perolehan bertahan bila model hanya dapat memakai pola zero-padding? \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+Dari sembilan fitur inti (Tabel 6), enam merupakan padanan eksak, \emph{duration} mengukur besaran sama dengan satuan berbeda (mikrodetik pada CIC vs. detik pada UNSW, selisih skala sekitar $10^6\times$ dengan median 20,761 vs. 0.0016), sedangkan \emph{src\_load} (byte/s dua arah vs. bit/s maju) dan \emph{dst\_load} (paket/s mundur vs. bit/s mundur) merupakan proksi dengan satuan/arah berbeda. Pada pipeline utama, satuan tidak dikonversi sebelum logaritma bertanda dan z-score; ablasi konversi satuan serta penghapusan dua proksi (trek F7) dibahas pada Bagian 5.4.
+
+\begin{table}[htbp]
+\caption{Sembilan fitur bersama dan padanan satuannya (tanpa konversi satuan).}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|l|l|p{3.8cm}|p{4.0cm}|}
+\hline
+\textbf{Fitur inti} & \textbf{CICFlowMeter} & \textbf{UNSW (Argus/Bro)} & \textbf{Satuan CIC / UNSW} & \textbf{Status padanan} \\
+\hline
+duration & Flow Duration & dur & mikrodetik / detik & besaran sama, satuan berbeda (tidak dikonversi) \\
+fwd\_pkts & Tot Fwd Pkts & spkts & paket / paket & eksak \\
+bwd\_pkts & Tot Bwd Pkts & dpkts & paket / paket & eksak \\
+fwd\_bytes & TotLen Fwd Pkts & sbytes & byte / byte & eksak \\
+bwd\_bytes & TotLen Bwd Pkts & dbytes & byte / byte & eksak \\
+fwd\_mean & Fwd Pkt Len Mean & smean & byte / byte & eksak \\
+bwd\_mean & Bwd Pkt Len Mean & dmean & byte / byte & eksak \\
+src\_load & Flow Byts/s & sload & byte/s dua arah / bit/s arah maju & proksi (cakupan arah dan satuan berbeda) \\
+dst\_load & Bwd Pkts/s & dload & paket/s / bit/s & proksi (besaran berbeda) \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+
+
+\subsection{Model, Training, and System Architecture}
+
+Semua metode memakai MLP yang sama ($d \rightarrow 128 \rightarrow 64 \rightarrow 1$, ReLU, keluaran sigmoid, binary cross-entropy). Pada klien $k$, setiap aliran $x$ dinormalisasi secara lokal memakai statistik latih klien itu sendiri:
+\[
+z = \frac{\mathrm{sign}(x)\cdot\log(1 + |x|) - \mu_k}{\sigma_k}, \qquad \hat{y} = f_{\theta}(z),
+\]
+di mana hanya bobot global $\theta$ yang dipertukarkan ke server sedangkan $(\mu_k, \sigma_k)$ dan trafik mentah tetap di klien. Akibatnya, model global hanya bermakna bersama statistik $(\mu_k, \sigma_k)$ jaringan targetnya (Bagian 5.2 dan 5.5).
+
+Optimisasi memakai Adam \cite{b34} ($lr = 10^{-3}$, batch 256), dipilih melalui probe satu seed pada partisi sebelum pembersihan karena melampaui SGD+z-score biasa sebesar 0.11--0.37 MCC. Arsitektur, laju belajar, ukuran batch, jumlah ronde, dan ambang 0.5 ditetapkan sebelumnya; hanya $\mu$ FedProx dan pilihan Local-best yang memakai split validasi. Semua metode dijalankan pada lima seed \{13, 42, 101, 202, 303\} dengan inisialisasi sama per seed.
+
+Pada tiap ronde federated sinkron (Gambar 1), klien memulai dari model global (atau lapisan bersama + lapisan pertama lokal pada FedPer), melatih 1 epoch lokal dengan Adam (momen diinisialisasi ulang tiap ronde; FedProx menambah gradien proksimal $\mu(w - w_g)$), lalu server merata-ratakan parameter berbobot ukuran data latih. Evaluasi dilakukan setelah ronde ke-30. Kesetaraan anggaran didefinisikan sebagai kesamaan lintasan data (30 lintasan: 30 ronde $\times$ 1 epoch lokal untuk FL; 30 epoch untuk local-only dan terpusat) dan jumlah pembaruan optimizer yang hampir identik (Tabel 7), bukan kesetaraan biaya komunikasi atau waktu komputasi.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=0.58\textwidth]{fig_fl_architecture.png}}
+\caption{Arsitektur \emph{horizontal cross-silo federated learning}.}
+\label{fig:fig2}
+\end{figure}
+
+\begin{table}[htbp]
+\caption{Anggaran pelatihan pada studi tiga klien.}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{|p{1.6cm}|p{2.0cm}|p{2.0cm}|p{2.5cm}|p{1.9cm}|p{1.4cm}|p{1.5cm}|p{1.6cm}|}
+\hline
+\textbf{Kelompok eksperimen} & \textbf{Praproses dan optimizer} & \textbf{FL (ronde $\times$ epoch lokal)} & \textbf{FL: sampel / pembaruan} & \textbf{Local-only (epoch)} & \textbf{Local-only: sampel / pembaruan} & \textbf{Terpusat (epoch)} & \textbf{Terpusat: sampel / pembaruan} \\
+\hline
+Tiga klien, data bersih (Bagian 4--5) & log bertanda + z-score lokal; Adam $10^{-3}$ & 30 $\times$ 1 & 5.87 / 22,980 & 30 & 5.87 / 22,980 & 30 & 5.87 / 22,920 \\
+Tiga klien, data asli (Bagian 5.3) & log bertanda + z-score lokal; Adam $10^{-3}$ & 30 $\times$ 1 & 7.62 / 29,820 & 30 & 7.62 / 29,820 & 30 & 7.62 / 29,790 \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Compared Methods}
+
+Tabel 8 merangkum enam metode yang dibandingkan. Local-only melatih satu model per klien dan menerapkan satu model tersebut ke seluruh test gabungan (Local-best dipilih dari MCC gabungan validasi tertinggi; hanya menjadi baseline transfer lintas-klien). Saat model lokal klien $m$ diuji pada klien $t$, data dinormalisasi memakai statistik latih klien $t$ yang tersedia secara lokal. Local-routed menerapkan model lokal tiap klien pada trafiknya sendiri sehingga memakai identitas klien saat inferensi. FedAvg \cite{b31} dan FedProx \cite{b32} ($\mu \in \{0.01, 0.1\}$ dipilih pada validasi) merata-ratakan parameter berbobot jumlah sampel latih bersih (0.400 CIC2017, 0.401 CIC2018, 0.199 UNSW) menghasilkan satu model global tanpa identitas klien. FedPer \cite{b33} menjaga lapisan pertama tetap lokal per klien sehingga berfungsi sebagai pembanding personal (memerlukan identitas klien). Terpusat dilatih pada gabungan data latih sebagai acuan batas atas yang melanggar privasi.
+
+\begin{table}[htbp]
+\caption{Klasifikasi metode yang dibandingkan.}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|p{3.6cm}|p{4.0cm}|p{2.2cm}|p{2.5cm}|p{2.2cm}|}
+\hline
+\textbf{Metode} & \textbf{Kategori} & \textbf{Satu model global?} & \textbf{Identitas klien saat inferensi?} & \textbf{Data mentah dibagikan?} \\
+\hline
+FedAvg & Model global federated (fokus utama) & ya & tidak & tidak \\
+FedProx & Model global federated (fokus utama) & ya & tidak & tidak \\
+FedPer & Federated personal (pembanding tambahan) & tidak (badan bersama, lapisan pertama lokal) & ya & tidak \\
+Local-only (model tunggal pada semua klien) & Baseline non-federated & ya (satu model lokal) & tidak & tidak \\
+Local-routed & Baseline non-federated & tidak (tiga model) & ya & tidak \\
+Terpusat & Baseline non-federated (acuan; melanggar privasi) & ya & tidak & ya \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Metrics, Statistics, and Normalization}
+
+Metrik utama adalah MCC \cite{b37} pada ambang tetap 0.5, yang untuk matriks konfusi $C = (TP, FP, TN, FN)$ didefinisikan sebagai
+\[
+\mathrm{MCC}(C) = \frac{TP\cdot TN - FP\cdot FN}{\sqrt{(TP+FP)(TP+FN)(TN+FP)(TN+FN)}}.
+\]
+Dengan $C_k$ menyatakan matriks konfusi set uji klien $k$ ($n_k$ aliran, $n_{\min} = \min_k n_k$), studi ini mengevaluasi tiga ukuran agregasi sekaligus beserta AUC gabungan dan MCC per klien:
+\[
+\mathrm{MCC}_{\mathrm{gabungan}} = \mathrm{MCC}\!\left(\sum_{k=1}^{K} C_k\right), \quad
+\mathrm{MCC}_{\mathrm{seimbang}} = \mathrm{MCC}\!\left(\sum_{k=1}^{K} \frac{n_{\min}}{n_k} C_k\right), \quad
+\mathrm{MCC}_{\min} = \min_{k \in \{1,\dots,K\}} \mathrm{MCC}(C_k).
+\]
+$\mathrm{MCC}_{\mathrm{gabungan}}$ mengukur kinerja keseluruhan pada lalu lintas gabungan, $\mathrm{MCC}_{\mathrm{seimbang}}$ memberi bobot setara antar-klien, dan $\mathrm{MCC}_{\min}$ mendeteksi degradasi pada klien terlemah. Setiap metode memiliki lima nilai gabungan per trek (lima seed). Selisih berpasangan diuji dengan uji-t berpasangan dan selang kepercayaan t 95\% ($df=4$). Penyesuaian step-down Holm diterapkan untuk mengendalikan \emph{familywise error rate} pada 0.05 dalam keluarga primer (24 kontras: FedAvg/FedProx vs. Local-best; FedAvg/FedProx/FedPer/Terpusat vs. Local-routed; Terpusat vs. FedAvg/FedProx di tiga trek) dan keluarga sekunder (9 kontras: FedProx vs. FedAvg, FedPer vs. FedAvg, FedPer vs. FedProx per trek), sedangkan 21 kontras sisanya (termasuk antar-trek RQ3) bersifat eksploratif (total 54 kontras).
+
+Pada eksperimen utama, tiap klien menormalisasi data dengan statistik latihnya sendiri. Pada varian normalisasi bersama (Bagian 5.2), statistik fitur dihitung secara teragregasi antar-klien (jumlah sampel, jumlah, dan jumlah kuadrat; fitur khusus-CIC dari kedua klien CIC) tanpa bertukar trafik mentah, yang menambah sekitar 1.8 KB per klien sekali kirim. Untuk volume komunikasi parameter (asumsi 8 byte per parameter, tanpa kompresi/overhead), satu model berukuran 76.8 KB (F9), 146.4 KB (F76P), 145.4 KB (F76), dan 66.6 KB (bagian bersama FedPer F9); selama 30 ronde untuk tiga klien, total unggah-unduh mencapai 13.8 MB (F9), 26.4 MB (F76P), 26.2 MB (F76), dan 12.0 MB (FedPer F9), dibanding sekitar 108.9 MB bila mengirim data latih+validasi mentah ke pusat. Seluruh pipeline bersifat deterministik dan konsistensi normalisasi latih-saja serta penjumlahan confusion matrix telah diverifikasi.
+
+
+\section{Main Results}
+
+\subsection{Pooled Performance (RQ1 and RQ2)}
+
+Tabel 9 melaporkan MCC gabungan pada data bersih dan asli. Satu model lokal gagal pada test gabungan: Local-best hanya mencapai 0.517 (F9), 0.356 (F76P), dan 0.331 (F76). FedAvg dan FedProx melampaui Local-best secara substansial (FedAvg $-$ Local-best: 0.111 pada F9 dan 0.389 pada F76P), sementara FedPer dan pelatihan terpusat lebih tinggi lagi (0.820 dan 0.825 pada F9).
+
+\begin{table}[htbp]
+\caption{MCC gabungan pada test ketiga klien (lima seed).}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|c|c|c|c|c|c|}
+\hline
+\textbf{Metode} & \textbf{Bersih F9} & \textbf{Bersih F76P} & \textbf{Bersih F76} & \textbf{Asli F9} & \textbf{Asli F76P} & \textbf{Asli F76} \\
+\hline
+\multicolumn{7}{|l|}{\emph{Baseline non-federated}} \\ \hline
+Local-only, model CIC2017 & 0.376 $\pm$ 0.053 & 0.356 $\pm$ 0.025 & 0.331 $\pm$ 0.053 & 0.284 $\pm$ 0.037 & 0.290 $\pm$ 0.034 & 0.278 $\pm$ 0.058 \\
+Local-only, model CIC2018 & 0.517 $\pm$ 0.022 & 0.305 $\pm$ 0.079 & 0.266 $\pm$ 0.032 & 0.352 $\pm$ 0.073 & 0.298 $\pm$ 0.055 & 0.291 $\pm$ 0.105 \\
+Local-only, model UNSW & 0.024 $\pm$ 0.048 & 0.026 $\pm$ 0.069 & 0.013 $\pm$ 0.020 & 0.281 $\pm$ 0.138 & 0.315 $\pm$ 0.079 & 0.317 $\pm$ 0.098 \\
+Local-only, model tunggal terbaik & 0.517 $\pm$ 0.022 & 0.356 $\pm$ 0.025 & 0.331 $\pm$ 0.053 & 0.281 $\pm$ 0.138 & 0.315 $\pm$ 0.079 & 0.317 $\pm$ 0.098 \\
+Local-routed (model tiap klien) & 0.832 $\pm$ 0.005 & 0.856 $\pm$ 0.006 & 0.857 $\pm$ 0.003 & 0.864 $\pm$ 0.003 & 0.891 $\pm$ 0.005 & 0.892 $\pm$ 0.005 \\
+Terpusat & 0.825 $\pm$ 0.015 & 0.850 $\pm$ 0.013 & 0.851 $\pm$ 0.014 & 0.861 $\pm$ 0.004 & 0.892 $\pm$ 0.002 & 0.894 $\pm$ 0.003 \\
+\multicolumn{7}{|l|}{\emph{Model global federated (fokus utama)}} \\ \hline
+FedAvg & 0.628 $\pm$ 0.023 & 0.744 $\pm$ 0.017 & 0.762 $\pm$ 0.015 & 0.640 $\pm$ 0.116 & 0.786 $\pm$ 0.010 & 0.802 $\pm$ 0.015 \\
+FedProx ($\mu$ dipilih di validasi) & 0.639 $\pm$ 0.010 & 0.778 $\pm$ 0.034 & 0.780 $\pm$ 0.015 & 0.756 $\pm$ 0.046 & 0.835 $\pm$ 0.015 & 0.835 $\pm$ 0.014 \\
+\multicolumn{7}{|l|}{\emph{Federated personal (pembanding tambahan; memakai identitas klien)}} \\ \hline
+FedPer (dirutekan per node) & 0.820 $\pm$ 0.015 & 0.819 $\pm$ 0.013 & 0.818 $\pm$ 0.016 & 0.848 $\pm$ 0.008 & 0.866 $\pm$ 0.012 & 0.864 $\pm$ 0.010 \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+Namun ketika tiap klien memakai modelnya sendiri (Local-routed), MCC gabungan mencapai 0.832, 0.856, dan 0.857, sebanding dengan pelatihan terpusat (selisih $-$0.008 pada F9 dan $-$0.006 pada F76P; CI 95\% memuat nol). Seluruh metode federated tetap berada di bawah Local-routed, misalnya FedAvg sebesar $-$0.204 (F9) dan $-$0.112 (F76P), serta FedProx sebesar $-$0.078 (F76P). Dengan demikian, model global federated hanya mengalahkan model lokal apabila satu model harus diterapkan lintas-jaringan.
+
+Tabel 10 merangkum kontras berpasangan dalam tiga keluarga hipotesis: Primer (P, 24 kontras dengan koreksi Holm atas 24), Sekunder (S, 9 kontras dengan Holm atas 3 per trek), dan Eksploratif (E, 21 kontras tanpa koreksi, termasuk kontras antar-trek pada Tabel 13). Di antara model global federated (RQ2), FedProx memperbaiki FedAvg sebesar 0.010 (F9, $p=0.354$), 0.034 (F76P, $p=0.091$), dan 0.018 (F76, $p=0.019$ setelah Holm); regularisasi proksimal belum cukup menutup jurang heterogenitas, sementara terpusat tetap unggul 0.071--0.196 di atas FedAvg/FedProx. FedPer unggul 0.191 atas FedAvg pada F9, tetapi memerlukan identitas klien saat inferensi. Dari 24 kontras primer, 20 signifikan setelah Holm (pengecualian: Terpusat vs. Local-routed di tiga trek serta FedPer vs. Local-routed pada F9 dengan $p_{\mathrm{adj}}=0.172$).
+
+\begin{table}[htbp]
+\caption{Selisih berpasangan MCC gabungan pada data bersih (mean [CI 95\%]).}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Kel.} & \textbf{Kontras (MCC gabungan)} & \textbf{F9} & \textbf{F76P} & \textbf{F76} \\
+\hline
+P & FedAvg - Local-best & 0.111 [0.075; 0.147] & 0.389 [0.373; 0.404] & 0.431 [0.391; 0.472] \\
+P & FedProx - Local-best & 0.122 [0.094; 0.149] & 0.422 [0.382; 0.462] & 0.449 [0.405; 0.493] \\
+E & FedPer - Local-best & 0.302 [0.268; 0.336] & 0.463 [0.448; 0.478] & 0.487 [0.449; 0.525] \\
+E & Terpusat - Local-best & 0.307 [0.288; 0.326] & 0.495 [0.483; 0.507] & 0.520 [0.469; 0.571] \\
+P & FedAvg - Local-routed & $-$0.204 [$-$0.231; $-$0.176] & $-$0.112 [$-$0.127; $-$0.097] & $-$0.095 [$-$0.110; $-$0.080] \\
+P & FedProx - Local-routed & $-$0.193 [$-$0.206; $-$0.181] & $-$0.078 [$-$0.118; $-$0.039] & $-$0.077 [$-$0.090; $-$0.064] \\
+P & FedPer - Local-routed & $-$0.013 [$-$0.025; $-$0.001] & $-$0.038 [$-$0.052; $-$0.023] & $-$0.039 [$-$0.054; $-$0.024] \\
+P & Terpusat - Local-routed & $-$0.008 [$-$0.021; 0.006] & $-$0.006 [$-$0.020; 0.009] & $-$0.006 [$-$0.021; 0.009] \\
+S & FedProx - FedAvg & 0.010 [$-$0.017; 0.038] & 0.034 [$-$0.009; 0.076] & 0.018 [0.005; 0.031] \\
+S & FedPer - FedAvg & 0.191 [0.159; 0.223] & 0.074 [0.059; 0.090] & 0.056 [0.046; 0.065] \\
+S & FedPer - FedProx & 0.181 [0.161; 0.200] & 0.041 [0.005; 0.077] & 0.038 [0.026; 0.049] \\
+P & Terpusat - FedAvg & 0.196 [0.169; 0.223] & 0.106 [0.096; 0.117] & 0.089 [0.069; 0.108] \\
+P & Terpusat - FedProx & 0.186 [0.165; 0.207] & 0.073 [0.037; 0.109] & 0.071 [0.049; 0.092] \\
+E & Terpusat - FedPer & 0.005 [$-$0.015; 0.026] & 0.032 [0.025; 0.039] & 0.033 [0.017; 0.048] \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Per-Client Performance (RQ4)}
+
+MCC gabungan menyembunyikan klien lemah karena klien CIC menyumbang 84.5\% aliran uji bersih. Tabel 11, Tabel 12, dan Gambar 2 memperlihatkan bahwa UNSW paling dirugikan pada model global: MCC FedAvg hanya 0.256 (F9) dan 0.456 (F76P), serta FedProx 0.260 dan 0.508, dibanding 0.662 untuk model lokal UNSW sendiri. Akibatnya, MCC gabungan seimbang FedAvg turun menjadi 0.513 (F9) dan 0.662 (F76P). Pada F76P, AUC FedAvg pada UNSW tetap tinggi (0.915 vs. 0.941 lokal), tetapi pada ambang 0.5 \emph{false negative rate}-nya mencapai 0.587 (FPR 0.034; 0.802 pada F9), menunjukkan ketidakcocokan titik operasi di samping pergeseran prior UNSW (0.354 latih vs. 0.502 uji). Pelatihan terpusat mempertahankan kinerja UNSW (0.646 pada F76P), sedangkan FedPer mencapai 0.548.
+
+
+\begin{table}[htbp]
+\caption{MCC per klien pada trek F9 (data bersih, lima seed).}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|c|c|c|c|c|c|}
+\hline
+\textbf{Metode} & \textbf{CIC2017} & \textbf{CIC2018} & \textbf{UNSW} & \textbf{Min. klien} & \textbf{Gabungan seimbang} & \textbf{Gabungan} \\
+\hline
+\multicolumn{7}{|l|}{\emph{Baseline non-federated}} \\ \hline
+Local-only, model CIC2017 & 0.960 $\pm$ 0.002 & $-$0.031 $\pm$ 0.050 & 0.031 $\pm$ 0.051 & $-$0.032 & 0.302 & 0.376 \\
+Local-only, model CIC2018 & 0.342 $\pm$ 0.019 & 0.814 $\pm$ 0.004 & 0.120 $\pm$ 0.075 & 0.120 & 0.415 & 0.517 \\
+Local-only, model UNSW & 0.046 $\pm$ 0.064 & $-$0.248 $\pm$ 0.039 & 0.662 $\pm$ 0.016 & $-$0.248 & 0.173 & 0.024 \\
+Local-only, model tunggal terbaik & 0.342 $\pm$ 0.019 & 0.814 $\pm$ 0.004 & 0.120 $\pm$ 0.075 & 0.120 & 0.415 & 0.517 \\
+Local-routed (model tiap klien) & 0.960 $\pm$ 0.002 & 0.814 $\pm$ 0.004 & 0.662 $\pm$ 0.016 & 0.662 & 0.797 & 0.832 \\
+Terpusat & 0.955 $\pm$ 0.005 & 0.807 $\pm$ 0.005 & 0.651 $\pm$ 0.044 & 0.651 & 0.788 & 0.825 \\
+\multicolumn{7}{|l|}{\emph{Model global federated (fokus utama)}} \\ \hline
+FedAvg & 0.872 $\pm$ 0.047 & 0.709 $\pm$ 0.030 & 0.256 $\pm$ 0.027 & 0.256 & 0.513 & 0.628 \\
+FedProx ($\mu$ dipilih di validasi) & 0.866 $\pm$ 0.010 & 0.729 $\pm$ 0.021 & 0.260 $\pm$ 0.018 & 0.260 & 0.523 & 0.639 \\
+\multicolumn{7}{|l|}{\emph{Federated personal (pembanding tambahan; memakai identitas klien)}} \\ \hline
+FedPer (dirutekan per node) & 0.962 $\pm$ 0.001 & 0.799 $\pm$ 0.007 & 0.635 $\pm$ 0.044 & 0.635 & 0.781 & 0.820 \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+
+
+\begin{table}[htbp]
+\caption{MCC per klien pada trek F76P (data bersih, lima seed).}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|c|c|c|c|c|c|}
+\hline
+\textbf{Metode} & \textbf{CIC2017} & \textbf{CIC2018} & \textbf{UNSW} & \textbf{Min. klien} & \textbf{Gabungan seimbang} & \textbf{Gabungan} \\
+\hline
+\multicolumn{7}{|l|}{\emph{Baseline non-federated}} \\ \hline
+Local-only, model CIC2017 & 0.982 $\pm$ 0.002 & 0.072 $\pm$ 0.064 & $-$0.001 $\pm$ 0.034 & $-$0.001 & 0.268 & 0.356 \\
+Local-only, model CIC2018 & $-$0.102 $\pm$ 0.078 & 0.861 $\pm$ 0.002 & $-$0.013 $\pm$ 0.071 & $-$0.102 & 0.171 & 0.305 \\
+Local-only, model UNSW & 0.075 $\pm$ 0.120 & $-$0.247 $\pm$ 0.051 & 0.659 $\pm$ 0.017 & $-$0.247 & 0.168 & 0.026 \\
+Local-only, model tunggal terbaik & 0.982 $\pm$ 0.002 & 0.072 $\pm$ 0.064 & $-$0.001 $\pm$ 0.034 & $-$0.001 & 0.268 & 0.356 \\
+Local-routed (model tiap klien) & 0.982 $\pm$ 0.002 & 0.861 $\pm$ 0.002 & 0.659 $\pm$ 0.017 & 0.659 & 0.811 & 0.856 \\
+Terpusat & 0.981 $\pm$ 0.003 & 0.860 $\pm$ 0.004 & 0.646 $\pm$ 0.035 & 0.646 & 0.802 & 0.850 \\
+\multicolumn{7}{|l|}{\emph{Model global federated (fokus utama)}} \\ \hline
+FedAvg & 0.950 $\pm$ 0.017 & 0.778 $\pm$ 0.037 & 0.456 $\pm$ 0.042 & 0.456 & 0.662 & 0.744 \\
+FedProx ($\mu$ dipilih di validasi) & 0.942 $\pm$ 0.021 & 0.812 $\pm$ 0.056 & 0.508 $\pm$ 0.058 & 0.508 & 0.708 & 0.778 \\
+\multicolumn{7}{|l|}{\emph{Federated personal (pembanding tambahan; memakai identitas klien)}} \\ \hline
+FedPer (dirutekan per node) & 0.983 $\pm$ 0.001 & 0.860 $\pm$ 0.003 & 0.548 $\pm$ 0.034 & 0.548 & 0.745 & 0.819 \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=0.90\textwidth]{fig_threenode_pernode.png}}
+\caption{MCC pada test masing-masing klien, data bersih (lima seed, CI 95\%).}
+\label{fig:fig4}
+\end{figure}
+
+
+
+\section{Analysis}
+
+\subsection{Feature Heterogeneity (RQ3)}
+
+Tabel 13 menunjukkan bahwa representasi \emph{zero-padded} menaikkan FedAvg sebesar 0.116 [0.082; 0.150] (F76P$-$F9) dan FedProx sebesar 0.139 [0.103; 0.175], sedikit membantu terpusat (0.026), dan tidak mengubah FedPer ($-$0.001). Menghilangkan indikator eksplisit (F76P$-$F76) tidak berdampak nyata (FedAvg $-$0.018 [$-$0.041; 0.005]), namun pola nol pada 67 fitur tetap secara implisit membedakan UNSW dari kelompok CIC. Karena itu, perolehan kinerja dikaitkan pada representasi zero-padded secara keseluruhan, tanpa memisahkan kontribusi fitur tambahan dari sinyal identitas implisit.
+
+\begin{table}[htbp]
+\caption{Pengaruh trek fitur pada MCC gabungan (data bersih, mean [CI 95\%]).}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Metode} & \textbf{F76P $-$ F9} & \textbf{F76 $-$ F9} & \textbf{F76P $-$ F76 (indikator)} \\
+\hline
+FedAvg & 0.116 [0.082; 0.150] & 0.134 [0.113; 0.155] & $-$0.018 [$-$0.041; 0.005] \\
+FedProx ($\mu$ dipilih di validasi) & 0.139 [0.103; 0.175] & 0.141 [0.119; 0.163] & $-$0.002 [$-$0.026; 0.021] \\
+FedPer & $-$0.001 [$-$0.023; 0.020] & $-$0.002 [$-$0.031; 0.028] & 0.000 [$-$0.016; 0.017] \\
+Terpusat & 0.026 [0.013; 0.039] & 0.026 [0.014; 0.038] & $-$0.000 [$-$0.004; 0.003] \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Normalization (RQ3)}
+
+Tabel 14 membandingkan normalisasi lokal dengan statistik bersama teragregasi. Normalisasi bersama tidak mengungguli normalisasi lokal (FedAvg bersama$-$lokal: $-$0.020 [$-$0.082; 0.042] pada F9 dan $-$0.044 [$-$0.121; 0.034] pada F76P), serta mempertahankan jurang terhadap terpusat (0.209 vs. 0.196 pada F9). Sebaliknya, ketidakcocokan statistik latih dan uji merusak kinerja: menguji FedAvg berlatih-lokal dengan statistik bersama menurunkan MCC gabungan sebesar $-$0.354 [$-$0.395; $-$0.312] (F9) dan $-$0.179 [$-$0.249; $-$0.110] (F76P), dan arah sebaliknya turun $-$0.168 (F9) serta $-$0.115 (F76P). Klien karenanya harus memakai statistik yang konsisten dengan kondisi pelatihannya.
+
+\begin{table}[htbp]
+\caption{Normalisasi lokal vs. bersama pada data bersih (lima seed).}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Model} & \textbf{F9 gabungan} & \textbf{F9 UNSW} & \textbf{F76P gabungan} & \textbf{F76P UNSW} \\
+\hline
+FedAvg, dilatih dengan statistik lokal, diuji dengan statistik lokal & 0.628 $\pm$ 0.023 & 0.256 & 0.744 $\pm$ 0.017 & 0.456 \\
+FedAvg, dilatih dengan statistik lokal, diuji dengan statistik bersama (tidak cocok) & 0.275 $\pm$ 0.046 & $-$0.014 & 0.565 $\pm$ 0.056 & $-$0.040 \\
+FedAvg, dilatih dengan statistik bersama, diuji dengan statistik lokal (tidak cocok) & 0.441 $\pm$ 0.057 & 0.050 & 0.586 $\pm$ 0.036 & $-$0.068 \\
+FedAvg, dilatih dengan statistik bersama, diuji dengan statistik bersama & 0.609 $\pm$ 0.076 & 0.263 & 0.701 $\pm$ 0.073 & 0.409 \\
+Terpusat, dilatih dengan statistik lokal, diuji dengan statistik lokal & 0.825 $\pm$ 0.015 & 0.651 & 0.850 $\pm$ 0.013 & 0.646 \\
+Terpusat, dilatih dengan statistik lokal, diuji dengan statistik bersama (tidak cocok) & 0.322 $\pm$ 0.043 & $-$0.059 & 0.543 $\pm$ 0.058 & $-$0.012 \\
+Terpusat, dilatih dengan statistik bersama, diuji dengan statistik lokal (tidak cocok) & 0.354 $\pm$ 0.086 & $-$0.168 & 0.582 $\pm$ 0.057 & $-$0.108 \\
+Terpusat, dilatih dengan statistik bersama, diuji dengan statistik bersama & 0.817 $\pm$ 0.010 & 0.649 & 0.840 $\pm$ 0.010 & 0.627 \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Sensitivity to Data Cleaning and Duplication}
+
+Pada data asli (Tabel 9), seluruh kesimpulan utama bertahan dengan skor absolut lebih tinggi karena duplikat uji; pengecualiannya adalah FedProx yang melampaui FedAvg sebesar 0.116 [0.020; 0.212] pada F9 asli karena FedAvg tidak stabil antar-seed. Audit duplikasi lintas-klien (\emph{jI\_03}) menunjukkan kecocokan sembilan fitur antar-klien pada data bersih hanya terjadi antara dua klien CIC (4.16\% CIC2017, 3.98\% CIC2018, 0\% UNSW, 3.43\% gabungan---semua di bawah ambang 5\%), dan hampir nol pada 76 fitur (0.05\% dan 0.03\%), berbanding 7.80\% gabungan pada data asli. Pada uji sensitivitas pelatihan ulang F9 (\emph{jI\_04}), membuang aliran uji yang cocok dengan latih klien lain (499,186 aliran) maupun seluruh latih termasuk klien sendiri (466,141 aliran) hanya mengubah MCC gabungan paling besar +0.016 (FedAvg: 0.628 $\rightarrow$ 0.645, di bawah batas materialitas 0.02), dengan delapan dari sembilan kontras kunci tetap kokoh (kecuali FedPer$-$Local-routed pada F9: CI berubah dari [$-$0.025; $-$0.001] menjadi [$-$0.025; 0.001]).
+
+\subsection{Sensitivity to Training-Only Imputation, Unit Conversion, and Proxy Features}
+
+Dua pemeriksaan sensitivitas tambahan (float32, lima seed) mengonfirmasi ketahanan hasil utama. Pertama, pada imputasi median \emph{train-only} (\emph{jJ\_01}), pergeseran MCC gabungan di ketiga trek paling besar 0.0149 untuk seluruh metode federated, Local-routed, dan Terpusat (FedAvg F76P: 0.7441 $\rightarrow$ 0.7501; FedProx* F76P: 0.7777 $\rightarrow$ 0.7628), tanpa mengubah penurunan UNSW (0.260--0.497). Kedua, pada penghapusan dua fitur proksi (\emph{src\_load}, \emph{dst\_load}) (\emph{jJ\_02}), selisih F7 vs. F9 dan F74P vs. F76P hanya $-$0.0187 sampai +0.0204 (FedAvg F74P$-$F76P +0.0204, CI 95\% [$-$0.0082; 0.0490]). Konversi satuan durasi CIC ke detik (\emph{clean\_u}) tidak mengubah trek 76-fitur ($\le 0.0002$) dan menurunkan MCC F9/F7 sebesar 0.042--0.073 karena kompresi $\log(1+|x|)$ di bawah 1 detik, namun peringkat metode dan penurunan UNSW (0.205--0.275 vs. 0.662 lokal) tetap sama.
+
+\subsection{Generalization to an Unseen Network (CIC-DDoS2019)}
+
+Untuk menguji generalisasi ke jaringan ke-4 yang tidak ikut pelatihan, seluruh model tunggal terlatih dievaluasi secara \emph{zero-shot} pada set uji bersih CIC-DDoS2019 (59,676 aliran, rasio serangan 0.5524) dengan normalisasi lokal tanpa label dari jaringan target tersebut (Tabel 15).
+
+\begin{table}[htbp]
+\caption{Generalisasi \emph{zero-shot} ke klien ke-4 tak terlihat (CIC-DDoS2019, lima seed, ambang 0.5).}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|c|c|c|c|c|}
+\hline
+\textbf{Metode} & \textbf{F9 MCC} & \textbf{F9 AUC} & \textbf{F76P MCC} & \textbf{F76P AUC} & \textbf{F76P Recall / FPR} \\
+\hline
+Local-best & $-$0.388 $\pm$ 0.242 & 0.301 $\pm$ 0.127 & $-$0.007 $\pm$ 0.084 & 0.508 $\pm$ 0.248 & 0.030 / 0.036 \\
+FedAvg & $-$0.415 $\pm$ 0.211 & 0.233 $\pm$ 0.085 & $-$0.124 $\pm$ 0.073 & 0.654 $\pm$ 0.150 & 0.012 / 0.054 \\
+FedProx* & $-$0.359 $\pm$ 0.130 & 0.172 $\pm$ 0.044 & $-$0.121 $\pm$ 0.077 & 0.530 $\pm$ 0.274 & 0.014 / 0.061 \\
+Centralized & $-$0.301 $\pm$ 0.156 & 0.340 $\pm$ 0.099 & $-$0.062 $\pm$ 0.052 & 0.680 $\pm$ 0.098 & 0.024 / 0.047 \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+Tidak satu pun model (termasuk Centralized) mampu melakukan transfer \emph{zero-shot} pada ambang 0.5 ke pola refleksi DDoS baru (MCC $\le 0$ di kedua trek). Pada F76P, FedAvg (AUC 0.654) dan Centralized (AUC 0.680) memberi sinyal peringkat lebih baik daripada Local-best (0.508), tetapi normalisasi \emph{z-score} tanpa label pada trafik yang didominasi serangan membuat \emph{recall} anjlok (0.012--0.024), sehingga jaringan baru tetap membutuhkan adaptasi ambang atau data latih lokal.
+
+
+\section{Discussion and Conclusion}
+
+\subsection{Key Findings and Deployment Implications}
+
+\begin{itemize}
+\item Kapan FL unggul vs. model lokal (RQ1 \& RQ2): Pada skenario di mana tiap organisasi memiliki data berlabel cukup dan hanya mendeteksi trafiknya sendiri, Local-routed berkinerja sebanding dengan pelatihan terpusat (0.832--0.857 vs. 0.825--0.851) dan mengungguli model global FL (FedAvg, FedProx). FL baru unggul jauh ketika satu model lokal dipaksakan ke jaringan lain (Local-only hanya 0.013--0.517), sementara uji ke jaringan ke-4 tak terlihat (CIC-DDoS2019, Bagian 5.5) membuktikan bahwa transfer \emph{zero-shot} pada ambang 0.5 gagal bagi seluruh model (MCC $\le$ 0), termasuk Centralized.
+\item Bias \emph{pooled MCC} dan lemahnya klien berbeda ekstraktor (RQ4): \emph{Pooled MCC} didominasi klien berukuran besar (84.5\% dari CIC), sehingga menyembunyikan anjloknya klien UNSW di bawah model global (0.256--0.508 vs. 0.662 lokal). Penyebab yang konsisten dengan data adalah kombinasi perbedaan ekstraktor (9 fitur inti vs. 67 posisi nol), dua fitur \emph{proxy}, \emph{prior shift} pada \emph{split} resmi UNSW, bobot agregasi kecil (~20\%), dan pemakaian \emph{threshold} tunggal 0.5 (FNR UNSW 0.587 meski AUC 0.915). Oleh karena itu, evaluasi FL heterogen wajib memantau MCC per klien dan minimum-client MCC, bukan \emph{pooled MCC} semata.
+\item Representasi fitur, identitas klien, dan normalisasi (RQ3): \emph{Zero-padding} (F76P/F76) menaikkan FedAvg dan FedProx, tetapi efek fitur tambahan tidak terpisahkan dari identifikasi implisit pola nol UNSW. Sementara itu, FedPer mendekati \emph{Centralized} (0.820) karena memakai lapisan pertama lokal yang membutuhkan identitas klien saat inferensi---sebanding dengan Local-routed. Di sisi praproses, sistem yang di-deploy adalah normalisasi spesifik-klien + model global (Bagian 3.3); menukar statistik lokal saat latih dengan statistik bersama saat uji menjatuhkan MCC hingga $-$0.354 (F9).
+\end{itemize}
+
+\subsection{Limitations and Future Work}
+
+\begin{enumerate}
+\item Cakupan klien, arsitektur, dan \emph{split}: Studi ini mengevaluasi tiga klien dengan satu MLP kecil ($d{\to}128{\to}64{\to}1$) dan algoritma terpublikasi (FedAvg, FedProx, FedPer); \emph{split} CIC memakai acak 70/30 sedangkan UNSW memakai partisi resmi dengan \emph{prior shift}.
+\item Praproses \& fitur proksi: Imputasi median pada tabel utama dihitung sebelum \emph{split} ($\le 0.016\%$ sel CIC), namun uji ulang \emph{train-only imputation} (Bagian 5.4) memastikan selisihnya $\le 0.015$ MCC pada seluruh metode utama; penghapusan fitur proksi (F7/F74P) dan konversi satuan duration juga tidak mengubah kesimpulan.
+\item Statistik \& keacakan: Selang kepercayaan 5 \emph{seed} hanya menangkap keacakan pelatihan pada partisi tetap, dan koreksi Holm diterapkan pada 24 kontras primer.
+\item Privasi \& keamanan: Parameter model yang dipertukarkan tetap berisiko membocorkan informasi lokal; \emph{differential privacy}, \emph{secure aggregation}, serta serangan terhadap pembaruan model belum dievaluasi.
+\item Arah riset (lanjutan): Perluasan ke klien baru atau data berlabel terbatas (\emph{scarce data}), metode agregasi global maupun personalisasi yang menjaga klien terlemah (termasuk kalibrasi \emph{threshold} per klien dan pembobotan berkeadilan), serta evaluasi ketahanan adversarial pada FL heterogen.
+\end{enumerate}
+
+\subsection{Conclusion}
+
+Studi ini membandingkan pembelajaran lokal, federated, dan terpusat pada NIDS lintas-dataset heterogen tiga klien dengan \emph{pooled MCC} dan metrik per klien:
+\begin{itemize}
+\item \textbf{RQ1:} FL jauh mengungguli satu model lokal tunggal di semua jaringan (Local-only), tetapi tidak mengungguli Local-routed pada klien berlabel penuh.
+\item \textbf{RQ2:} Di antara model global FL, FedProx hanya memberi perbaikan tipis atas FedAvg dan keduanya masih di bawah Centralized; FedPer mendekati Centralized namun membutuhkan identitas klien saat inferensi.
+\item \textbf{RQ3:} \emph{Zero-padding} membantu model global tanpa terpisahkan dari sinyal identitas implisit, dan konsistensi statistik normalisasi antara latih dan uji bersifat wajib.
+\item \textbf{RQ4:} \emph{Pooled MCC} menutupi degradasi klien minoritas/berbeda ekstraktor (UNSW), sehingga metrik per klien dan \emph{min-client MCC} harus selalu dilaporkan.
+\end{itemize}
+
+Kontribusi utama makalah ini adalah protokol evaluasi terkontrol dan pemetaan \emph{trade-off} model global vs. lokal sebagai acuan praktis \emph{deployment} FL-NIDS. Skrip dan konfigurasi disediakan untuk reproduksibilitas.
+
+
+\section*{Data and Code Availability}
+
+Dataset yang dipakai bersifat publik \cite{b35,b36}. Skrip, notebook, konfigurasi, dan berkas hasil tersedia dari penulis dan akan dirilis di repositori publik saat publikasi.
+
+\section*{Declaration of Generative AI and AI-Assisted Technologies}
+
+Dalam penyusunan karya ini penulis memakai alat berbantuan AI untuk penyusunan awal kode, penyuntingan bahasa, dan penataan ulang naskah. Semua eksperimen dijalankan oleh penulis, semua angka berasal dari eksekusi tersebut, dan penulis telah meninjau serta bertanggung jawab penuh atas isinya.
+
+
+\begin{thebibliography}{00}
+\bibitem{b1} A. Khraisat, A. Alazab, S. Singh, T. Jan, and A. Gomez Jr., ``Survey on Federated Learning for Intrusion Detection System: Concept, Architectures, Aggregation Strategies, Challenges, and Future Directions,'' \textit{ACM Computing Surveys}, vol. 57, no. 1, pp. 1--38, 2024, doi: 10.1145/3687124.
+\bibitem{b31} B. McMahan, E. Moore, D. Ramage, S. Hampson, and B. A. y Arcas, ``Communication-Efficient Learning of Deep Networks from Decentralized Data,'' in \textit{Proc. 20th Int. Conf. Artificial Intelligence and Statistics (AISTATS)}, PMLR vol. 54, 2017, pp. 1273--1282.
+\bibitem{b2} J. L. Hern\'andez-Ramos \textit{et al.}, ``Intrusion Detection Based on Federated Learning: A Systematic Review,'' \textit{ACM Computing Surveys}, vol. 57, no. 12, pp. 1--65, 2025, doi: 10.1145/3731596.
+\bibitem{b3} A. A. Wardana and P. Sukarno, ``Taxonomy and Survey of Collaborative Intrusion Detection System using Federated Learning,'' \textit{ACM Computing Surveys}, vol. 57, no. 4, pp. 1--36, 2024, doi: 10.1145/3701724.
+\bibitem{b4} E. Fedorchenko, E. Novikova, and A. Shulepov, ``Comparative Review of the Intrusion Detection Systems Based on Federated Learning: Advantages and Open Challenges,'' \textit{Algorithms}, vol. 15, no. 7, art. no. 247, 2022, doi: 10.3390/a15070247.
+\bibitem{b5} L. Lavaur, Y. Busnel, and F. Autrel, ``Demo: Highlighting the Limits of Federated Learning in Intrusion Detection,'' in \textit{Proc. 2024 IEEE 44th International Conference on Distributed Computing Systems (ICDCS)}, 2024, pp. 1416--1419, doi: 10.1109/icdcs60910.2024.00135.
+\bibitem{b11} J. Xu, C. Li, Y. Zheng, and Z. Li, ``Entente: Cross-silo Intrusion Detection on Network Log Graphs with Federated Learning,'' \textit{arXiv:2503.14284}, 2025, doi: 10.48550/arXiv.2503.14284.
+\bibitem{b32} T. Li, A. K. Sahu, M. Zaheer, M. Sanjabi, A. Talwalkar, and V. Smith, ``Federated Optimization in Heterogeneous Networks,'' in \textit{Proc. Machine Learning and Systems (MLSys)}, vol. 2, 2020, pp. 429--450.
+\bibitem{b12} Z. Chen, N. Lv, P. Liu, Y. Fang, K. Chen, and W. Pan, ``Intrusion Detection for Wireless Edge Networks Based on Federated Learning,'' \textit{IEEE Access}, vol. 8, pp. 217463--217472, 2020, doi: 10.1109/access.2020.3041793.
+\bibitem{b13} J. Mao, Z. Wei, B. Li, R. Zhang, and L. Song, ``FedIn-NID: A Federated Learning Framework for Network Intrusion Detection in Large-Scale Heterogeneous Industrial IoT,'' \textit{IEEE Transactions on Information Forensics and Security}, vol. 20, pp. 9250--9262, 2025, doi: 10.1109/tifs.2025.3602226.
+\bibitem{b14} R. Doriguzzi-Corin and D. Siracusa, ``FLAD: Adaptive Federated Learning for DDoS attack detection,'' \textit{Computers \& Security}, vol. 137, art. no. 103597, 2024, doi: 10.1016/j.cose.2023.103597.
+\bibitem{b15} R. Doriguzzi-Corin, S. Cretti, and D. Siracusa, ``Resource-Efficient Federated Learning for Network Intrusion Detection,'' in \textit{Proc. 2024 IEEE 10th International Conference on Network Softwarization (NetSoft)}, 2024, pp. 357--362, doi: 10.1109/netsoft60951.2024.10588938.
+\bibitem{b16} G. Singh, K. Sood, P. Rajalakshmi, and Y. Xiang, ``Sentinel: Dynamic Knowledge Distillation for Personalized Federated Intrusion Detection in Heterogeneous IoT Networks,'' \textit{arXiv:2510.23019}, 2025, doi: 10.48550/arXiv.2510.23019.
+\bibitem{b17} Y.-C. Lee, W.-C. Chien, and Y.-C. Chang, ``FedDB: A Federated Learning Approach Using DBSCAN for DDoS Attack Detection,'' \textit{Applied Sciences}, vol. 14, no. 22, art. no. 10236, 2024, doi: 10.3390/app142210236.
+\bibitem{b18} M. Khalid, U. Zukaib, M. S. Al-Rakhami, and A. M. Alamri, ``FedCross-VAN: Federated Cross-Domain Behavior Alignment for VANET Intrusion Detection,'' \textit{Transactions on Emerging Telecommunications Technologies}, vol. 37, no. 1, art. no. e70309, 2025, doi: 10.1002/ett.70309.
+\bibitem{b19} S. Izadi, S. Komasi, A. Salimi, A. Rezaei, and M. Ahmadi, ``Mist-Assisted Federated Learning for Intrusion Detection in Heterogeneous IoT Networks,'' \textit{arXiv:2511.00271}, 2025, doi: 10.48550/arXiv.2511.00271.
+\bibitem{b20} M. Benkaddour, ``Enhancing Federated Learning for Privacy Preserving Intrusion Detection in IoT Networks,'' \textit{Przegl\k{a}d Elektrotechniczny}, no. 9, pp. 129--135, 2025, doi: 10.15199/48.2025.09.21.
+\bibitem{b33} M. G. Arivazhagan, V. Aggarwal, A. K. Singh, and S. Choudhary, ``Federated Learning with Personalization Layers,'' arXiv:1912.00818, 2019, doi: 10.48550/arXiv.1912.00818.
+\bibitem{b38} A. Rakotomamonjy, M. Vono, H. J. Medina Ruiz, and L. Ralaivola, ``Personalised Federated Learning On Heterogeneous Feature Spaces,'' arXiv:2301.11447, 2023, doi: 10.48550/arXiv.2301.11447.
+\bibitem{b40} L. D'Hooge, T. Wauters, B. Volckaert, and F. De Turck, ``Inter-dataset generalization strength of supervised machine learning methods for intrusion detection,'' \textit{Journal of Information Security and Applications}, vol. 54, art. no. 102564, 2020.
+\bibitem{b41} M. Cantone, C. Marrocco, and A. Bria, ``Machine Learning in Network Intrusion Detection: A Cross-Dataset Generalization Study,'' \textit{IEEE Access}, vol. 12, pp. 144491--144509, 2024.
+\bibitem{b39} M. Sarhan, S. Layeghy, and M. Portmann, ``Towards a Standard Feature Set for Network Intrusion Detection System Datasets,'' \textit{Mobile Networks and Applications}, vol. 27, no. 1, pp. 357--370, 2022.
+\bibitem{b6} J. Zhu, J. Yao, T. Liu, Q. Yao, J. Xu, and B. Han, ``Combating Exacerbated Heterogeneity for Robust Models in Federated Learning,'' \textit{arXiv:2303.00250}, 2023, doi: 10.48550/arXiv.2303.00250.
+\bibitem{b21} E. M. Ennaji, S. El Hajla, Y. Maleh, and S. Mounir, ``Adversarially robust federated deep learning models for intrusion detection in IoT,'' \textit{Indonesian Journal of Electrical Engineering and Computer Science}, vol. 37, no. 2, pp. 937--947, 2025, doi: 10.11591/ijeecs.v37.i2.pp937-947.
+\bibitem{b22} C. Gutti, K. Thumula, and P. Balbudhe, ``Federated Learning for Distributed IoT Security: A Privacy-Preserving Approach to Intrusion Detection,'' \textit{IEEE Access}, vol. 13, pp. 135863--135875, 2025, doi: 10.1109/access.2025.3592481.
+\bibitem{b23} S. K. Ghimire and S. Lodh, ``FedSecIoT: A Federated Learning Framework for Collaborative and Privacy-Preserving Botnet Detection in IoT Networks with Adversarial Robustness,'' in \textit{Proc. 2025 IEEE Silchar Subsection Conference (SILCON)}, 2025, pp. 1--6, doi: 10.1109/silcon67893.2025.11327096.
+\bibitem{b28} Q. Mao \textit{et al.}, ``FeCoGraph: Label-Aware Federated Graph Contrastive Learning for Few-Shot Network Intrusion Detection,'' \textit{IEEE Transactions on Information Forensics and Security}, vol. 20, pp. 2266--2280, 2025, doi: 10.1109/tifs.2025.3541890.
+\bibitem{b29} K. Yin, J. Zhang, Z. Xia, and C. Yu, ``FedPKT: Robust Cross-Domain Few-Shot Intrusion Detection via Prototypical Knowledge Transfer,'' in \textit{Proc. 2025 5th International Conference on Computer, Internet of Things and Control Engineering (CITCE)}, 2025, pp. 65--68, doi: 10.1109/citce67565.2025.11360061.
+\bibitem{b30} K. S, V. Malathi, B. J. Lakshmi, A. V. Sriharsha, T. D. Kumar, and T. Lakshmibai, ``Federated and Explainable Intrusion Detection Systems for Large-Scale Heterogeneous Networks using Ensemble Deep Learning,'' in \textit{Proc. 2025 4th International Conference on Automation, Computing and Renewable Systems (ICACRS)}, 2025, pp. 1133--1139, doi: 10.1109/icacrs67045.2025.11324277.
+\bibitem{b9} Y. Hu, J. Wu, G. Li, J. Li, and J. Cheng, ``Privacy-Preserving Few-Shot Traffic Detection Against Advanced Persistent Threats via Federated Meta Learning,'' \textit{IEEE Transactions on Network Science and Engineering}, vol. 11, no. 3, pp. 2549--2560, 2024, doi: 10.1109/tnse.2023.3304556.
+\bibitem{b35} I. Sharafaldin, A. H. Lashkari, and A. A. Ghorbani, ``Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization,'' in \textit{Proc. Int. Conf. Information Systems Security and Privacy (ICISSP)}, 2018, pp. 108--116.
+\bibitem{b36} N. Moustafa and J. Slay, ``UNSW-NB15: A comprehensive data set for network intrusion detection systems (UNSW-NB15 network data set),'' in \textit{Proc. Military Communications and Information Systems Conf. (MilCIS)}, 2015, pp. 1--6, doi: 10.1109/MilCIS.2015.7348942.
+\bibitem{b34} D. P. Kingma and J. Ba, ``Adam: A Method for Stochastic Optimization,'' in \textit{Proc. Int. Conf. Learning Representations (ICLR)}, 2015, arXiv:1412.6980.
+\bibitem{b37} D. Chicco and G. Jurman, ``The advantages of the Matthews correlation coefficient (MCC) over F1 score and accuracy in binary classification evaluation,'' \textit{BMC Genomics}, vol. 21, art. no. 6, 2020, doi: 10.1186/s12864-019-6413-7.
+\end{thebibliography}
+
+\end{document}
