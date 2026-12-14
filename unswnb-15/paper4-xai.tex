@@ -1,30 +1,19 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \graphicspath{{figure-p4/}}
 \usepackage{geometry}
-\usepackage{times}
+\IfFileExists{times.sty}{\usepackage{times}}{}
 \usepackage{array}
-\usepackage[hidelinks]{hyperref}
+\IfFileExists{kvsetkeys.sty}{\usepackage[hidelinks]{hyperref}}{\let\url\texttt}
 \geometry{margin=2.5cm}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.4em}
 \linespread{1.0}
 
-% ============================================================
-% Paper 4 - XAI untuk NIDS (VERSI JICTRA, English, LaTeX).
-% Semua ANGKA dari eksperimen nyata (notebook_xai/01-03 di AWS SageMaker;
-% CIC-IDS2017 MachineLearningCSV mentah -> CSE-CIC-IDS2018). Pipeline bebas-kebocoran,
-% TANPA Semantic Feature Mapping. Gambar: PNG dari notebook 04_figures (figure-p4/).
-% ============================================================
-
-\title{\textbf{Explainable AI for Network Intrusion Detection:
-Diagnosing and Repairing Cross-Dataset Generalization Failure
-on a Leakage-Free Pipeline}}
-
+\title{\textbf{Condition-Aware Explainable AI for Cross-Dataset Network Intrusion Detection: Failure Diagnosis and Label-Efficient Adaptation}}
 \author{First Author\thanks{Corresponding author.},
 \quad Second Author, \quad Third Author \\[0.3em]
 \normalsize Department of Informatics and Computer Engineering, \\
@@ -37,463 +26,481 @@ on a Leakage-Free Pipeline}}
 \maketitle
 
 \begin{abstract}
-\noindent Machine-learning network intrusion detection systems (NIDS) often appear nearly
-perfect under within-dataset evaluation yet collapse on datasets with different attack
-compositions and recording conditions. This paper presents a diagnosis and repair of
-cross-dataset generalization failure using a leakage-free pipeline, with CIC-IDS2017 as the
-reference dataset and CSE-CIC-IDS2018 as the transfer target, both extracted with
-CICFlowMeter and aligned by feature-name intersection only (no semantic feature mapping).
-Two classifiers, XGBoost and Random Forest, are trained on the reference and transferred to
-the target without retraining. Within-dataset performance is high (Matthews correlation
-coefficient, MCC, of 0.955 and 0.979). Across datasets, MCC at the default threshold
-collapses to 0.067 and 0.175 with near-zero attack recall, while weighted-F1 remains
-misleadingly high. Unlike prior work that stops at diagnosis, we (i) separate ranking
-failure from thresholding failure: cross-dataset AUC stays above chance (0.779 for XGBoost)
-and threshold calibration lifts MCC to 0.498, whereas for Random Forest calibration reaches
-only 0.403; and (ii) repair detection with minimal few-shot calibration, where only 1\% of
-target labels raises MCC to 0.663 (XGBoost) and 0.871 (Random Forest), and above 0.96 in
-the reverse direction. SHAP is read in a condition-aware manner: feature-ranking stability
-(Spearman 0.72 between failed and repaired models) does not imply transferability. The
-findings reinforce reporting MCC, per-class recall, threshold calibration, and cross-dataset
-validation in NIDS research.
-
-\medskip
-\noindent\textbf{Keywords:} explainable AI; network intrusion detection; cross-dataset
-generalization; threshold calibration; few-shot calibration; SHAP; Matthews correlation
-coefficient.
+A network intrusion detector can rank attacks above benign flows yet miss almost every attack at its operating threshold. We evaluated XGBoost and Random Forest in both transfer directions between CIC-IDS2017 and CSE-CIC-IDS2018 using disjoint recording days, five seeds, and an external test on two CIC-DDoS2019 files. We compared six target-label policies and six feature strategies and tracked TreeSHAP contributions on matched flows. From 2017 to 2018, XGBoost achieved a ROC-AUC of 0.964 but detected only 1.3\% of attacks at a threshold of 0.5. In the reverse direction, ROC-AUC fell to 0.386. With 500 target labels in this direction, target-only XGBoost achieved a Matthews correlation coefficient of 0.623 compared with 0.249 for joint training. Minimum forward segment size had opposite mean signed contributions for false alarms and missed attacks. Combining SHAP and Wasserstein ranks did not consistently outperform random feature selection. These findings support error-specific attribution for diagnosis while showing that the benefits of adaptation depend on the transfer direction and recording days.
 \end{abstract}
+\textbf{Keywords:} network intrusion detection, distribution shift, TreeSHAP, label-efficient adaptation.
 
 \section{Introduction}
-Digital transformation widens the network attack surface and raises the need for reliable
-NIDS. Machine-learning detectors are widely used because they learn traffic patterns from
-benchmark datasets such as CIC-IDS2017 \cite{sharafaldin} and CSE-CIC-IDS2018; surveys
-document a broad range of such detectors \cite{buczak,shone,wu}. High within-dataset accuracy,
-however, does not guarantee operational reliability on a different environment
-\cite{dhooge,cantone}. Layeghy and Portmann \cite{layeghygen} show that NIDS models that
-are near-perfect on synthetic benchmarks often fail to generalize to other networks, as
-differing infrastructure and protocols induce covariate and concept shift; transfer-learning
-surveys for IDS \cite{kheddar} underline domain adaptation as essential when target-domain
-labels are scarce.
+A detector can rank attacks above normal traffic and still miss almost every attack at its operating threshold. This distinction matters when models trained on benchmark traffic \cite{sharafaldin,buczak,shone} encounter a new network or a new recording day \cite{dhooge,cantone,layeghygen}. Even when target labels are available for adaptation \cite{kheddar}, the labeled traffic may differ from the traffic that follows. Documented concerns about benchmark construction and representativeness \cite{engelen,rosay,lanvin,liu,catillo,layeghy} make it important to separate the data used to choose a decision threshold from the data used to assess it.
 
-Two methodological problems stand out. First, \emph{data leakage} arises when feature
-selection, standardization, or oversampling is performed before the train-test split,
-producing over-optimistic estimates. Second, \emph{feature-schema compatibility does not
-imply distribution compatibility}: even when feature names and counts match (both datasets
-use CICFlowMeter), feature statistics can differ because of different attack compositions
-and recording conditions; several works further document label and feature-quality
-issues in these datasets \cite{engelen,rosay,lanvin,liu,catillo} and question how well
-synthetic benchmarks reflect real traffic \cite{layeghy}. Credible cross-dataset evaluation
-therefore calls for a leakage-aware pipeline and, ideally, bidirectional transfer analysis
-so that reliability is not judged from a single direction.
+Local explanations \cite{lundberg,ribeiro} and their applications to intrusion detection \cite{arreche,gaspar,mohale,alabbaadi} offer a way to study which observations drive a prediction. A global ranking alone can conceal opposing contributions to false alarms and missed attacks. Work on domain invariance and shared feature sets \cite{layeghydi,sarhan} raises a related question. If a feature matters to the source model but shifts across domains, does reducing its influence improve detection?
 
-A prior study by the present authors diagnosed this phenomenon but had three
-limitations that this paper addresses: (1) it \emph{stopped at diagnosis}, reporting failure without a repair;
-(2) it \emph{conflated two failure modes}, reading an MCC of zero purely as distribution
-shift even though a varying AUC indicated a partial thresholding problem; and (3) it
-computed SHAP without regard to model condition, so interpretations on a model whose attack
-recall was zero were fragile. Explainability methods such as SHAP \cite{lundberg} and
-LIME \cite{ribeiro} are increasingly applied to NIDS \cite{arreche,gaspar,wang,mohale,alabbaadi},
-yet their interpretations are rarely tied to whether the model actually detects attacks.
+We ask four questions. \textbf{RQ1} examines changes in ranking and binary decisions across datasets. \textbf{RQ2} asks how input and attribution shifts relate to class-specific errors. \textbf{RQ3} tests whether SHAP-guided feature selection improves transfer. \textbf{RQ4} asks how to allocate a fixed target-label budget and how explanations change for recovered attacks.
 
-To address these limitations, this paper contributes a leakage-free pipeline for binary
-cross-dataset IDS experiments between CIC-IDS2017 and CSE-CIC-IDS2018 (in both directions)
-that aligns features by name intersection without semantic feature mapping. On this
-pipeline we separate \emph{ranking failure} (measured by AUC/PR-AUC) from
-\emph{thresholding failure} (MCC at the default threshold) and then apply threshold
-calibration; in contrast to deep domain-adaptation methods such as DI-NIDS and DANN
-\cite{layeghydi}, which require a heavy network stack and ample target data, our repair is
-a lightweight few-shot calibration that uses only a small fraction of target labels and is
-reported with multi-seed confidence intervals. We further compare XGBoost and Random Forest
-under an identical protocol to test whether the failure-then-repair pattern is
-algorithm-general, and we interpret the models with a condition-aware SHAP analysis that
-contrasts the failed and repaired models for both algorithms, showing that feature-ranking
-stability does not by itself imply cross-dataset transferability.
+The study makes five contributions. We (i) audit overlap in a bidirectional, day-disjoint evaluation with a separate external panel, (ii) distinguish ranking failures from threshold failures, (iii) compare signed attributions across error groups and follow the same flows through retraining, (iv) test whether feature rankings translate into gains against dimension-matched controls, and (v) count calibration and training labels against a common budget. The central test connects the features that explain errors to the consequences of retaining or removing them.
 
-\section{Method}
-\subsection{Datasets and Experimental Scope}
-Experiments use two CICFlowMeter benchmark datasets: \textbf{CIC-IDS2017} as the reference
-(training) dataset, with mixed attacks (brute force, DoS, DDoS, web attack, infiltration,
-botnet, port scan), and \textbf{CSE-CIC-IDS2018} as the cross-dataset target, whose attack
-composition and recording conditions differ. All labels are mapped to a binary scheme
-(benign/normal $=0$, attack $=1$). To control computation, each source file is
-stratified-subsampled to at most 100{,}000 rows. Table~\ref{tab:data} summarizes the data
-after cleaning and splitting.
+\section{Related work}
+\subsection{Cross-dataset NIDS generalization}
+Cross-dataset evaluations test whether a detector can reuse patterns learned under different collection conditions \cite{dhooge,layeghygen}. Cantone et al.\ \cite{cantone} reported a gap between within-dataset performance and transfer across datasets. A within-dataset baseline also depends on the unit of splitting. Holding out a recording day changes the available attack families and the mix of benign flows. Dataset audits \cite{engelen,liu} further motivate checking label encoding and the representation of repeated flows before interpreting an unusually low AUC.
 
-\begin{table}[htbp]
-\centering
-\caption{Dataset summary after preprocessing and stratified subsampling.}
-\label{tab:data}
-\footnotesize
-\begin{tabular}{lrrrrr}
-\toprule
-Dataset & Sampled & Train (80\%) & Test (20\%) & Shared feat. & \%Attack \\
-\midrule
-CIC-IDS2017 (ref)       & $799{,}989$ & $639{,}991$ & $159{,}998$ & $76$ & $19.26$ \\
-CSE-CIC-IDS2018 (target)& $999{,}987$ & $799{,}989$ & $199{,}998$ & $76$ & $23.83$ \\
-\bottomrule
+\subsection{Explainable AI for NIDS}
+XAI-IDS \cite{arreche} presents local and global explanations, and Gaspar et al.\ \cite{gaspar} examine LIME and SHAP for a multilayer perceptron. Reviews and stream-based applications \cite{mohale,alabbaadi} illustrate the range of uses for explanations. Here the unit of analysis is a decision on a particular test flow. Grouping by the initial confusion matrix preserves the distinction between evidence that supports an alarm and evidence that suppresses one.
+
+\subsection{Explanation stability and feature robustness}
+Aggul \cite{aggul} compared explanation agreement and repeatability and tested feature replacement against matched random controls. Replacement probes a fitted predictor. Deletion followed by retraining asks whether the learner can substitute other predictors. We examine both the reproducibility of rankings and the effect of retraining with fewer columns. An important feature can be stable across training seeds while encoding a day-specific pattern.
+
+\subsection{Label-efficient domain adaptation}
+Jeon and Kim \cite{jeon} studied chronological arrival in CIC traffic and found that a fixed number of labeled groups can yield different outcomes depending on when the groups are acquired. Our budget counts retained flows. Comparing source-plus-target training with target-only training on identical target IDs tests for negative transfer at a fixed target-label cost. Separating training from calibration also makes explicit which observations influence each decision threshold.
+
+\subsection{Research gap and positioning}
+Table~\ref{tab:prior} compares experimental procedures. Our empirical contribution is to connect signed errors on identified flows with feature deletion controls and target-only comparisons. This design tests whether a plausible explanation leads to a better decision after retraining.
+
+\begin{table}[!htbp]\centering\small
+\caption{Selected studies by documented evaluation design. The final column describes the corresponding test in this study. The comparison concerns procedures, not relative performance or claims of priority.}\label{tab:prior}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}p{.18\linewidth}p{.38\linewidth}p{.38\linewidth}@{}}\toprule
+Dimension & Evidence from prior work & Present evaluation\\\midrule
+Day separation & Cantone et al.\ \cite{cantone} compare within- and cross-dataset splits. Jeon and Kim \cite{jeon} replay target traffic chronologically. & Separate later test days for each source and target, with overlap checks.\\
+Error groups & Arreche et al.\ \cite{arreche} combine global feature analysis with local explanations. & Signed XGB attributions by initial TP, TN, FP and FN.\\
+Matched flows & Aggul \cite{aggul} compares explainers and uses different-flow ranking controls. & Identical test IDs before and after joint retraining, including recovered attacks.\\
+Feature controls & Aggul \cite{aggul} compares selected and matched random feature replacements. & Delete five features and retrain, holding column order fixed across SHAP, gain and random controls.\\
+Label budget & Jeon and Kim \cite{jeon} compare acquisition windows for a fixed number of exact-duplicate groups. & Charge training and calibration against one budget of retained target flows.\\\bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Leakage-Free Pipeline}
-All fitting operations use training data only. The processing order is: (1) column and
-label normalization (whitespace/BOM cleanup, alias mapping across CICFlowMeter releases,
-binary label mapping); (2) data cleaning (drop metadata such as IP, port, protocol,
-timestamp, and flow id; remove duplicates; convert infinities to NaN; drop dominantly
-missing columns; impute remaining numeric missing values with the \emph{training} median);
-(3) feature-schema alignment by \emph{name intersection} (no semantic mapping, no zero
-fill), in contrast to standardized feature-set efforts \cite{sarhan}; (4) stratified 80/20 split; (5) feature selection, \texttt{StandardScaler}, and
-SMOTE \cite{chawla} fitted \emph{only} on training data; all models use scikit-learn
-\cite{pedregosa}. The pipeline is illustrated in
-Figure~\ref{fig:pipeline}. For cross-dataset evaluation, the model, scaler, and selected
-feature list from the reference are applied directly to the target, measuring transfer
-rather than re-adaptation. All notebooks run on AWS SageMaker; raw CSVs are synced from
-Amazon S3 and result artifacts uploaded back.
+\section{Methods}
+\subsection{Day-disjoint evaluation}
+CIC-IDS2017 (17) and CSE-CIC-IDS2018 (18) alternate as source and target. The early source pool supplies training data and the early target pool supplies adaptation data. The later source day measures within-dataset cross-day performance. All transfer methods use the same later target day for evaluation. Two CIC-DDoS2019 files \cite{ddos19} serve only as external tests. We harmonize column names and retain 76 common numeric features without semantic mapping. We exclude destination port, protocol, timestamps, labels and a duplicate header-length column. Benign traffic is class zero and attacks are class one.
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.95\textwidth]{figure-p4/fig1_pipeline.png}
-\caption{Leakage-free cross-dataset evaluation pipeline. All fitting (median imputation,
-feature selection, standardization, SMOTE) uses the source training split only; the fitted
-model, scaler, and feature list are then transferred unchanged to the target dataset.}
-\label{fig:pipeline}
+\begin{table}[htbp]\centering\small
+\caption{Panel construction. Unique counts precede cross-panel filtering and final caps. Overlap counts candidates found in earlier retained panels. Missing counts cells.}
+\begin{tabular}{llrrrrr}\toprule
+Panel & Days or files & Unique & Overlap & Retained & Attacks & Missing\\\midrule
+17 pool & Mon--Thu &261097&0&50000&5436&50\\
+18 pool & Feb 14--15 &91497&119&50000&4596&230\\
+17 test & Friday &141067&1701&20000&5243&24\\
+18 test & Feb 16 &44669&35&20000&9326&0\\
+19 test & Portmap, UDPLag &15997&0&15997&14177&116\\\bottomrule
+\end{tabular}\end{table}
+
+We assign files by day before fitting any statistics. After excluding missing labels and repeated headers, we assign random priorities (seed 2404), retain up to 60,000 rows per file and pool by panel. Nonfinite and nonnumeric entries become missing. In table order, we retain the first occurrence by priority of each 64-bit hash of the 76 float32 features excluding the label, remove matches to previously retained panels, and cap pools at 50,000 and tests at 20,000. We verify disjoint identifiers. After source-median imputation, the full feature vectors of the target test also show zero hash matches to either pool in both directions. This audit cannot exclude related sessions or collisions after dimensionality reduction. Sampling and deduplication alter prevalence.
+
+\subsection{Models and target-label budgets}
+We use no scaling or SMOTE \cite{chawla}. Random Forest (RF) \cite{pedregosa,breiman} uses 60 trees, maximum depth 14 and at least two observations per leaf. XGBoost (XGB) \cite{chen} uses 60 histogram trees, depth 5, learning rate 0.1 and row and column fractions of 0.85. Hyperparameters are fixed. Source-based methods impute using source training medians. Target-only models use their permitted training rows. Entirely missing columns receive zero.
+
+For each seed we shuffle the target pool without stratification. We take its first 50, 250, 500, 2500 or 5000 labels (0.1, 0.5, 1, 5 or 10\% of the pool). Each policy uses the same prefix at a given budget $n$.
+\begin{center}\small
+\begin{tabular}{llll}\toprule
+Policy & Training & Threshold selection & Target labels\\\midrule
+B0 & Source & Fixed & 0\\
+B1 & Frozen source & All $n$ & $n$\\
+B2 & Target only & Fixed & $n$\\
+B3 & Source plus $n$ target rows & Fixed & $n$\\
+B4 & Source plus first $0.8n$ target rows & Remaining $0.2n$ & $n$\\
+B5 & Full target pool & Fixed & 50000\\\bottomrule
+\end{tabular}\end{center}
+
+A score at or above $\tau$ indicates an attack. The default is 0.5. B1 and B4 maximize the Matthews correlation coefficient (MCC) on their calibration rows over unique scores yielding nonconstant decisions. Ties favor the highest threshold. A single class or constant scores trigger the default. B1 preserves score rankings. B4 changes both training size and threshold. B5 remains subject to day shift.
+
+\subsection{Distribution shift and conditional explanations}
+We sample 4,000 source training and 4,000 unlabeled target pool rows per seed. For each feature, $W$ is the first Wasserstein distance divided by its source training standard deviation (one if constant). KS is the maximum absolute gap between empirical cumulative distributions. A separate XGB classifier learns domain membership on 6,000 shuffled rows and is evaluated on the remaining 2,000. Domain separability alone does not identify changes in conditional labels.
+
+Both classifiers contribute prediction metrics. We restrict detailed explanations and feature interventions to XGB so that all attribution comparisons share one score scale and implementation. RF provides a predictive comparison only. Native XGBoost TreeSHAP \cite{lundberg,tree} uses training mass along tree paths as its reference without an external background matrix. We verify that the bias plus contributions from \texttt{pred\_contribs} equals the raw attack log-odds within numerical tolerance. Positive contributions increase the margin. Global importance $I_j$ averages $|\phi_j|$ over 1,000 randomly sampled source training rows or 1,000 target test rows. $W_{\phi}$ compares the signed attribution distributions of the same frozen model on these samples.
+
+We compare B0 with B3 at 500 labels on identical target IDs. We sample without replacement up to 256 observations per true class, initial decision group (TP, TN, FP, FN) and recovered FN (FN becoming TP). The first random draw provides a local example. Retraining changes the tree reference, so paired differences are descriptive. We do not compare SHAP magnitudes between XGB and RF. Test explanations are computed after prediction and never used for selection.
+
+\subsection{Feature controls and uncertainty}
+We retrain XGB at threshold 0.5. F0 uses all 76 features. At $k\in\{5,10,20\}$, F1 ranks by descending gain, F2 by descending source importance, F3 by ascending $W$, F4 by the sum of the F2 and F3 ranks with equal weights, and F5 by one random permutation per seed. F3 and F4 access unlabeled target pool features. A separate control removes the top five F2 features and retains 71.
+
+We report MCC \cite{chicco}, assigning zero for an undefined denominator, ROC-AUC, average precision (AP), prevalence-weighted F1, sensitivity (TPR) and false positive rate (FPR). For seeds 42, 1, 7, 123 and 2024, $\pm h$ gives the half-width of an individual 95\% Student interval with four degrees of freedom. For paired comparisons we use within-seed differences $d$, $h=t_{0.975,4}s_d/\sqrt{5}$ and Cohen's $d_z=\bar d/s_d$. We adjust two-sided paired tests by Holm's method separately for 12 adaptation contrasts at 500 labels and 12 feature contrasts. Zero variance receives an undefined effect size and conservative $p=1$. All Spearman correlations include 76 features with average ranks for ties. Stability averages ten seed pairs. Seeds vary training and sampling on fixed days and do not represent independent networks.
+
+\section{Results and discussion}
+\subsection{RQ1. Ranking and operating decisions}
+\begin{table}[!htbp]\centering\small
+\caption{Five-seed means. WCD denotes within-dataset cross-day evaluation on the later source day, external uses the 2019 panel, and B0--B5 use the target test day. B1--B4 use 500 labels. B5 repeats the reverse WCD result. Values rounded to zero can include rare events.}\label{tab:main}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrrrr@{}}\toprule
+Direction & Model & Test & MCC $\pm h$ & AUC & AP & F1w & TPR & FPR & $\tau$ \\ \midrule
+17$\to$18 & XGB & WCD & 0.470 $\pm$ 0.188 & 0.955 & 0.894 & 0.770 & 0.295 & 0.001 & 0.500 \\
+17$\to$18 & XGB & B0 & 0.057 $\pm$ 0.083 & 0.964 & 0.977 & 0.384 & 0.013 & 0.000 & 0.500 \\
+17$\to$18 & XGB & B5 & 0.032 $\pm$ 0.009 & 0.321 & 0.581 & 0.305 & 0.997 & 0.992 & 0.500 \\
+17$\to$18 & XGB & external & -0.031 $\pm$ 0.003 & 0.782 & 0.944 & 0.024 & 0.000 & 0.003 & 0.500 \\
+17$\to$18 & XGB & B1 & 0.009 $\pm$ 0.237 & 0.964 & 0.977 & 0.351 & 0.825 & 0.795 & 0.046 \\
+17$\to$18 & XGB & B2 & -0.930 $\pm$ 0.002 & 0.060 & 0.445 & 0.033 & 0.060 & 0.987 & 0.500 \\
+17$\to$18 & XGB & B3 & 0.046 $\pm$ 0.106 & 0.988 & 0.988 & 0.386 & 0.014 & 0.000 & 0.500 \\
+17$\to$18 & XGB & B4 & 0.630 $\pm$ 0.566 & 0.991 & 0.990 & 0.762 & 0.603 & 0.003 & 0.162 \\
+17$\to$18 & RF & WCD & 0.710 $\pm$ 0.000 & 0.948 & 0.889 & 0.879 & 0.582 & 0.001 & 0.500 \\
+17$\to$18 & RF & B0 & 0.073 $\pm$ 0.002 & 0.867 & 0.863 & 0.382 & 0.010 & 0.000 & 0.500 \\
+17$\to$18 & RF & B5 & -0.291 $\pm$ 0.435 & 0.078 & 0.370 & 0.307 & 0.046 & 0.323 & 0.500 \\
+17$\to$18 & RF & external & -0.021 $\pm$ 0.016 & 0.791 & 0.960 & 0.023 & 0.000 & 0.001 & 0.500 \\
+17$\to$18 & RF & B1 & 0.458 $\pm$ 0.260 & 0.867 & 0.863 & 0.683 & 0.472 & 0.078 & 0.024 \\
+17$\to$18 & RF & B2 & -0.222 $\pm$ 0.429 & 0.041 & 0.422 & 0.314 & 0.010 & 0.201 & 0.500 \\
+17$\to$18 & RF & B3 & 0.073 $\pm$ 0.002 & 0.745 & 0.783 & 0.382 & 0.010 & 0.000 & 0.500 \\
+17$\to$18 & RF & B4 & 0.167 $\pm$ 0.096 & 0.704 & 0.765 & 0.434 & 0.066 & 0.003 & 0.309 \\
+\midrule
+18$\to$17 & XGB & WCD & 0.032 $\pm$ 0.009 & 0.321 & 0.581 & 0.305 & 0.997 & 0.992 & 0.500 \\
+18$\to$17 & XGB & B0 & -0.208 $\pm$ 0.033 & 0.386 & 0.237 & 0.569 & 0.000 & 0.149 & 0.500 \\
+18$\to$17 & XGB & B5 & 0.470 $\pm$ 0.188 & 0.955 & 0.894 & 0.770 & 0.295 & 0.001 & 0.500 \\
+18$\to$17 & XGB & external & -0.089 $\pm$ 0.083 & 0.513 & 0.875 & 0.036 & 0.008 & 0.032 & 0.500 \\
+18$\to$17 & XGB & B1 & -0.065 $\pm$ 0.037 & 0.386 & 0.237 & 0.620 & 0.000 & 0.018 & 0.822 \\
+18$\to$17 & XGB & B2 & 0.623 $\pm$ 0.179 & 0.938 & 0.880 & 0.842 & 0.495 & 0.006 & 0.500 \\
+18$\to$17 & XGB & B3 & 0.249 $\pm$ 0.103 & 0.782 & 0.625 & 0.685 & 0.109 & 0.005 & 0.500 \\
+18$\to$17 & XGB & B4 & 0.175 $\pm$ 0.219 & 0.790 & 0.653 & 0.674 & 0.092 & 0.006 & 0.517 \\
+18$\to$17 & RF & WCD & -0.291 $\pm$ 0.435 & 0.078 & 0.370 & 0.307 & 0.046 & 0.323 & 0.500 \\
+18$\to$17 & RF & B0 & 0.008 $\pm$ 0.018 & 0.403 & 0.230 & 0.631 & 0.015 & 0.013 & 0.500 \\
+18$\to$17 & RF & B5 & 0.710 $\pm$ 0.000 & 0.948 & 0.889 & 0.879 & 0.582 & 0.001 & 0.500 \\
+18$\to$17 & RF & external & -0.078 $\pm$ 0.014 & 0.549 & 0.870 & 0.023 & 0.000 & 0.009 & 0.500 \\
+18$\to$17 & RF & B1 & -0.075 $\pm$ 0.077 & 0.403 & 0.230 & 0.613 & 0.023 & 0.068 & 0.367 \\
+18$\to$17 & RF & B2 & 0.663 $\pm$ 0.049 & 0.939 & 0.869 & 0.865 & 0.578 & 0.019 & 0.500 \\
+18$\to$17 & RF & B3 & 0.419 $\pm$ 0.093 & 0.884 & 0.776 & 0.751 & 0.247 & 0.005 & 0.500 \\
+18$\to$17 & RF & B4 & 0.201 $\pm$ 0.372 & 0.884 & 0.781 & 0.691 & 0.144 & 0.003 & 0.735 \\
+\bottomrule\end{tabular}
+\end{table}
+
+From 2017 to 2018, XGB MCC fell from 0.470 to 0.057 even as AUC rose from 0.955 to 0.964. Only 1.3\% of attacks crossed the default threshold. B1 increased sensitivity to 0.825 at an FPR of 0.795. The threshold chosen on February 14--15 transferred poorly to February 16. RF reached a different compromise under B1, with sensitivity 0.472 and FPR 0.078.
+
+In reverse transfer, both B0 models ranked attacks below chance on average. Even within 2018, XGB and RF obtained AUCs of 0.321 and 0.078. These results preclude attributing all failures to a change of dataset. RF on the 2017 target achieved weighted F1 of 0.631 despite sensitivity of only 0.015.
+
+Attacks accounted for 88.6\% of the external panel, putting the AP of 0.944 for 2017-trained XGB in perspective. All four external MCC estimates were negative and mean sensitivity never exceeded 0.008 after rounding. This test covers only two files.
+
+\subsection{Audit of the 2018 test day}
+We traced all 70,000 retained 2018 observations back to raw labels by matching the pre-imputation feature hash and sampling priority. All binary labels agreed with the benign-versus-attack mapping. Both estimators reported class order $[0,1]$, and the second probability column was used for attacks. Refitting reproduced every default-threshold MCC and the AUCs to three decimals. This checks our mapping, not the accuracy of the original annotations.
+
+\begin{table}[!htbp]\centering\small
+\caption{Composition after sampling and deduplication, February 2018.}
+\begin{tabular}{llrl}\toprule
+Date & Role & Benign & Attack counts\\\midrule
+14 & Pool & 18251 & FTP brute force 36, SSH brute force 2873\\
+15 & Pool & 27153 & GoldenEye 1338, Slowloris 349\\
+16 & Test & 10674 & Hulk 9321, SlowHTTPTest 5\\\bottomrule
+\end{tabular}\end{table}
+
+The raw February 16 file contains 461,912 Hulk and 139,890 SlowHTTPTest rows. Of 8,059 sampled SlowHTTPTest rows, only 45 distinct predictor hashes remained after deduplication. Of these, 35 matched FTP brute-force rows in the earlier 2018 pool. Both families share the binary attack label. The panel cap retained five of the ten remaining rows (Appendix~\ref{app:trace}). Hulk therefore accounts for 99.95\% of retained attacks. Neither test family name appears in training. The five retained SlowHTTPTest flows cannot support a family-specific performance estimate. Across all retained early and test rows, minimum forward segment size had the largest KS statistic (0.894), followed by ACK flag count (0.775). For minimum forward segment size the separate February 14 and 15 comparisons against February 16 gave KS values of 0.854 and 0.923. These differences combine class composition and recording conditions.
+
+\begin{table}[!htbp]\centering\small
+\caption{Within-dataset cross-day score audit for 2018. Class columns show the mean and median attack score, each averaged across seeds. Each oracle maximizes test MCC separately per seed over nonconstant decisions on $s$ or $1-s$. These retrospective values are excluded from method comparisons.}
+\begin{tabular}{lrrrrr}\toprule
+Model & Benign & Attack & AUC ($1-s$) & Oracle $s$ & Oracle $1-s$\\\midrule
+XGB & 0.820 / 0.827 & 0.823 / 0.818 & 0.679 & 0.348 & 0.659\\
+RF & 0.470 / 0.477 & 0.362 / 0.350 & 0.922 & 0.139 & 0.887\\\bottomrule
+\end{tabular}\end{table}
+
+RF assigned lower scores to attacks on average. Its original AUC ranged from 0.053 to 0.106 across seeds. Reversing a score maps AUC to one minus the original AUC by construction. The large reversed-oracle MCC illustrates the extent of the ordering problem, without providing a rule for selecting polarity on future traffic. XGB was less consistent. Four AUCs ranged from 0.156 to 0.186, whereas seed 123 reached 0.916. The means alone conceal this variation. The audit supports a failure on this panel while leaving the individual effects of family, day and sample construction unresolved.
+
+\subsection{RQ2. Features behind the errors}
+\begin{table}[!htbp]\centering\small
+\caption{Domain separability and rank stability. Stability entries give the mean and range across seed pairs. B0 and B3 refer to target explanations.}\label{tab:shift}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{\begin{tabular}{@{}lrrrrrr@{}}\toprule
+Direction & Domain AUC & $\rho(I,W)$ & $\rho(\mathrm{B0},\mathrm{B3})$ & Source & B0 & B3 \\ \midrule
+17$\to$18 & 0.996 & 0.452 & 0.892 & 0.894 (0.871--0.946) & 0.862 (0.833--0.924) & 0.886 (0.854--0.918) \\
+\midrule
+18$\to$17 & 0.997 & 0.346 & 0.754 & 0.826 (0.701--0.888) & 0.838 (0.733--0.884) & 0.865 (0.817--0.928) \\
+\bottomrule\end{tabular}}
+\end{table}
+
+\begin{table}[!htbp]\centering\small
+\caption{Five leading source features. B0 and B3 importance uses the target test day. Input distances use early pools, whereas attribution distance uses the frozen model on source training and target test samples.}\label{tab:top}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrr@{}}\toprule
+Direction & Feature & Source $I$ & B0 $I$ & B3 $I$ & $W$ & KS & $W_{\phi}$ \\ \midrule
+17$\to$18 & bwd packet length std & 1.012 & 0.744 & 0.719 & 0.291 & 0.142 & 0.640 \\
+17$\to$18 & init\_win\_bytes\_backward & 0.692 & 0.354 & 0.343 & 0.548 & 0.098 & 0.397 \\
+17$\to$18 & min packet length & 0.649 & 0.250 & 0.303 & 0.215 & 0.203 & 0.685 \\
+17$\to$18 & init\_win\_bytes\_forward & 0.623 & 0.439 & 0.430 & 0.226 & 0.198 & 0.906 \\
+17$\to$18 & avg bwd segment size & 0.408 & 0.566 & 0.366 & 0.308 & 0.125 & 0.252 \\
+\midrule
+18$\to$17 & min\_seg\_size\_forward & 3.948 & 4.243 & 3.173 & 1.130 & 0.394 & 1.825 \\
+18$\to$17 & init\_win\_bytes\_forward & 0.911 & 0.955 & 1.176 & 0.295 & 0.194 & 0.268 \\
+18$\to$17 & bwd packet length std & 0.226 & 0.327 & 0.265 & 1.082 & 0.148 & 0.136 \\
+18$\to$17 & fwd iat max & 0.104 & 0.177 & 0.159 & 0.280 & 0.203 & 0.085 \\
+18$\to$17 & init\_win\_bytes\_backward & 0.099 & 0.158 & 0.445 & 0.265 & 0.099 & 0.081 \\
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.98\linewidth]{p4_shift_day.png}
+\caption{Source importance versus normalized input shift. Color encodes attribution distance. Each point represents one feature, with overlap near zero.}\end{figure}
+Domain AUC reached 0.996 or higher. Source importance correlated positively with shift in both directions. Forward initial window bytes had $W=0.226$ and $W_{\phi}=0.906$ in forward transfer. In reverse, backward packet length standard deviation had $W=1.082$ and $W_{\phi}=0.136$. The two distances use different target days and units, so their numerical difference cannot isolate a feature's causal effect.
+
+\begin{table}[!htbp]\centering\small
+\caption{Leading feature by initial group. Parentheses give mean absolute and signed contributions in log-odds. Counts precede sampling. Each nonempty seed has equal weight. B3 follows the same flows, including changed decisions.}\label{tab:groups}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{\begin{tabular}{@{}lrrrrrr@{}}\toprule
+Direction & Group & Seeds & Min. & Max. & B0 & B3 \\ \midrule
+17$\to$18 & normal & 5 & 10674 & 10674 & bwd packet length std (1.07, -1.07) & bwd packet length std (1.05, -1.05) \\
+17$\to$18 & attack & 5 & 9326 & 9326 & init\_win\_bytes\_forward (0.63, +0.59) & init\_win\_bytes\_forward (0.55, +0.42) \\
+17$\to$18 & TP & 3 & 11 & 300 & init\_win\_bytes\_forward (0.67, +0.67) & init\_win\_bytes\_forward (0.59, +0.25) \\
+17$\to$18 & TN & 5 & 10673 & 10674 & bwd packet length std (1.07, -1.07) & bwd packet length std (1.05, -1.05) \\
+17$\to$18 & FP & 2 & 1 & 1 & init\_win\_bytes\_forward (0.73, +0.73) & init\_win\_bytes\_forward (0.82, -0.82) \\
+17$\to$18 & FN & 5 & 9026 & 9326 & init\_win\_bytes\_forward (0.63, +0.60) & init\_win\_bytes\_forward (0.54, +0.43) \\
+17$\to$18 & recovered & 3 & 3 & 386 & init\_win\_bytes\_backward (0.71, +0.53) & init\_win\_bytes\_backward (0.73, +0.48) \\
+\midrule
+18$\to$17 & normal & 5 & 14757 & 14757 & min\_seg\_size\_forward (4.35, -0.09) & min\_seg\_size\_forward (3.23, -0.22) \\
+18$\to$17 & attack & 5 & 5243 & 5243 & min\_seg\_size\_forward (3.86, -3.60) & min\_seg\_size\_forward (2.98, -2.75) \\
+18$\to$17 & TP & 2 & 1 & 2 & min\_seg\_size\_forward (5.55, +5.55) & min\_seg\_size\_forward (3.34, +3.34) \\
+18$\to$17 & TN & 5 & 12073 & 13272 & min\_seg\_size\_forward (4.12, -1.16) & min\_seg\_size\_forward (3.12, -0.96) \\
+18$\to$17 & FP & 5 & 1485 & 2684 & min\_seg\_size\_forward (5.82, +5.82) & min\_seg\_size\_forward (3.83, +3.83) \\
+18$\to$17 & FN & 5 & 5241 & 5243 & min\_seg\_size\_forward (3.86, -3.54) & min\_seg\_size\_forward (2.97, -2.69) \\
+18$\to$17 & recovered & 5 & 301 & 802 & min\_seg\_size\_forward (4.14, -4.09) & bwd packet length max (3.79, +3.79) \\
+\bottomrule\end{tabular}}
+\end{table}
+
+In reverse transfer, minimum forward segment size raised the attack margin for false alarms ($+5.82$) and lowered it for missed attacks ($-3.54$). The signed mean across benign traffic ($-0.09$) concealed opposing effects on true negatives and false alarms. In forward transfer, initial forward window bytes contributed positively even for missed attacks ($+0.60$). The remaining contributions and bias outweighed that evidence. Only two seeds had any forward false alarms, with one such flow each. Likewise, reverse true positives occurred in only two seeds, with one or two flows each. These rows illustrate individual decisions and cannot support general claims about their groups.
+
+\subsection{RQ3. Testing the feature rankings}
+\begin{table}[!htbp]\centering\small
+\caption{XGB transfer MCC without target labels. F1 uses gain, F2 uses source SHAP, F3 minimizes shift, F4 combines both ranks and F5 samples randomly.}\label{tab:abl}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+Direction & $k$ & F1 & F2 & F3 & F4 & F5 \\ \midrule
+17$\to$18 & 5 & 0.017 $\pm$ 0.056 & -0.004 $\pm$ 0.004 & 0.000 $\pm$ 0.000 & 0.026 $\pm$ 0.044 & 0.031 $\pm$ 0.095 \\
+17$\to$18 & 10 & 0.140 $\pm$ 0.034 & 0.006 $\pm$ 0.016 & 0.000 $\pm$ 0.000 & 0.068 $\pm$ 0.009 & 0.082 $\pm$ 0.073 \\
+17$\to$18 & 20 & 0.064 $\pm$ 0.070 & 0.053 $\pm$ 0.090 & 0.000 $\pm$ 0.000 & 0.027 $\pm$ 0.042 & 0.081 $\pm$ 0.097 \\
+\midrule
+18$\to$17 & 5 & -0.223 $\pm$ 0.162 & -0.122 $\pm$ 0.100 & 0.000 $\pm$ 0.000 & 0.008 $\pm$ 0.132 & -0.011 $\pm$ 0.036 \\
+18$\to$17 & 10 & -0.120 $\pm$ 0.065 & -0.106 $\pm$ 0.025 & 0.000 $\pm$ 0.000 & 0.034 $\pm$ 0.106 & 0.063 $\pm$ 0.157 \\
+18$\to$17 & 20 & -0.213 $\pm$ 0.051 & -0.176 $\pm$ 0.067 & -0.040 $\pm$ 0.027 & -0.029 $\pm$ 0.019 & -0.007 $\pm$ 0.050 \\
+\bottomrule\end{tabular}
+\end{table}
+
+At ten features in forward transfer, F2 trailed F1 by 0.134 MCC (Holm-adjusted $p=0.0121$). F4 did not consistently outperform F5. Low-shift features alone yielded near-zero MCC in most settings. Similar marginal distributions can coexist with little class discrimination.
+
+We added this exploratory deletion analysis after inspecting the initial results. Its contrasts were not prespecified. The initial deletion run passed the remaining columns in descending SHAP order. It produced MCCs of 0.128 and $-0.007$. Because subsampling can depend on column position, we repeated every deletion in the original schema order. For each direction and seed we removed the five highest source SHAP features, the five highest gain features, or five uniformly sampled features without replacement. We averaged ten random subsets within each seed before estimating intervals across five seeds. These 120 additional fits used the same training rows, hyperparameters, threshold and test panel.
+
+\begin{table}[!htbp]\centering\small
+\caption{Exploratory controlled deletion results (post hoc). Values are mean MCC and individual 95\% interval half-widths. Each deletion retains 71 of 76 features.}
+\begin{tabular}{lrr}\toprule
+Features removed & $17\to18$ & $18\to17$\\\midrule
+None & $0.057\pm0.083$ & $-0.208\pm0.033$\\
+Top five by SHAP & $0.127\pm0.002$ & $-0.002\pm0.007$\\
+Top five by gain & $0.062\pm0.091$ & $0.008\pm0.074$\\
+Five random & $0.058\pm0.032$ & $-0.190\pm0.024$\\\bottomrule
+\end{tabular}\end{table}
+
+The paired SHAP-minus-random differences were $0.069\pm0.032$ and $0.189\pm0.023$. Against gain they were $0.065\pm0.089$ and $-0.010\pm0.076$. These exploratory intervals are unadjusted and separate from the original contrast families. Both gain and SHAP deletion left reverse MCC near zero. Removing influential predictors can reduce systematic errors without producing useful discrimination at the operating threshold.
+
+\subsection{RQ4. Where do target labels help?}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.94\linewidth]{p4_budget_day.png}
+\caption{Mean MCC at five label budgets. Dashed lines mark frozen-source performance. Horizontal positions are categorical.}\end{figure}
+At 500 labels in forward transfer, target-only XGB almost reversed the desired decisions (TPR 0.060, FPR 0.987). Joint training improved MCC by 0.977 but reached only 0.046. B4 averaged 0.630, with seed values 0.966, 0.955, 0.941, 0.287 and 0.000 in the order stated above. The last seed predicted every flow as benign despite AUC 0.993. At 2,500 labels, mean B4 MCC fell to $-0.049$.
+
+In reverse transfer at 500 labels, adding the source reduced XGB and RF MCC by 0.374 and 0.244 respectively (adjusted $p=0.0236$ and $0.0306$). At 5,000 labels, RF means differed by only 0.001. The direction and size of the training effect depend on the model and budget.
+
+\subsubsection{Why the forward B4 mean changes}
+\begin{table}[!htbp]\centering\small
+\caption{Forward XGB calibration composition and held-out scores. $n$ includes fitting and calibration. SSH, GE and SL denote SSH brute force, GoldenEye and Slowloris. No FTP brute-force, Hulk or SlowHTTPTest flows occurred in these calibration subsets.}
+\begin{tabular}{rrrrrrrrr}\toprule
+$n$ & Seed & Benign & SSH & GE & SL & $\tau$ & Test AUC & Test MCC\\\midrule
+500 & 42 & 89 & 5 & 5 & 1 & .098 & 1.000 & .966\\
+500 & 1 & 84 & 12 & 4 & 0 & .067 & .992 & .955\\
+500 & 7 & 92 & 5 & 3 & 0 & .103 & .991 & .941\\
+500 & 123 & 93 & 3 & 4 & 0 & .065 & .980 & .287\\
+500 & 2024 & 86 & 13 & 1 & 0 & .479 & .993 & .000\\\midrule
+2500 & 42 & 454 & 27 & 14 & 5 & .584 & .997 & .115\\
+2500 & 1 & 447 & 39 & 9 & 5 & .536 & .963 & .085\\
+2500 & 7 & 460 & 24 & 14 & 2 & .276 & .996 & .271\\
+2500 & 123 & 456 & 29 & 8 & 7 & .148 & .141 & $-.843$\\
+2500 & 2024 & 465 & 17 & 12 & 6 & .190 & .936 & .127\\\bottomrule
+\end{tabular}\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.94\linewidth]{p4_calibration.png}
+\caption{Forward XGB B4 calibration thresholds and test MCC by seed. Both the fit and calibration subsets change with budget.}
 \end{figure}
 
-\subsection{Classification Models}
-We deliberately use two tree-ensemble classifiers rather than a deep network. Tree
-ensembles remain strong and widely adopted baselines for tabular flow features in NIDS
-\cite{breiman,chen,ke,husain,moustafa15,moustafa16}; they train quickly, need little
-tuning, are comparatively lightweight for edge or resource-constrained deployment, and
---- important for this study --- admit exact and fast attributions through TreeSHAP, which
-underpins the condition-aware SHAP analysis in Section~3. The two models represent two
-complementary learning paradigms. \textbf{Random Forest} is a \emph{bagging} ensemble: it
-grows many de-correlated trees on bootstrap samples and averages their votes, which reduces
-variance and parallels the reference study. \textbf{XGBoost} is a \emph{gradient-boosting}
-ensemble: it adds trees sequentially, each correcting the residual errors of the previous
-ones, and represents the gradient-boosting family common in modern IDS. Comparing a bagging
-and a boosting model lets us test whether the failure-then-repair pattern is specific to one
-learning style or general across both.
+Increasing the budget raises the calibration attack count from 7--16 to 35--53 but does not add either held-out attack family. Although total label sets are nested, calibration uses positions 401--500 or 2001--2500 of the same permutation. The smaller calibration set enters the larger training set. At 500 labels, seeds 1 and 2024 have 16 and 14 attacks respectively, yet select thresholds of 0.067 and 0.479. Counts alone cannot explain the operating points.
 
-Both models run on the \emph{same} leakage-free pipeline, the same selected feature subset,
-and the same train/test splits, so any observed difference reflects the algorithm rather
-than the preprocessing. XGBoost uses \texttt{max\_depth}=8, \texttt{learning\_rate}=0.1,
-\texttt{n\_estimators}=200, and \texttt{subsample}=\texttt{colsample\_bytree}=0.8; Random
-Forest uses \texttt{n\_estimators}=200 with \texttt{max\_depth}=20. The Random-Forest depth
-is capped at 20 to keep training tractable on the larger ($\sim$800k-row) reference set; the
-effect on accuracy is minor and is reported as a methodological choice. For the SHAP
-notebook, XGBoost additionally sets \texttt{base\_score}=0.5 for compatibility with the
-interpretation library; this does not affect the performance metrics. All other settings are
-left at their library defaults, and the same five random seeds are used throughout.
+At 2,500 labels, four seeds retain AUC above 0.93 but detect at most 13.1\% of attacks. Seed 123 exhibits a different failure, with AUC 0.141 and FPR 0.983. The median MCC is 0.115 despite a mean of $-0.049$. All five seeds remain in the comparison. Both the ranking and the selected operating point can change when training and calibration data change together.
 
-\subsection{Evaluation Metrics}
-We report accuracy, precision, recall (per class), weighted F1, AUC-ROC, PR-AUC, and MCC.
-MCC is prioritized for cross-dataset evaluation because it accounts for TP/TN/FP/FN
-simultaneously and remains informative under class imbalance \cite{chicco}. To separate
-ranking failure from thresholding failure, threshold-independent AUC/PR-AUC are reported
-together with MCC and attack recall at both the default and a calibrated threshold. Prior cross-dataset
-and unsupervised-generalization studies motivate this emphasis \cite{verkerken}, as does
-work on domain adaptation \cite{sun} and interpretable modeling \cite{molnar}.
-
-\subsection{Threshold Calibration and Few-Shot Repair}
-The decision threshold is re-selected on a small target calibration subset (maximizing MCC)
-to test whether part of the ``failure'' is merely a threshold artifact. For few-shot repair,
-a small fraction of target labels (0\%, 1\%, 5\%, 10\%) is added to training, and the gain
-in MCC and attack recall is measured.
-
-\subsection{Explainability with SHAP}
-TreeSHAP provides global feature importance for each transfer direction. Features are ranked
-by mean absolute SHAP value; rank agreement is measured with Spearman correlation.
-Crucially, SHAP is computed in a \emph{condition-aware} way on both the failed model (before
-repair) and the repaired model (after few-shot), to test whether feature stability equals
-transferability.
-
-\section{Results and Discussion}
-\subsection{Within-Dataset Performance}
-On within-dataset CIC-IDS2017 (Table~\ref{tab:within}), both models score high. These
-near-perfect scores must not be read as cross-environment readiness.
-
-\begin{table}[htbp]
-\centering
-\caption{Within-dataset performance on CIC-IDS2017 (mean over 5 seeds).}
-\label{tab:within}
-\footnotesize
-\begin{tabular}{lcc}
-\toprule
-Metric & XGBoost & Random Forest \\
+\subsubsection{Changes on matched flows}
+\begin{table}[!htbp]\centering\small
+\caption{Matched attack outcomes after joint XGB retraining at 500 labels.}\label{tab:trans}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Direction & Seed & Initial FN & FN $\to$ TP & TP $\to$ FN \\ \midrule
+17$\to$18 & 42 & 9315 & 3 & 9 \\
+17$\to$18 & 1 & 9048 & 386 & 0 \\
+17$\to$18 & 7 & 9326 & 0 & 0 \\
+17$\to$18 & 123 & 9026 & 0 & 300 \\
+17$\to$18 & 2024 & 9326 & 5 & 0 \\
 \midrule
-F1 (weighted) & $0.986$ & $0.993$ \\
-MCC           & $0.955$ & $0.979$ \\
-AUC-ROC       & $0.999$ & $1.000$ \\
-Attack recall & $0.939$ & $0.998$ \\
-\bottomrule
-\end{tabular}
+18$\to$17 & 42 & 5243 & 305 & 0 \\
+18$\to$17 & 1 & 5242 & 761 & 0 \\
+18$\to$17 & 7 & 5243 & 802 & 0 \\
+18$\to$17 & 123 & 5243 & 301 & 0 \\
+18$\to$17 & 2024 & 5241 & 688 & 2 \\
+\bottomrule\end{tabular}
 \end{table}
 
-\subsection{Cross-Dataset Generalization}
-Table~\ref{tab:cross} reports transfer in both directions. Despite near-perfect
-within-dataset scores, cross-dataset MCC at threshold 0.5 collapses (0.067 and 0.175 for
-CIC2017$\rightarrow$CIC2018) with attack recall near zero.
+In forward transfer, seed 42 recovered three attacks and lost nine. Seed 123 lost all 300 original detections. Reverse transfer recovered 301--802 attacks per seed and lost at most two. Adding these counts across seeds would count some flows repeatedly.
 
-\begin{table}[htbp]
-\centering
-\caption{Cross-dataset evaluation (direct transfer, threshold 0.5, mean over 5 seeds).}
-\label{tab:cross}
-\footnotesize
-\begin{tabular}{lllccccc}
-\toprule
-Model & Direction & Type & F1 & MCC & AUC & PR-AUC & Att.\ recall \\
-\midrule
-XGBoost & CIC2017 & Within & $0.986$ & $0.955$ & $0.999$ & --- & $0.939$ \\
-XGBoost & CIC2017$\rightarrow$CIC2018 & Cross & $0.665$ & $0.067$ & $0.779$ & $0.619$ & $0.013$ \\
-XGBoost & CIC2018$\rightarrow$CIC2017 & Cross & $0.759$ & $0.188$ & $0.684$ & $0.391$ & $0.119$ \\
-RF & CIC2017 & Within & $0.993$ & $0.979$ & $1.000$ & --- & $0.998$ \\
-RF & CIC2017$\rightarrow$CIC2018 & Cross & $0.687$ & $0.175$ & $0.573$ & $0.456$ & $0.056$ \\
-RF & CIC2018$\rightarrow$CIC2017 & Cross & $0.868$ & $0.574$ & $0.863$ & $0.676$ & $0.474$ \\
-\bottomrule
-\end{tabular}
-\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.99\linewidth]{p4_local_day.png}
+\caption{Two recovered attacks at seed 42. Bars show the five features with largest maximum absolute contribution across the two models for each matched flow. Positive values favor attack.}\end{figure}
+For forward flow \texttt{9753707950848202758}, the score rose from 0.35903 to 0.51239. The contribution of average backward segment size changed from $-0.74$ to $-0.48$, while the bias changed from $-2.290$ to $-2.298$. For reverse flow \texttt{17121528446057169142}, the score rose from 0.00028 to 0.52545. Minimum forward segment size contributed $-4.06$ before and $-2.71$ after retraining. Maximum backward packet length contributed $+3.35$ after retraining, and the bias moved from $-2.655$ to $-2.624$. Both final scores barely exceeded the threshold.
 
-\subsection{Weighted-F1 vs MCC Discrepancy}
-For CIC2017$\rightarrow$CIC2018, weighted-F1 stays high (0.665 and 0.687) while MCC collapses
-and attack recall is 0.013--0.056: the model passes ``accuracy'' by predicting the dominant
-benign class while barely detecting attacks. Figure~\ref{fig:f1mcc} contrasts the two
-metrics. Weighted-F1 and accuracy alone are therefore inadequate for cross-dataset IDS;
-MCC and per-class recall are mandatory.
+\section{Discussion}
+\subsection{Interpreting an apparent recovery}
+The forward XGB results distinguish three questions. Can scores rank attacks above benign flows? Does the selected threshold detect them at an acceptable false alarm rate? Does retraining preserve detections already made? For B0, AUC of 0.964 coexists with recall of 0.013. B1 increases recall at severe cost in false alarms. B3 can recover individual attacks while losing others. Reporting just one of these outcomes would change the apparent value of adaptation.
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.8\textwidth]{figure-p4/fig2_f1_vs_mcc.png}
-\caption{Weighted-F1 versus MCC, within-dataset against cross-dataset, for both models.
-Weighted-F1 follows the dominant benign class, whereas MCC exposes the failure to separate
-benign from attack across datasets.}
-\label{fig:f1mcc}
-\end{figure}
+The 2018 audit also changes the interpretation of cross-dataset failure. A detector can encounter a different attack family mix within its own benchmark, and deduplication can amplify that difference. The held-out panel measures a particular transition between recording days. It cannot isolate the effects of site, day or attack family.
 
-\subsection{Ranking vs Thresholding: Threshold Calibration}
-A key finding: cross-dataset failure is not of a single kind. For XGBoost
-CIC2017$\rightarrow$CIC2018, AUC remains 0.779 (well above the chance level of 0.5) even
-though MCC@0.5 is only 0.067; recalibrating the decision threshold on a small target subset
-raises MCC to 0.498 (Table~\ref{tab:thr}). The model can still rank attacks above benign,
-so much of the ``failure'' is a threshold artifact. By contrast, for Random Forest in the
-same direction AUC is only 0.573 (near chance), so calibration lifts MCC only to 0.403:
-here the failure is one of ranking, not merely thresholding.
+\subsection{From explanation to evidence}
+The reverse-direction discrepancy between false alarms and missed attacks explains why averaging signed contributions by class can be misleading. Ranking by absolute magnitude loses the direction of evidence altogether. The deletion experiment provides a separate check. SHAP-guided deletion improves over random removal in this panel, yet its advantage over gain is uncertain. Keeping only stable features also fails to recover reliable decisions. Attribution, distributional stability and transfer performance answer different questions.
 
-\begin{table}[htbp]
-\centering
-\caption{Effect of threshold calibration on the target (mean over 5 seeds).}
-\label{tab:thr}
-\footnotesize
-\begin{tabular}{llcc}
-\toprule
-Model & Direction & MCC@0.5 & MCC@calibrated \\
-\midrule
-XGBoost & CIC2017$\rightarrow$CIC2018 & $0.067$ & $0.498$ \\
-XGBoost & CIC2018$\rightarrow$CIC2017 & $0.188$ & $0.362$ \\
-RF & CIC2017$\rightarrow$CIC2018 & $0.175$ & $0.403$ \\
-RF & CIC2018$\rightarrow$CIC2017 & $0.574$ & $0.633$ \\
-\bottomrule
-\end{tabular}
-\end{table}
+The negative transfer comparison controls target-label count while letting the source change the training mixture. It does not distinguish source incompatibility from the effect of giving 50,000 source rows much more weight than 500 target rows. A target-only control is therefore important even when source training data are abundant.
 
-\subsection{Few-Shot Recovery}
-Adding only 1\% of target labels restores detection dramatically
-(Table~\ref{tab:fewshot}, Figure~\ref{fig:fewshot}): for CIC2017$\rightarrow$CIC2018, MCC
-rises from 0.067 to 0.663 (XGBoost) and from 0.175 to 0.871 (Random Forest); in the reverse
-direction, from 0.188 to 0.969 and from 0.574 to 0.967. Larger budgets (5\%, 10\%) yield
-diminishing gains. Recovery is consistent across both directions and both models, indicating
-low-cost domain adaptation is a general, practical route.
-
-\begin{table}[htbp]
-\centering
-\caption{Few-shot recovery: MCC per fraction of target labels (mean over 5 seeds).}
-\label{tab:fewshot}
-\footnotesize
-\begin{tabular}{llcccc}
-\toprule
-Model & Direction & 0\% & 1\% & 5\% & 10\% \\
-\midrule
-XGBoost & CIC2017$\rightarrow$CIC2018 & $0.067$ & $0.663$ & $0.738$ & $0.813$ \\
-XGBoost & CIC2018$\rightarrow$CIC2017 & $0.188$ & $0.969$ & $0.984$ & $0.986$ \\
-RF & CIC2017$\rightarrow$CIC2018 & $0.175$ & $0.871$ & $0.882$ & $0.884$ \\
-RF & CIC2018$\rightarrow$CIC2017 & $0.574$ & $0.967$ & $0.985$ & $0.989$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.8\textwidth]{figure-p4/fig3_fewshot.png}
-\caption{Few-shot recovery curves (MCC versus fraction of target labels added) for both
-models and both transfer directions. Even 1\% of target labels restores most achievable
-performance.}
-\label{fig:fewshot}
-\end{figure}
-
-\subsection{XGBoost versus Random Forest}
-Both models collapse at threshold 0.5 on CIC2017$\rightarrow$CIC2018 (MCC 0.067 and 0.175),
-so the collapse is not algorithm-specific (Table~\ref{tab:cmp}). They differ in the nature
-of failure: XGBoost preserves ranking ability better (AUC 0.779 vs 0.573) and thus benefits
-more from calibration (0.498 vs 0.403), whereas Random Forest transfers better in the
-reverse direction (MCC@0.5 0.574 vs 0.188). Few-shot repair is effective for both. We
-conclude the failure-then-repair pattern is algorithm-general, while the failure type
-(ranking vs thresholding) and the easier transfer direction are algorithm-dependent.
-
-\begin{table}[htbp]
-\centering
-\caption{XGBoost versus Random Forest summary (mean over 5 seeds).}
-\label{tab:cmp}
-\footnotesize
-\begin{tabular}{lcc}
-\toprule
-Metric & XGBoost & Random Forest \\
-\midrule
-Within CIC2017 MCC                       & $0.955$ & $0.979$ \\
-Cross CIC2017$\rightarrow$CIC2018 MCC@0.5 & $0.067$ & $0.175$ \\
-Cross CIC2017$\rightarrow$CIC2018 AUC     & $0.779$ & $0.573$ \\
-Cross MCC@calibrated                      & $0.498$ & $0.403$ \\
-Few-shot 1\% CIC2017$\rightarrow$CIC2018  & $0.663$ & $0.871$ \\
-Cross CIC2018$\rightarrow$CIC2017 MCC@0.5 & $0.188$ & $0.574$ \\
-Few-shot 1\% CIC2018$\rightarrow$CIC2017  & $0.969$ & $0.967$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Condition-Aware SHAP Feature Stability}
-Table~\ref{tab:shap} lists the top-5 SHAP features for failed and repaired models.
-Rankings are relatively stable between the two conditions (Spearman 0.721, $p=0.001$ for
-XGBoost; 0.723, $p=0.001$ for Random Forest), yet agreement \emph{between models} is low
-(Spearman 0.20, $p=0.56$ on the failed model). Figure~\ref{fig:shap} visualizes the
-rankings. The key message: ranking stability does not imply transferability --- the failed
-model (near-zero cross MCC) and the repaired model largely rely on the same features despite
-very different detection performance. SHAP must thus be read condition-aware and
-model-aware.
-
-\begin{table}[htbp]
-\centering
-\caption{Top-5 SHAP features (mean $|$SHAP$|$) per model and condition.}
-\label{tab:shap}
-\footnotesize
-\begin{tabular}{p{1.3cm}p{2.4cm}p{8.5cm}}
-\toprule
-Model & Condition & Top-5 features \\
-\midrule
-XGBoost & Failed (transfer) & min\_seg\_size\_forward; flow bytes/s; total backward packets; fwd packet length std; subflow fwd bytes \\
-XGBoost & Repaired (1\% few-shot) & min\_seg\_size\_forward; flow bytes/s; max packet length; fwd packet length std; fwd packet length max \\
-RF & Failed (transfer) & init\_win\_bytes\_forward; average packet size; init\_win\_bytes\_backward; min\_seg\_size\_forward; psh flag count \\
-RF & Repaired (1\% few-shot) & init\_win\_bytes\_forward; init\_win\_bytes\_backward; min\_seg\_size\_forward; average packet size; fwd header length \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.9\textwidth]{figure-p4/fig4_shap.png}
-\caption{Condition-aware SHAP feature importance (failed versus repaired model) for XGBoost
-and Random Forest. Feature-ranking stability across conditions does not translate into
-cross-dataset transferability.}
-\label{fig:shap}
-\end{figure}
-
-\subsection{Multi-Seed Confidence and Limitations}
-All headline numbers are means over 5 seeds $\{42,1,7,123,2024\}$ with 95\% $t$-intervals
-($\mathrm{df}=4$); for example within CIC2017 MCC is $0.955\,[0.940,0.970]$ (XGBoost) and
-$0.979\,[0.971,0.988]$ (RF), and cross CIC2017$\rightarrow$CIC2018 MCC@0.5 is
-$0.067\,[0.012,0.122]$. Limitations: (i) binary classification only; (ii) two datasets from
-a single extractor (CICFlowMeter), limiting generalization; (iii) each source file capped at
-100{,}000 rows; (iv) direct quantification of distribution shift (e.g., per-feature
-Wasserstein distance or domain-classifier accuracy) was not computed and is left to future
-work --- the indirect evidence is the sharp within-vs-cross contrast and the changed optimal
-threshold on the target; (v) XGBoost in the SHAP notebook uses an explicit
-\texttt{base\_score}=0.5 for interpretability-library compatibility, which does not affect
-performance metrics.
-
-\subsection{Comparison with Predecessor Work}
-This study is a direct continuation of the authors' earlier (unpublished) work that
-diagnosed cross-dataset generalization collapse. Table~\ref{tab:predecessor} makes the
-added value explicit.
-
-\begin{table}[htbp]
-\centering
-\caption{Position relative to the predecessor work.}
-\label{tab:predecessor}
-\footnotesize
-\begin{tabular}{p{3.2cm}p{4.3cm}p{4.3cm}}
-\toprule
-Aspect & Predecessor (JTIIK) & This work \\
-\midrule
-Feature alignment & 75-feature harmonization with \textbf{zero-fill} for missing features & \textbf{Name intersection} (76 features), no zero-fill \\
-Model & Random Forest (reference) & XGBoost \emph{and} Random Forest (identical protocol) \\
-Cross MCC@0.5 (2017$\rightarrow$2018) & \textbf{0.00 across all 10 partitions} (attack recall 0) & 0.067 (XGB) / 0.175 (RF) --- collapsed but not absolute zero \\
-Cross-dataset AUC & $\approx 0.46$ mean ($\approx$ chance) & 0.779 (XGB) --- above chance \\
-Failure type & Read purely as distribution shift & \textbf{Separated}: ranking vs thresholding \\
-Repair & None (stops at diagnosis) & \textbf{Threshold calibration + 1\% few-shot} (MCC up to 0.66--0.99) \\
-Transfer direction & One-way (2017$\rightarrow$2018) & \textbf{Bidirectional} (2017$\leftrightarrow$2018) \\
-SHAP & Computed on the failed model only & \textbf{Condition-aware} (failed vs repaired) and cross-model \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The most striking numeric difference---MCC of 0.00 with chance-level AUC in the predecessor
-versus small-but-positive MCC with AUC 0.779 here---most likely stems from the
-feature-alignment strategy. Zero-filling missing features in the predecessor injects
-constant columns that can distort the decision boundary and mask the model's ranking
-ability; the pure name-intersection approach here avoids that artifact, revealing that part
-of the ``failure'' is in fact a thresholding problem that can be repaired. This work thus
-does not merely reproduce the predecessor's finding but corrects its interpretation and
-completes the recovery path that the predecessor only suggested as future work.
+\subsection{Scope and limitations}
+Consistent with generalization concerns \cite{layeghygen,verkerken}, even within-dataset tests can fail across recording days. Stable attribution rankings can accompany poor detection. Error-specific signs and retraining controls complement distribution alignment \cite{sun} and model interpretation \cite{molnar}. Our two tree models leave alternatives such as LightGBM \cite{ke} untested. A shared extractor family limits extrapolation to other representations such as UNSW-NB15 \cite{husain,moustafa15,moustafa16}. Recording day, class prevalence, capture conditions and attack family remain confounded. The extreme 2018 results warrant day- and family-specific audits before deployment. Post-adaptation explanations cover B3 at 500 labels only.
 
 \section{Conclusion}
-We diagnosed and repaired cross-dataset generalization failure for NIDS on a leakage-free
-pipeline without semantic feature mapping, using CIC-IDS2017 (reference) and CSE-CIC-IDS2018
-(target). Reference models reach high within-dataset performance (MCC 0.955 and 0.979) but
-collapse under direct transfer (MCC@0.5 of 0.067 and 0.175, near-zero attack recall). Unlike
-prior work, we separate ranking failure from thresholding failure --- threshold calibration
-lifts XGBoost MCC to 0.498 (AUC 0.779) but Random Forest only to 0.403 (AUC 0.573) --- and we
-repair detection with minimal few-shot calibration, where 1\% of target labels raises MCC to
-0.663--0.969 depending on model and direction. Condition-aware SHAP (Spearman 0.72 between
-failed and repaired, but only 0.20 between models) shows feature-ranking stability does not
-guarantee transferability. Future work: quantifying distribution shift, heavier shift
-scenarios (e.g., CIC-DDoS2019), multi-class classification, and live-traffic validation.
+Five findings follow from these panels. First, a high AUC did not ensure detection at the operating threshold. Second, generalization failed even between days of the same 2018 dataset, where the raw-label audit confirmed the implemented class mapping. Third, global summaries concealed opposite signed contributions for false alarms and missed attacks. Fourth, high SHAP importance and low distribution shift did not reliably identify transferable feature subsets. Fifth, adding source data at 500 target labels reduced reverse-transfer MCC by 0.374 for XGB and 0.244 for RF.
 
-\section*{Acknowledgements}
-The authors thank Politeknik Elektronika Negeri Surabaya (PENS) for support, and the AWS
-partner for the cloud computing resources used in these experiments.
+These results support a diagnostic use of explanations. Comparing signed contributions on the same flows makes changes in individual decisions traceable. Controlled deletion and target-only comparisons then test whether those changes yield a useful detector. Generalizing these findings requires additional recording periods with broader representation of attack families.
 
+\section*{Data and code availability}
+The original data are distributed by the Canadian Institute for Cybersecurity through its dataset pages for CIC-IDS2017 (\url{https://www.unb.ca/cic/datasets/ids-2017.html}), CSE-CIC-IDS2018 (\url{https://www.unb.ca/cic/datasets/ids-2018.html}) and CIC-DDoS2019 (\url{https://www.unb.ca/cic/datasets/ddos-2019.html}). The analysis uses the files listed in the input manifest. Raw traffic files are not included in the analysis materials.
+
+The local replication materials comprise the notebook, Python scripts, column aliases, input manifest, schema, per-seed metrics and preprocessing audits described in the reproducibility appendix. No public archive identifier is provided for the code or derived results in this version.
+% Before submission, replace the last sentence with the actual repository DOI or author-approved access arrangements.
+
+\section*{Acknowledgments}
+The authors thank Politeknik Elektronika Negeri Surabaya and the AWS partners who supported the initial research infrastructure.
+
+\clearpage
+\appendix
+\section{Label budgets and paired comparisons}
+\begin{table}[!htbp]\centering\small
+\caption{Mean MCC and individual 95\% interval half-widths at equal target-label budgets.}\label{tab:adapt}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+Direction & Model & Labels & B1 & B2 & B3 & B4 \\ \midrule
+17$\to$18 & XGB & 50 & -0.045 $\pm$ 0.063 & 0.022 $\pm$ 0.081 & 0.099 $\pm$ 0.109 & 0.424 $\pm$ 0.614 \\
+17$\to$18 & XGB & 250 & -0.007 $\pm$ 0.247 & -0.722 $\pm$ 0.521 & 0.140 $\pm$ 0.107 & 0.145 $\pm$ 0.171 \\
+17$\to$18 & XGB & 500 & 0.009 $\pm$ 0.237 & -0.930 $\pm$ 0.002 & 0.046 $\pm$ 0.106 & 0.630 $\pm$ 0.566 \\
+17$\to$18 & XGB & 2500 & -0.057 $\pm$ 0.047 & -0.225 $\pm$ 0.488 & 0.081 $\pm$ 0.020 & -0.049 $\pm$ 0.558 \\
+17$\to$18 & XGB & 5000 & -0.047 $\pm$ 0.036 & -0.415 $\pm$ 0.609 & -0.391 $\pm$ 0.383 & -0.116 $\pm$ 0.258 \\
+17$\to$18 & RF & 50 & 0.387 $\pm$ 0.419 & 0.027 $\pm$ 0.076 & 0.073 $\pm$ 0.002 & 0.161 $\pm$ 0.207 \\
+17$\to$18 & RF & 250 & 0.490 $\pm$ 0.253 & 0.007 $\pm$ 0.013 & 0.072 $\pm$ 0.001 & 0.113 $\pm$ 0.132 \\
+17$\to$18 & RF & 500 & 0.458 $\pm$ 0.260 & -0.222 $\pm$ 0.429 & 0.073 $\pm$ 0.002 & 0.167 $\pm$ 0.096 \\
+17$\to$18 & RF & 2500 & 0.465 $\pm$ 0.255 & -0.401 $\pm$ 0.402 & 0.073 $\pm$ 0.002 & 0.089 $\pm$ 0.030 \\
+17$\to$18 & RF & 5000 & 0.458 $\pm$ 0.260 & -0.490 $\pm$ 0.563 & 0.072 $\pm$ 0.001 & 0.127 $\pm$ 0.143 \\
+\midrule
+18$\to$17 & XGB & 50 & -0.126 $\pm$ 0.162 & 0.101 $\pm$ 0.266 & -0.086 $\pm$ 0.049 & -0.069 $\pm$ 0.053 \\
+18$\to$17 & XGB & 250 & -0.065 $\pm$ 0.037 & 0.553 $\pm$ 0.244 & 0.153 $\pm$ 0.223 & 0.028 $\pm$ 0.119 \\
+18$\to$17 & XGB & 500 & -0.065 $\pm$ 0.037 & 0.623 $\pm$ 0.179 & 0.249 $\pm$ 0.103 & 0.175 $\pm$ 0.219 \\
+18$\to$17 & XGB & 2500 & -0.050 $\pm$ 0.013 & 0.701 $\pm$ 0.009 & 0.470 $\pm$ 0.255 & 0.393 $\pm$ 0.202 \\
+18$\to$17 & XGB & 5000 & -0.064 $\pm$ 0.038 & 0.704 $\pm$ 0.002 & 0.332 $\pm$ 0.010 & 0.308 $\pm$ 0.022 \\
+18$\to$17 & RF & 50 & -0.133 $\pm$ 0.082 & 0.345 $\pm$ 0.236 & 0.025 $\pm$ 0.098 & 0.006 $\pm$ 0.023 \\
+18$\to$17 & RF & 250 & -0.104 $\pm$ 0.049 & 0.599 $\pm$ 0.195 & 0.319 $\pm$ 0.022 & 0.147 $\pm$ 0.333 \\
+18$\to$17 & RF & 500 & -0.075 $\pm$ 0.077 & 0.663 $\pm$ 0.049 & 0.419 $\pm$ 0.093 & 0.201 $\pm$ 0.372 \\
+18$\to$17 & RF & 2500 & -0.099 $\pm$ 0.051 & 0.706 $\pm$ 0.003 & 0.708 $\pm$ 0.005 & 0.705 $\pm$ 0.006 \\
+18$\to$17 & RF & 5000 & -0.099 $\pm$ 0.051 & 0.708 $\pm$ 0.002 & 0.709 $\pm$ 0.002 & 0.700 $\pm$ 0.022 \\
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]\centering\small
+\caption{Paired adaptation contrasts at 500 labels. Differences use unrounded seed results.}\label{tab:budget}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Direction & Model & Contrast & $\Delta$ MCC $\pm h$ & $d_z$ & Holm $p$ \\ \midrule
+17$\to$18 & XGB & B1 $-$ B0 & -0.047 $\pm$ 0.280 & -0.21 & 0.8352 \\
+17$\to$18 & XGB & B3 $-$ B2 & 0.977 $\pm$ 0.107 & 11.34 & 0.0001726 \\
+17$\to$18 & XGB & B4 $-$ B3 & 0.583 $\pm$ 0.534 & 1.36 & 0.2322 \\
+17$\to$18 & RF & B1 $-$ B0 & 0.385 $\pm$ 0.259 & 1.85 & 0.1163 \\
+17$\to$18 & RF & B3 $-$ B2 & 0.295 $\pm$ 0.431 & 0.85 & 0.5212 \\
+17$\to$18 & RF & B4 $-$ B3 & 0.094 $\pm$ 0.096 & 1.22 & 0.2627 \\
+\midrule
+18$\to$17 & XGB & B1 $-$ B0 & 0.144 $\pm$ 0.042 & 4.23 & 0.007679 \\
+18$\to$17 & XGB & B3 $-$ B2 & -0.374 $\pm$ 0.151 & -3.07 & 0.0236 \\
+18$\to$17 & XGB & B4 $-$ B3 & -0.074 $\pm$ 0.228 & -0.40 & 0.8352 \\
+18$\to$17 & RF & B1 $-$ B0 & -0.084 $\pm$ 0.063 & -1.64 & 0.15 \\
+18$\to$17 & RF & B3 $-$ B2 & -0.244 $\pm$ 0.109 & -2.78 & 0.03058 \\
+18$\to$17 & RF & B4 $-$ B3 & -0.218 $\pm$ 0.422 & -0.64 & 0.6733 \\
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]\centering\small
+\caption{Paired feature contrasts at matched dimensions.}\label{tab:features}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Direction & $k$ & Contrast & $\Delta$ MCC $\pm h$ & $d_z$ & Holm $p$ \\ \midrule
+17$\to$18 & 5 & F2 $-$ F1 & -0.021 $\pm$ 0.053 & -0.48 & 1 \\
+17$\to$18 & 5 & F4 $-$ F5 & -0.005 $\pm$ 0.065 & -0.10 & 1 \\
+17$\to$18 & 10 & F2 $-$ F1 & -0.134 $\pm$ 0.043 & -3.84 & 0.01214 \\
+17$\to$18 & 10 & F4 $-$ F5 & -0.014 $\pm$ 0.077 & -0.23 & 1 \\
+17$\to$18 & 20 & F2 $-$ F1 & -0.012 $\pm$ 0.130 & -0.11 & 1 \\
+17$\to$18 & 20 & F4 $-$ F5 & -0.054 $\pm$ 0.120 & -0.56 & 1 \\
+\midrule
+18$\to$17 & 5 & F2 $-$ F1 & 0.101 $\pm$ 0.137 & 0.91 & 1 \\
+18$\to$17 & 5 & F4 $-$ F5 & 0.019 $\pm$ 0.139 & 0.17 & 1 \\
+18$\to$17 & 10 & F2 $-$ F1 & 0.014 $\pm$ 0.046 & 0.38 & 1 \\
+18$\to$17 & 10 & F4 $-$ F5 & -0.028 $\pm$ 0.221 & -0.16 & 1 \\
+18$\to$17 & 20 & F2 $-$ F1 & 0.037 $\pm$ 0.100 & 0.46 & 1 \\
+18$\to$17 & 20 & F4 $-$ F5 & -0.022 $\pm$ 0.052 & -0.53 & 1 \\
+\bottomrule\end{tabular}
+\end{table}
+
+Large standardized effects can reflect low between-seed variance. Individual intervals can extend beyond metric bounds. With five seeds on one split, these comparisons are exploratory.
+
+\section{Supplementary audit of the February 16 panel}\label{app:trace}
+We replayed preprocessing from the source CSV using seed 2404 and the original file order. One repeated header was excluded from 1,048,575 input records. The reconstruction reproduced all 20,000 final identifiers in order and all binary labels. Counts below describe retained benchmark rows, not independent network events.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Stage & Benign & Hulk & SlowHTTPTest & Total\\\midrule
+Valid input & 446772 & 461912 & 139890 & 1048574\\
+Per-file sample & 25472 & 26469 & 8059 & 60000\\
+Unique within sample & 25472 & 19152 & 45 & 44669\\
+After earlier-panel exclusion & 25472 & 19152 & 10 & 44634\\
+Final cap & 10674 & 9321 & 5 & 20000\\\bottomrule
+\end{tabular}
+\end{center}
+
+Within-sample deduplication removed 8,014 of 8,059 sampled SlowHTTPTest rows. No predictor hash in the sample mapped to multiple family labels within that day. In contrast, all 35 cross-panel matches had different family names across days. Matching uses the 76 pre-imputation float32 predictors without labels or identifiers. Shared hashes indicate indistinguishability under this representation, not proof that the original sessions were identical. The final cap selected the first 20,000 survivors by random priority without family quotas. Consequently the aggregate test metrics describe a Hulk-dominated panel.
+
+\section{Reproducibility}
+The local workflow uses Python 3.14.0, NumPy 2.5.1, pandas 3.0.3, SciPy 1.18.0, scikit-learn 1.9.0, XGBoost 3.3.0 and Matplotlib 3.11.0. The accompanying \texttt{notebook4/paper4.ipynb} regenerates the figures and tables from per-seed files. The full workflow also prepares the panels and retrains the models. The supplementary script \texttt{p4\_attrition.py} reproduces the stage counts and overlap breakdown. The audit script reconstructs the retained 2018 families from raw files. Random deletion uses NumPy generators initialized by source year code, training seed and the constant 204. The diagnostics script summarizes the 120 deletion fits and the B4 calibration subsets. The output directory \texttt{out\_p4} contains the file manifest, feature schema, overlap audit, confusion counts, paired contrasts, feature rankings, seed-pair correlations and matched local attributions.
+\clearpage
 \begin{thebibliography}{99}
 \bibitem{sharafaldin} I.~Sharafaldin, A.~H.~Lashkari, and A.~A.~Ghorbani, ``Toward generating a new intrusion detection dataset and intrusion traffic characterization,'' \emph{Proc. 4th ICISSP}, pp.~108--116, 2018.
 \bibitem{buczak} A.~L.~Buczak and E.~Guven, ``A survey of data mining and machine learning methods for cyber security intrusion detection,'' \emph{IEEE Commun. Surveys Tuts.}, 18(2), pp.~1153--1176, 2016.
 \bibitem{shone} N.~Shone, T.~N.~Ngoc, V.~D.~Phai, and Q.~Shi, ``A deep learning approach to network intrusion detection,'' \emph{IEEE Trans. Emerg. Topics Comput. Intell.}, 2(1), pp.~41--50, 2018.
-\bibitem{wu} Z.~Wu, H.~Zhang, P.~Wang, and Z.~Sun, ``RTIDS: A robust transformer-based approach for intrusion detection system,'' \emph{IEEE Access}, 10, pp.~64375--64387, 2022.
 \bibitem{dhooge} L.~D'Hooge, T.~Wauters, B.~Volckaert, and F.~De~Turck, ``Inter-dataset generalization strength of supervised machine learning methods for intrusion detection,'' \emph{J. Inf. Secur. Appl.}, 54, 102564, 2020.
-\bibitem{cantone} M.~Cantone, C.~Marrocco, and A.~Bria, ``Machine learning in network intrusion detection: A cross-dataset generalization study,'' \emph{IEEE Access}, 12, pp.~144491--144509, 2024.
+\bibitem{cantone} M.~Cantone, C.~Marrocco, and A.~Bria, ``Machine learning in network intrusion detection: A cross-dataset generalization study,'' \emph{IEEE Access}, 12, pp.~144489--144508, 2024.
 \bibitem{layeghygen} S.~Layeghy and M.~Portmann, ``On generalisability of machine learning-based network intrusion detection systems,'' \emph{Comput. Electr. Eng.}, 108, 108692, 2023.
 \bibitem{kheddar} H.~Kheddar, Y.~Himeur, and A.~I.~Awad, ``Deep transfer learning applications in intrusion detection systems: A comprehensive review,'' \emph{arXiv:2304.10550}, 2023.
 \bibitem{engelen} G.~Engelen, V.~Rimmer, and W.~Joosen, ``Troubleshooting an intrusion detection dataset: The CICIDS2017 case study,'' \emph{Proc. IEEE SPW}, pp.~7--12, 2021.
 \bibitem{rosay} A.~Rosay, E.~Cheval, F.~Carlier, and P.~Leroux, ``Network intrusion detection: A comprehensive analysis of CIC-IDS2017,'' \emph{Proc. 8th ICISSP}, pp.~25--36, 2022.
-\bibitem{lanvin} M.~Lanvin, P.-F.~Gimenez, Y.~Han, F.~Majorczyk, L.~M\'e, and \'E.~Totel, ``Errors in the CICIDS2017 dataset and the significant differences in detection performances it makes,'' \emph{Proc. CRiSIS}, pp.~18--33, 2022.
-\bibitem{liu} L.~Liu, G.~Engelen, T.~Lynar, D.~Essam, and W.~Joosen, ``Error prevalence in NIDS datasets: A case study on CIC-IDS-2017 and CSE-CIC-IDS-2018,'' \emph{Proc. IEEE CNS}, pp.~254--262, 2022.
+\bibitem{lanvin} M.~Lanvin, P.-F.~Gimenez, Y.~Han, F.~Majorczyk, L.~M\'e, and \'E.~Totel, ``Errors in the CICIDS2017 dataset and the significant differences in detection performances it makes,'' \emph{Proc. CRiSIS}, 2023, doi: 10.1007/978-3-031-31108-6\_2.
+\bibitem{liu} L.~Liu, G.~Engelen, T.~Lynar, D.~Essam, W.~Joosen, and L.~Desmet, ``Error prevalence in NIDS datasets: A case study on CIC-IDS-2017 and CSE-CIC-IDS-2018,'' \emph{Proc. IEEE CNS}, pp.~254--263, 2022.
 \bibitem{catillo} M.~Catillo, A.~Pecchia, and U.~Villano, ``Machine learning on public intrusion datasets: Academic hype or concrete advances in NIDS?,'' \emph{Proc. IEEE/IFIP DSN-S}, pp.~132--136, 2023.
 \bibitem{layeghy} S.~Layeghy, M.~Gallagher, and M.~Portmann, ``Benchmarking the benchmark---Comparing synthetic and real-world network IDS datasets,'' \emph{J. Inf. Secur. Appl.}, 80, 103689, 2024.
 \bibitem{lundberg} S.~M.~Lundberg and S.-I.~Lee, ``A unified approach to interpreting model predictions,'' \emph{NeurIPS}, 30, pp.~4765--4774, 2017.
 \bibitem{ribeiro} M.~T.~Ribeiro, S.~Singh, and C.~Guestrin, ```Why should I trust you?': Explaining the predictions of any classifier,'' \emph{Proc. 22nd ACM SIGKDD}, pp.~1135--1144, 2016.
-\bibitem{arreche} O.~Arreche, T.~R.~Guntur, J.~W.~Roberts, and M.~Abdallah, ``XAI-IDS: Toward an explainable AI framework for network intrusion detection systems,'' \emph{Applied Sciences}, 14(10), 4170, 2024.
-\bibitem{gaspar} D.~Gaspar, P.~Silva, and C.~Silva, ``Explainable AI for intrusion detection systems: LIME and SHAP applicability on multi-layer perceptron,'' \emph{IEEE Access}, 12, pp.~30164--30175, 2024.
-\bibitem{wang} H.~Wang, J.~Li, and Y.~Zhang, ``Explainable deep learning for network intrusion detection using SHAP,'' \emph{Computers and Security}, 138, 103651, 2024.
-\bibitem{mohale} V.~Z.~Mohale and I.~C.~Obagbuwa, ``A systematic review of explainable artificial intelligence in intrusion detection systems,'' \emph{Frontiers in AI}, 8, 1526221, 2025.
-\bibitem{alabbaadi} A.~Alabbaadi and F.~Bajaber, ``IDS over IoT data streams using explainable AI,'' \emph{Sensors}, 25(3), 847, 2025.
-\bibitem{layeghydi} S.~Layeghy, M.~Baktash, and M.~Portmann, ``DI-NIDS: Domain invariant network intrusion detection system,'' \emph{Knowledge-Based Systems}, 273, 110626, 2023.
+\bibitem{arreche} O.~Arreche, T.~Guntur, and M.~Abdallah, ``XAI-IDS: Toward proposing an explainable artificial intelligence framework for enhancing network intrusion detection systems,'' \emph{Applied Sciences}, 14(10), 4170, 2024.
+\bibitem{gaspar} D.~Gaspar, P.~Silva, and C.~Silva, ``Explainable AI for intrusion detection systems: LIME and SHAP applicability on multi-layer perceptron,'' \emph{IEEE Access}, 12, 2024, doi: 10.1109/ACCESS.2024.3368377.
+\bibitem{mohale} V.~Z.~Mohale and I.~C.~Obagbuwa, ``A systematic review on the integration of explainable artificial intelligence in intrusion detection systems to enhancing transparency and interpretability in cybersecurity,'' \emph{Frontiers in AI}, 8, 1526221, 2025.
+\bibitem{alabbaadi} A.~Alabbadi and F.~Bajaber, ``An intrusion detection system over the IoT data streams using eXplainable artificial intelligence (XAI),'' \emph{Sensors}, 25(3), 847, 2025.
+\bibitem{layeghydi} S.~Layeghy, M.~Baktashmotlagh, and M.~Portmann, ``DI-NIDS: Domain invariant network intrusion detection system,'' \emph{Knowledge-Based Systems}, 273, 110626, 2023.
 \bibitem{sarhan} M.~Sarhan, S.~Layeghy, and M.~Portmann, ``Towards a standard feature set for network intrusion detection system datasets,'' \emph{Mobile Netw. Appl.}, 27(1), pp.~357--370, 2022.
+\bibitem{aggul} B.~Aggul, Reliability diagnostics for post-hoc explanations in network intrusion detection: a SHAP--LIME agreement study, \emph{Frontiers in Big Data}, 9, 1934235, 2026. doi: 10.3389/fdata.2026.1934235.
+\bibitem{jeon} S.~Jeon and A.~Kim, A label-efficient adaptive retraining framework for network intrusion detection under streaming arrival bias, \emph{Electronics}, 15(17), 3812, 2026. doi: 10.3390/electronics15173812.
+\bibitem{ddos19} I.~Sharafaldin, A.~H. Lashkari, S.~Hakak and A.~A. Ghorbani, Developing realistic distributed denial of service (DDoS) attack dataset and taxonomy, \emph{IEEE ICCST}, 2019. \url{https://www.unb.ca/cic/datasets/ddos-2019.html}
 \bibitem{chawla} N.~V.~Chawla, K.~W.~Bowyer, L.~O.~Hall, and W.~P.~Kegelmeyer, ``SMOTE: Synthetic minority over-sampling technique,'' \emph{J. Artif. Intell. Res.}, 16, pp.~321--357, 2002.
 \bibitem{pedregosa} F.~Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \emph{J. Mach. Learn. Res.}, 12, pp.~2825--2830, 2011.
 \bibitem{breiman} L.~Breiman, ``Random forests,'' \emph{Machine Learning}, 45(1), pp.~5--32, 2001.
 \bibitem{chen} T.~Chen and C.~Guestrin, ``XGBoost: A scalable tree boosting system,'' \emph{Proc. 22nd ACM SIGKDD}, pp.~785--794, 2016.
-\bibitem{ke} G.~Ke, Q.~Meng, T.~Finley, T.~Wang, W.~Chen, W.~Ma, Q.~Ye, and T.-Y.~Liu, ``LightGBM: A highly efficient gradient boosting decision tree,'' \emph{NeurIPS}, 30, pp.~3146--3154, 2017.
-\bibitem{husain} A.~Husain, A.~Salem, C.~Jim, and G.~Dimitoglou, ``Development of an efficient network intrusion detection model using XGBoost on the UNSW-NB15 dataset,'' \emph{Proc. IEEE ISSPIT}, pp.~1--7, 2019.
-\bibitem{moustafa15} N.~Moustafa and J.~Slay, ``UNSW-NB15: A comprehensive data set for network intrusion detection systems,'' \emph{Proc. MilCIS}, pp.~1--6, 2015.
-\bibitem{moustafa16} N.~Moustafa and J.~Slay, ``The evaluation of network anomaly detection systems: Statistical analysis of the UNSW-NB15 data set and the comparison with the KDD99 data set,'' \emph{Inf. Secur. J.}, 25(1--3), pp.~18--31, 2016.
+\bibitem{tree} S.~M. Lundberg et al., From local explanations to global understanding with explainable AI for trees, \emph{Nature Machine Intelligence}, 2, pp.~56--67, 2020.
 \bibitem{chicco} D.~Chicco and G.~Jurman, ``The advantages of the Matthews correlation coefficient (MCC) over F1 score and accuracy in binary classification evaluation,'' \emph{BMC Genomics}, 21(1), 6, 2020.
 \bibitem{verkerken} M.~Verkerken, L.~D'Hooge, T.~Wauters, B.~Volckaert, and F.~De~Turck, ``Towards model generalization for intrusion detection: Unsupervised machine learning techniques,'' \emph{J. Netw. Syst. Manage.}, 30(1), pp.~1--25, 2022.
 \bibitem{sun} B.~Sun and K.~Saenko, ``Deep CORAL: Correlation alignment for deep domain adaptation,'' \emph{Proc. ECCV Workshops}, pp.~443--450, 2016.
 \bibitem{molnar} C.~Molnar, \emph{Interpretable Machine Learning: A Guide for Making Black Box Models Explainable}, 2nd ed., 2022.
+\bibitem{ke} G.~Ke, Q.~Meng, T.~Finley, T.~Wang, W.~Chen, W.~Ma, Q.~Ye, and T.-Y.~Liu, ``LightGBM: A highly efficient gradient boosting decision tree,'' \emph{NeurIPS}, 30, pp.~3146--3154, 2017.
+\bibitem{husain} A.~Husain, A.~Salem, C.~Jim, and G.~Dimitoglou, ``Development of an efficient network intrusion detection model using extreme gradient boosting (XGBoost) on the UNSW-NB15 dataset,'' \emph{Proc. IEEE ISSPIT}, pp.~1--7, 2019.
+\bibitem{moustafa15} N.~Moustafa and J.~Slay, ``UNSW-NB15: A comprehensive data set for network intrusion detection systems,'' \emph{Proc. MilCIS}, pp.~1--6, 2015.
+\bibitem{moustafa16} N.~Moustafa and J.~Slay, ``The evaluation of network anomaly detection systems: Statistical analysis of the UNSW-NB15 data set and the comparison with the KDD99 data set,'' \emph{Inf. Secur. J.}, 25(1--3), pp.~18--31, 2016.
 \end{thebibliography}
 
 \end{document}

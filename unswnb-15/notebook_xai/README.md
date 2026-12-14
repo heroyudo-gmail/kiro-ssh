@@ -1,5 +1,26 @@
 # notebook_xai — Eksperimen Paper 4 (XAI untuk NIDS)
 
+## Replikasi lokal untuk paper4-xai.md
+
+Skrip aktif dan [notebook Paper 4](../notebook4/paper4.ipynb) kini berada di [notebook4](../notebook4/README.md). Jalankan perintah berikut dari sana. Lokasi local_data/ dan notebook 01 tetap di notebook_xai.
+
+Gunakan Python 3.14, NumPy 2.5.1, pandas 3.0.3, SciPy 1.18.0, scikit-learn 1.9.0, XGBoost 3.3.0 dan Matplotlib. Dari folder ini jalankan secara berurutan
+
+```powershell
+python p4_prepare.py
+python p4_experiment.py
+python p4_report.py
+python p4_local.py
+```
+
+Simpan MachineLearningCSV.zip di local_data/. Skrip membaca kamus ALIAS dari notebook 01 tanpa mengeksekusinya. Berkas 2018 dan 2019 dibaca dari ../../CICDDoS2018/data dan ../../CICDDoS2019/data/CIC-DDoS2019-Dataset/03-11. Daftar berkas ada di ../out_p4/files.csv. Proses menulis ulang panel lokal, hasil per arah dan seed di ../out_p4, serta grafik p4_budget_day.png di ../figure-p4. Tabel untuk Markdown ada di tables.json. Periksa narasi secara manual jika input berubah.
+
+Kolom source_year menunjukkan tahun sumber. Untuk B5, tahun pelatihan adalah tahun target. Pada metrics.csv, external selalu menguji data 2019. Pada attr.csv, total adalah ukuran kelompok penuh dan n adalah ukuran sampel SHAP. Kolom id di local.csv merupakan hash, baca sebagai teks. Prediksi dan SHAP pada sampel uji hanya digunakan untuk evaluasi.
+
+## Arsip eksperimen SageMaker
+
+Bagian berikut mendokumentasikan eksperimen lama. Notebook 02 memakai sebagian set uji untuk memilih ambang lalu mengevaluasi seluruh set tersebut. Jangan gunakan hasil kalibrasinya untuk naskah revisi. Notebook 01–05 dan gambar lama dipertahankan demi keterlacakan.
+
 Eksperimen pendukung `paper4-xai.md`. **Tanpa Semantic Feature Mapping.**
 Lintas-dataset: **CIC-IDS2017 (referensi/latih) → CSE-CIC-IDS2018 (target transfer)**,
 keduanya CICFlowMeter. Arah utama **2017 → 2018** (replikasi langsung paper referensi JTIIK);

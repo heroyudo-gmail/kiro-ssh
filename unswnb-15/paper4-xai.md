@@ -1,98 +1,29 @@
-<!-- ============================================================
-PAPER 4 - XAI untuk NIDS (versi kerangka / draft Bahasa Indonesia)
-Format & urutan mengikuti jurnal JICTRA.
-STATUS: ANGKA TERISI dari hasil eksperimen notebook `notebook_xai/` (01-03) di
-        AWS SageMaker, data CIC-IDS2017 (MachineLearningCSV, mentah) -> CSE-CIC-IDS2018.
-        Semua angka nyata (bukan dikarang). Teks naratif boleh dirapikan lebih lanjut.
-Prinsip: tanpa Semantic Feature Mapping (SFM). Semua angka harus jujur
-        dari eksperimen nyata.
-Dataset: CIC-IDS2017 (referensi/latih) -> CSE-CIC-IDS2018 (target transfer),
-        keduanya CICFlowMeter. Arah utama 2017 -> 2018 (replikasi langsung paper
-        referensi JTIIK); arah balik 2018 -> 2017 dihitung sebagai penguat.
-Komputasi: seluruh notebook dieksekusi di AWS SageMaker (lihat notebook_xai/ & aws_xai/).
-============================================================ -->
+# Diagnosis Kegagalan Generalisasi Deteksi Intrusi Lintas Dataset dengan SHAP dan Analisis Pergeseran Distribusi
 
-# Explainable AI untuk Network Intrusion Detection System: Diagnosis dan Pemulihan Kegagalan Generalisasi Lintas-Dataset pada Pipeline Bebas-Kebocoran
-
-> Catatan draft: judul dapat diringkas. Alternatif:
-> "Mengurai Kegagalan Generalisasi NIDS Lintas-Dataset: Pipeline Bebas-Kebocoran,
-> Kalibrasi Ambang, dan Interpretasi SHAP yang Sadar-Kondisi".
-
-**Penulis Pertama¹, Penulis Kedua², Penulis Ketiga³**
-¹²³ Departemen Teknik Informatika dan Komputer, Politeknik Elektronika Negeri Surabaya (PENS), Surabaya, Indonesia
-Email: penulis1@pens.ac.id; penulis2@pens.ac.id; penulis3@pens.ac.id
-*Penulis Korespondensi
-
----
+<!-- Lengkapi nama penulis dan kontak korespondensi sebelum pengiriman. -->
+Politeknik Elektronika Negeri Surabaya (PENS), Surabaya, Indonesia
 
 ## Abstrak
 
-<!-- Target JICTRA: 100-200 kata, satu paragraf, Bahasa Indonesia. -->
+Detektor intrusi dengan kualitas pemeringkatan tinggi masih dapat melewatkan hampir semua serangan. Kami menguji bagaimana pergeseran distribusi dan atribusi fitur membantu membedakan masalah pemeringkatan, ambang keputusan, dan transfer data latih. XGBoost dan Random Forest dievaluasi dua arah antara CIC-IDS2017 dan CSE-CIC-IDS2018 dengan pemisahan hari, lima seed, dan pengujian eksternal pada dua berkas CIC-DDoS2019. Kami membandingkan enam strategi akses label serta enam strategi fitur dan melacak perubahan atribusi TreeSHAP pada aliran yang sama. Dari 2017 ke 2018, XGBoost mencapai ROC-AUC 0,964 tetapi hanya mendeteksi 1,3% serangan pada ambang 0,5. Arah sebaliknya menghasilkan ROC-AUC 0,386. Pada arah kedua, pelatihan XGBoost hanya dengan 500 label target menghasilkan MCC 0,623 dibandingkan 0,249 saat data sumber disertakan. Atribusi ukuran segmen minimum arah maju berlawanan tanda pada alarm palsu dan serangan yang terlewat. Kombinasi peringkat SHAP dan jarak Wasserstein belum mengungguli seleksi acak secara konsisten. Hasil ini mendukung penggunaan atribusi untuk menelusuri kesalahan, dengan manfaat seleksi fitur dan adaptasi yang bergantung pada domain dan hari pengujian.
 
-Sistem deteksi intrusi jaringan (NIDS) berbasis pembelajaran mesin kerap menunjukkan
-performa nyaris sempurna pada evaluasi within-dataset, namun runtuh ketika diuji pada
-dataset dengan distribusi dan komposisi serangan berbeda. Penelitian ini menyajikan
-diagnosis dan pemulihan kegagalan generalisasi lintas-dataset menggunakan pipeline
-bebas-kebocoran pada CIC-IDS2017 sebagai dataset referensi dan CSE-CIC-IDS2018 sebagai
-dataset target, keduanya diekstraksi dengan CICFlowMeter. Dua model dibandingkan, XGBoost
-dan Random Forest, dilatih hanya pada data referensi lalu ditransfer ke target tanpa
-pelatihan ulang. Pada evaluasi within-dataset, kedua model mencapai performa tinggi (XGBoost MCC 0,955,
-F1 0,986, AUC-ROC 0,999; Random Forest MCC 0,979, F1 0,993, AUC-ROC 1,000). Pada
-evaluasi lintas-dataset CIC-IDS2017 ke CSE-CIC-IDS2018, MCC pada ambang 0,5 runtuh
-menjadi 0,067 (XGBoost) dan 0,175 (Random Forest) dengan recall kelas serangan mendekati
-nol, walau weighted-F1 tetap tampak tinggi (0,665 dan 0,687), yang menunjukkan bahwa
-weighted-F1 dan akurasi menyesatkan pada data tidak seimbang. Berbeda dengan studi
-terdahulu yang berhenti pada diagnosis, penelitian ini (i) memisahkan kegagalan ranking
-dari kegagalan ambang: AUC-ROC lintas-dataset tetap di atas acak (0,779 pada XGBoost)
-dan kalibrasi ambang mengangkat MCC ke 0,498, sedangkan untuk Random Forest kalibrasi
-hanya mencapai 0,403; serta (ii) memulihkan deteksi melalui kalibrasi few-shot minimal
-sehingga dengan hanya 1% label target MCC naik menjadi 0,663 (XGBoost) dan 0,871 (Random
-Forest) pada arah 2017 ke 2018, dan di atas 0,96 pada arah sebaliknya. Analisis SHAP ditafsirkan secara sadar-kondisi: interpretasi pada model yang gagal
-berbeda makna dengan model yang telah pulih. Temuan menegaskan pentingnya pelaporan MCC,
-recall per-kelas, kalibrasi ambang, dan validasi lintas-dataset.
-
-**Kata kunci:** explainable AI; deteksi intrusi jaringan; generalisasi lintas-dataset;
-kalibrasi ambang; SHAP; MCC.
-
----
+**Kata kunci** — deteksi intrusi, generalisasi lintas dataset, TreeSHAP, pergeseran distribusi, adaptasi dengan label terbatas.
 
 ## Abstract
 
-<!-- Versi Inggris dari abstrak, isi menyusul setelah versi Indonesia final. -->
+A network intrusion detector can rank attacks above benign flows yet miss almost every attack at its operating threshold. We evaluated XGBoost and Random Forest in both transfer directions between CIC-IDS2017 and CSE-CIC-IDS2018 using disjoint recording days, five seeds, and an external test on two CIC-DDoS2019 files. We compared six target-label policies and six feature strategies and tracked TreeSHAP contributions on matched flows. From 2017 to 2018, XGBoost achieved a ROC-AUC of 0.964 but detected only 1.3% of attacks at a threshold of 0.5. In the reverse direction, ROC-AUC fell to 0.386. With 500 target labels in this direction, target-only XGBoost achieved a Matthews correlation coefficient of 0.623 compared with 0.249 for joint training. Minimum forward segment size had opposite mean signed contributions for false alarms and missed attacks. Combining SHAP and Wasserstein ranks did not consistently outperform random feature selection. These findings support error-specific attribution for diagnosis while showing that the benefits of adaptation depend on the transfer direction and recording days.
 
-Machine-learning network intrusion detection systems (NIDS) often appear nearly perfect
-under within-dataset evaluation yet collapse on datasets with different attack compositions
-and recording conditions. This paper presents a diagnosis and repair of cross-dataset
-generalization failure using a leakage-free pipeline, with CIC-IDS2017 as the reference
-dataset and CSE-CIC-IDS2018 as the transfer target, both extracted with CICFlowMeter and
-aligned by feature-name intersection only (no semantic feature mapping). Two classifiers,
-XGBoost and Random Forest, are trained on the reference and transferred to the target
-without retraining. Within-dataset performance is high (Matthews correlation coefficient,
-MCC, of 0.955 and 0.979). Across datasets, MCC at the default threshold collapses to 0.067
-and 0.175 with near-zero attack recall, while weighted-F1 remains misleadingly high. Unlike
-prior work that stops at diagnosis, we (i) separate ranking failure from thresholding
-failure: cross-dataset AUC stays above chance (0.779 for XGBoost) and threshold calibration
-lifts MCC to 0.498, whereas for Random Forest calibration reaches only 0.403; and (ii)
-repair detection with minimal few-shot calibration, where only 1% of target labels raises
-MCC to 0.663 (XGBoost) and 0.871 (Random Forest), and above 0.96 in the reverse direction.
-SHAP is read in a condition-aware manner: feature-ranking stability (Spearman 0.72 between
-failed and repaired models) does not imply transferability. The findings reinforce reporting
-MCC, per-class recall, threshold calibration, and cross-dataset validation in NIDS research.
-
-**Keywords:** explainable AI; network intrusion detection; cross-dataset generalization;
-threshold calibration; SHAP; MCC.
-
----
+**Keywords** — intrusion detection, cross-dataset generalization, TreeSHAP, distribution shift, label-efficient adaptation.
 
 ## 1. Pendahuluan
 
 Transformasi digital memperluas permukaan serangan jaringan dan meningkatkan kebutuhan
 terhadap NIDS yang andal. Pendekatan pembelajaran mesin banyak dipakai karena mampu
-mempelajari pola trafik dari dataset benchmark seperti CIC-IDS2017 [1] dan CSE-CIC-IDS2018; beragam detektor semacam ini terdokumentasi dalam survei [2], [3], [4].
+mempelajari pola trafik dari dataset benchmark seperti CIC-IDS2017 [1] dan CSE-CIC-IDS2018. Beragam detektor semacam ini terdokumentasi dalam survei [2], [3], [4].
 Namun, performa tinggi pada evaluasi within-dataset tidak menjamin keandalan operasional
 pada lingkungan yang berbeda [5], [6]. Layeghy dan Portmann [7] menunjukkan bahwa model NIDS yang nyaris sempurna pada tolok ukur sintetis sering
 tidak tergeneralisasi ke jaringan lain, karena perbedaan infrastruktur dan protokol
-menghasilkan pergeseran distribusi fitur (covariate maupun concept shift). Tinjauan
+dapat mengubah distribusi fitur. Tinjauan
 transfer learning untuk IDS [8] menegaskan bahwa adaptasi domain menjadi
 kebutuhan ketika label pada domain target langka.
 
@@ -101,391 +32,320 @@ seleksi fitur, standardisasi, atau oversampling dilakukan sebelum pemisahan lati
 menghasilkan estimasi performa yang terlalu optimistis. **Kedua, kesesuaian skema fitur
 tidak menjamin kesesuaian distribusi**: meskipun nama dan jumlah fitur cocok (karena alat
 ekstraksi sama, yaitu CICFlowMeter), nilai statistik fitur dapat berbeda akibat perbedaan
-komposisi serangan dan kondisi perekaman; sejumlah karya mendokumentasikan isu kualitas
+komposisi serangan dan kondisi perekaman. Sejumlah karya mendokumentasikan isu kualitas
 label/fitur pada dataset ini [9], [10], [11], [12], [13] dan mempertanyakan seberapa jauh
 tolok ukur sintetis mencerminkan trafik nyata [14]. Karena itu, evaluasi lintas-dataset yang kredibel
 menuntut pipeline yang sadar-kebocoran dan, idealnya, analisis transfer dua arah agar
 keandalan model tidak dinilai dari satu arah saja.
 
-Studi pendahulu oleh tim penulis (belum terpublikasi) telah menunjukkan fenomena runtuhnya MCC pada evaluasi lintas-dataset,
-tetapi memiliki tiga keterbatasan yang menjadi celah penelitian ini:
-1. **Berhenti pada diagnosis** — menyatakan model gagal tanpa menawarkan pemulihan.
-2. **Mencampur dua jenis kegagalan** — menafsirkan MCC = 0 murni sebagai pergeseran
-   distribusi, padahal AUC yang bervariasi mengindikasikan sebagian adalah masalah
-   kalibrasi ambang.
-3. **Interpretasi SHAP tanpa konteks kondisi model** — menghitung SHAP pada model yang
-   recall serangannya nol, sehingga interpretasinya rapuh. Metode explainability seperti SHAP [15] dan LIME [16] makin banyak diterapkan pada NIDS [17], [18], [19], [20], [21], tetapi interpretasinya jarang dikaitkan dengan apakah model benar-benar mendeteksi serangan.
-
-Untuk menutup keterbatasan tersebut, penelitian ini menyumbang sebuah pipeline
-bebas-kebocoran untuk eksperimen IDS biner lintas-dataset antara CIC-IDS2017 dan
-CSE-CIC-IDS2018 (dua arah) yang menyelaraskan fitur melalui irisan nama tanpa pemetaan
-fitur semantik. Di atas pipeline ini kami memisahkan kegagalan ranking (diukur AUC/PR-AUC)
-dari kegagalan ambang (MCC pada ambang baku) lalu menerapkan kalibrasi ambang; berbeda dari
-adaptasi domain berbasis jaringan dalam seperti DI-NIDS/DANN [22] yang
-menuntut tumpukan deep dan data target melimpah, perbaikan kami berupa kalibrasi few-shot
-ringan yang hanya memakai sebagian kecil label target dan dilaporkan dengan selang
-kepercayaan multi-seed. Kami juga membandingkan XGBoost dan Random Forest pada protokol
-identik untuk menguji apakah pola kegagalan-lalu-pemulihan bersifat umum lintas-algoritma,
-serta menafsirkan model dengan analisis SHAP sadar-kondisi yang membandingkan model gagal
-dan model pulih untuk kedua algoritma, yang memperlihatkan bahwa stabilitas peringkat fitur
-tidak dengan sendirinya menjamin transferabilitas lintas-dataset.
-
----
-
-## 2. Metode Penelitian
-
-### 2.1 Dataset dan Ruang Lingkup Eksperimen
-
-Eksperimen menggunakan dua dataset benchmark yang keduanya diekstraksi dengan CICFlowMeter:
-- **CIC-IDS2017** — dataset referensi (latih). Serangan campuran (brute force, DoS, DDoS,
-  web attack, infiltrasi, botnet, port scan).
-- **CSE-CIC-IDS2018** — dataset target lintas. Komposisi serangan dan kondisi perekaman
-  berbeda dari 2017 meskipun alat ekstraksi fitur sama (CICFlowMeter).
-
-Pemilihan pasangan 2017 → 2018 mengikuti protokol paper referensi sehingga perbandingan
-bersifat apple-to-apple. Seluruh label dipetakan ke skema biner: Benign/Normal = 0,
-Attack = 1. Untuk mengendalikan beban komputasi, tiap dataset diproses dengan stratified
-subsampling maksimal 100.000 baris per file sumber CICFlowMeter. Ringkasan data setelah pembersihan dan pembagian
-pada Tabel 1.
-
-**Tabel 1. Ringkasan dataset setelah pra-pemrosesan dan subsampling**
-
-| Dataset | Sampel (stratified) | Train (80%) | Test (20%) | Fitur irisan | %Attack |
-|---|---|---|---|---|---|
-| CIC-IDS2017 (ref) | 799.989 | 639.991 | 159.998 | 76 | 19,26 |
-| CSE-CIC-IDS2018 (target) | 999.987 | 799.989 | 199.998 | 76 | 23,83 |
-
-### 2.2 Pipeline Bebas-Kebocoran
-
-Seluruh operasi fitting hanya menggunakan data latih. Urutan pemrosesan:
-1. **Normalisasi kolom dan label** — pembersihan whitespace/BOM pada nama kolom,
-   penyeragaman nama antar rilis CICFlowMeter, normalisasi label (mis. hapus prefiks
-   `DrDoS_`, kapitalisasi seragam), pemetaan ke biner.
-2. **Pembersihan data** — buang kolom metadata (IP, port, protocol, timestamp, flow id),
-   hapus duplikasi, ubah nilai tak hingga menjadi NaN, buang kolom missing dominan, isi
-   sisa missing numerik dengan median (statistik median dari **train**).
-3. **Penyelarasan skema fitur (tanpa SFM)** — ambil **irisan nama kolom** antara kedua
-   dataset setelah normalisasi, berbeda dari upaya himpunan fitur terstandar [23]; tidak ada
-   pemetaan semantik manual, tidak ada pengisian-nol untuk fitur yang tak ada.
-4. **Pembagian data** — stratified split 80% latih / 20% uji.
-5. **Seleksi fitur, standardisasi, SMOTE — hanya pada data latih.** Seleksi fitur top-k
-   dari importance model di data latih; StandardScaler fit di latih; SMOTE [24] hanya di latih; seluruh model memakai scikit-learn [25].
-
-Pada evaluasi lintas-dataset, model, scaler, dan daftar fitur hasil seleksi dari referensi
-(CIC-IDS2017) dipakai langsung pada target (CSE-CIC-IDS2018). Evaluasi mengukur kemampuan
-**transfer**, bukan adaptasi ulang.
-
-Seluruh notebook eksperimen (`notebook_xai/01–03`) dieksekusi di **AWS SageMaker**: dataset
-mentah di-sync dari S3, notebook dijalankan berurutan, dan artefak hasil (JSON) di-upload
-kembali ke S3 untuk mengisi tabel-tabel pada bagian Hasil.
-
-![Pipeline bebas-kebocoran](figure-p4/fig1_pipeline.png)
-
-*Gambar 1. Pipeline evaluasi lintas-dataset bebas-kebocoran. Seluruh fitting (imputasi
-median, seleksi fitur, standardisasi, SMOTE) hanya memakai data latih sumber; model,
-scaler, dan daftar fitur lalu ditransfer apa adanya ke dataset target.*
-
-### 2.3 Model Klasifikasi
-
-Kami sengaja memakai dua model ensembel pohon, bukan jaringan dalam. Ensembel pohon tetap
-menjadi baseline kuat dan lazim untuk fitur flow tabular pada NIDS [26], [27], [28], [29], [30], [31]; model ini cepat dilatih,
-ringan untuk deployment edge/sumber daya terbatas, dan — penting bagi penelitian ini —
-mendukung atribusi eksak dan cepat melalui TreeSHAP yang menjadi dasar analisis SHAP
-sadar-kondisi di Bagian 3.
-
-Kedua model mewakili dua paradigma pembelajaran yang saling melengkapi. **Random Forest**
-adalah ensembel *bagging*: menumbuhkan banyak pohon ter-dekorelasi pada sampel bootstrap lalu
-merata-ratakan suara, sehingga menekan varians dan sejajar dengan paper referensi.
-**XGBoost** adalah ensembel *gradient boosting*: menambahkan pohon secara berurutan, tiap
-pohon mengoreksi galat sisa pohon sebelumnya, mewakili keluarga gradient boosting yang umum
-pada IDS modern. Membandingkan model bagging dan boosting memungkinkan kami menguji apakah
-pola kegagalan-lalu-pemulihan bersifat khas satu gaya belajar atau umum pada keduanya.
-
-Kedua model dijalankan pada pipeline bebas-kebocoran, subset fitur terpilih, dan pembagian
-latih/uji yang **sama**, sehingga perbedaan yang teramati mencerminkan algoritma, bukan
-pra-pemrosesan. XGBoost memakai max_depth=8, learning_rate=0,1, n_estimators=200,
-subsample=colsample_bytree=0,8; Random Forest memakai n_estimators=200 dengan max_depth=20.
-Kedalaman Random Forest dibatasi 20 agar pelatihan tetap praktis pada data referensi yang
-lebih besar (~800 ribu baris); dampaknya pada akurasi kecil dan dilaporkan sebagai pilihan
-metodologis. Pada notebook SHAP, XGBoost menambahkan base_score=0,5 demi kompatibilitas
-pustaka interpretasi; ini tidak memengaruhi metrik performa. Pengaturan lain dibiarkan pada
-nilai baku pustaka, dan lima seed acak yang sama dipakai di seluruh eksperimen. Detail
-lengkap di notebook `notebook_xai/`.
+SHAP [15] dan LIME [16] membantu menelusuri keputusan individual. Literatur XAI untuk deteksi intrusi [17–21] memberi landasan untuk menilai fitur mana yang digunakan detektor. Namun, daftar fitur global tidak menjawab apakah model menggunakan fitur itu dengan cara yang sama pada serangan yang terlewat dan trafik normal. Penelitian tentang invariansi domain [22] dan keseragaman fitur [23] memotivasi pertanyaan lanjutan. Jika fitur penting di sumber mengalami pergeseran di target, apakah membuangnya atau menurunkan prioritasnya benar-benar memperbaiki deteksi?
 
-### 2.4 Metrik Evaluasi
+### 1.1 Pertanyaan penelitian
 
-Metrik: accuracy, precision, recall (per-kelas), weighted F1, AUC-ROC, **PR-AUC**, dan
-**MCC**. MCC diprioritaskan pada evaluasi lintas-dataset karena memperhitungkan TP/TN/FP/FN
-secara simultan dan tetap informatif pada data tidak seimbang [32]. Studi generalisasi lintas-dataset dan tak-tersupervisi memotivasi penekanan ini [33], serta karya adaptasi domain [34] dan pemodelan yang dapat ditafsirkan [35].
-Untuk memisahkan kegagalan ranking dari kegagalan ambang, dilaporkan **AUC/PR-AUC**
-(independen ambang) bersama **MCC dan recall Attack pada ambang 0,5 dan ambang terkalibrasi**.
+- **RQ1.** Seberapa besar perubahan kualitas pemeringkatan dan keputusan biner ketika model berpindah domain?
+- **RQ2.** Bagaimana pergeseran distribusi fitur dan atribusi SHAP menjelaskan pola kesalahan di target?
+- **RQ3.** Apakah seleksi fitur berdasarkan SHAP, sendiri atau bersama ukuran pergeseran, meningkatkan MCC lintas domain?
+- **RQ4.** Pada anggaran label yang sama, kapan penyesuaian ambang atau pelatihan ulang membantu, dan bagaimana atribusi berubah pada serangan yang kembali terdeteksi?
 
-### 2.5 Kalibrasi Ambang dan Pemulihan Few-Shot
+### 1.2 Kontribusi
 
-- **Kalibrasi ambang**: ambang keputusan dipilih ulang pada target (mis. maksimasi MCC /
-  Youden's J pada subset kecil), untuk menguji apakah "kegagalan" sebagian hanya artefak
-  ambang 0,5.
-- **Pemulihan few-shot**: tambahkan fraksi kecil label target (0%, 1%, 5%, 10%) ke
-  pelatihan lalu ukur kenaikan MCC & recall Attack.
+1. Kami memisahkan hari pelatihan, adaptasi, dan pengujian menurut peran domain, mengaudit irisan vektor fitur dua arah, dan menguji model beku pada sebagian data tahun 2019.
+2. Kami memisahkan kualitas pemeringkatan dari konsekuensi ambang melalui AUC, sensitivitas dan tingkat alarm palsu.
+3. Kami menghubungkan pergeseran fitur dengan atribusi per kelas dan per jenis kesalahan, lalu melacak keputusan sebelum dan sesudah adaptasi pada ID aliran yang sama.
+4. Kami menguji nilai prediktif diagnosis SHAP melalui seleksi fitur dengan dimensi setara dan penghapusan lima fitur teratas.
+5. Kami membandingkan empat penggunaan label target dengan menghitung biaya label untuk kalibrasi dan pelatihan dalam satu anggaran.
 
-### 2.6 Explainability dengan SHAP
-
-SHAP (TreeSHAP untuk model berbasis pohon) dipakai untuk kepentingan fitur global pada
-tiap arah transfer. Fitur diberi peringkat berdasarkan mean absolute SHAP; stabilitas
-dihitung dari rata-rata dan standar deviasi peringkat antar-kondisi; korelasi Spearman
-mengukur kesamaan peringkat antar-arah. **Interpretasi sadar-kondisi:** SHAP dihitung pada
-(a) model gagal (sebelum pemulihan) dan (b) model pulih (sesudah few-shot), lalu
-dibandingkan — untuk menegaskan bahwa stabilitas fitur tidak identik dengan transferabilitas.
+## 2. Metode penelitian
 
----
+### 2.1 Panel lintas hari dan audit data
 
-## 3. Hasil dan Pembahasan
+CIC-IDS2017 (17) dan CSE-CIC-IDS2018 (18) bergantian menjadi sumber dan target. Di setiap arah, pool awal sumber menjadi data latih dan pool awal target tersedia untuk adaptasi. Hari uji sumber mengukur transfer lintas hari dalam dataset yang sama. Hari uji target tetap sama untuk seluruh strategi dalam satu arah. Dua berkas CIC-DDoS2019 [37] menjadi pengujian eksternal terpisah. Kami hanya menggunakan 76 kolom yang tersedia pada ketiga panel setelah penyeragaman nama, tanpa pemetaan semantik antar-ekstraktor. Port tujuan, protokol, waktu, label, dan salinan panjang header dikeluarkan dari prediktor. Label *benign* dikodekan 0 dan serangan 1.
 
-### 3.1 Kinerja Within-Dataset
+**Tabel 1. Pembentukan panel.** Unik menghitung kandidat sebelum penghapusan irisan dan pembatasan akhir. Irisan menghitung kandidat yang muncul di panel terdahulu. Kolom terakhir menghitung sel fitur yang perlu diimputasi.
 
-Pada evaluasi within-dataset (CIC-IDS2017), kedua model mencapai performa tinggi.
-Skor ini tidak boleh ditafsirkan sebagai kesiapan operasional lintas lingkungan.
+| Panel | Hari atau berkas | Unik | Irisan | N akhir | Serangan | Sel kosong |
+|---|---|---:|---:|---:|---:|---:|
+| 17 awal | Senin–Kamis | 261097 | 0 | 50000 | 5436 | 50 |
+| 18 awal | 14–15 Februari | 91497 | 119 | 50000 | 4596 | 230 |
+| 17 uji | Jumat | 141067 | 1701 | 20000 | 5243 | 24 |
+| 18 uji | 16 Februari | 44669 | 35 | 20000 | 9326 | 0 |
+| 19 eksternal | 03-11/Portmap dan UDPLag | 15997 | 0 | 15997 | 14177 | 116 |
 
-**Tabel 2. Kinerja within-dataset (mean multi-seed)**
+Kami menetapkan berkas berdasarkan hari sebelum menghitung statistik apa pun. Setelah membuang baris tanpa label dan header berulang, tiap baris mendapat prioritas acak (seed 2404). Kami mengambil paling banyak 60.000 baris per berkas, menggabungkannya menurut panel, lalu menyimpan kemunculan pertama menurut urutan prioritas untuk setiap hash 64-bit dari 76 nilai float32 tanpa label. Nilai tak hingga dan nonnumerik diperlakukan sebagai kosong. Panel diproses menurut urutan Tabel 1, dengan batas 50.000 untuk pool awal dan 20.000 untuk uji. Program memeriksa kembali agar tidak ada ID bersama. Pemeriksaan tambahan sesudah imputasi median sumber juga menemukan nol irisan antara uji target dan kedua pool awal pada skema lengkap di kedua arah. Vektor yang sama setelah reduksi dimensi, kemiripan antarsesi, dan dependensi antaraliran masih mungkin terjadi. Pengambilan per berkas dan deduplikasi mengubah prevalensi sehingga hasil berlaku untuk panel ini.
 
-| Metrik | XGBoost | Random Forest |
-|---|---|---|
-| F1 (weighted) | 0,986 | 0,993 |
-| MCC | 0,955 | 0,979 |
-| AUC-ROC | 0,999 | 1,000 |
-| Recall Attack | 0,939 | 0,998 |
+### 2.2 Model dan akses data
 
-*Mean 5 seed {42, 1, 7, 123, 2024}, evaluasi within CIC-IDS2017 (test 20%).*
+Kami menggunakan Random Forest (RF) [25,26] dengan 60 pohon, kedalaman maksimum 14 dan minimal dua observasi per daun, serta XGBoost (XGB) [27] dengan 60 pohon, kedalaman 5, laju belajar 0,1, proporsi baris dan kolom 0,85 serta algoritme histogram. Hiperparameter tetap untuk setiap arah. Kami tidak menerapkan penskalaan atau SMOTE [24]. Median dihitung dari latih sumber untuk semua model yang memakai sumber. Model khusus target memakai hanya data latih target yang diizinkan. Jika seluruh kolom kosong, nilai pengganti adalah nol.
 
-### 3.2 Generalisasi Lintas-Dataset (CIC2017 → CIC2018 dan sebaliknya)
+**Tabel 2. Akses label target.** Sumber penuh terdiri atas 50.000 observasi. Nilai n adalah 50, 250, 500, 2.500 atau 5.000 label (0,1%, 0,5%, 1%, 5% atau 10% dari pool target). Pengacakan tanpa stratifikasi menghasilkan subset bertingkat yang sama untuk semua metode pada setiap seed.
 
-**Tabel 3. Evaluasi lintas-dataset (transfer langsung, ambang 0,5, mean multi-seed)**
-
-| Model | Arah | Tipe | F1 | MCC | AUC | PR-AUC | Recall Attack |
-|---|---|---|---|---|---|---|---|
-| XGBoost | CIC2017 | Within | 0,986 | 0,955 | 0,999 | - | 0,939 |
-| XGBoost | CIC2017 → CIC2018 | Cross | 0,665 | 0,067 | 0,779 | 0,619 | 0,013 |
-| XGBoost | CIC2018 → CIC2017 | Cross | 0,759 | 0,188 | 0,684 | 0,391 | 0,119 |
-| RF | CIC2017 | Within | 0,993 | 0,979 | 1,000 | - | 0,998 |
-| RF | CIC2017 → CIC2018 | Cross | 0,687 | 0,175 | 0,573 | 0,456 | 0,056 |
-| RF | CIC2018 → CIC2017 | Cross | 0,868 | 0,574 | 0,863 | 0,676 | 0,474 |
+| Kode | Pelatihan | Kalibrasi ambang | Total label target |
+|---|---|---|---:|
+| B0 | Sumber | Tidak | 0 |
+| B1 | Sumber beku | n | n |
+| B2 | Target n | Tidak | n |
+| B3 | Sumber dan target n, dilatih ulang | Tidak | n |
+| B4 | Sumber dan 80% dari n | Sisa 20% terpisah | n |
+| B5 | Seluruh pool awal target | Tidak | 50000 |
 
-<!-- Fenomena yang diharapkan (hipotesis, konfirmasi via eksperimen): MCC runtuh pada
-     cross walau weighted-F1 tampak tinggi; recall Attack mendekati 0 pada ambang 0,5. -->
-
-### 3.3 Diskrepansi Weighted-F1 vs MCC
-
-Pada arah CIC2017 ke CIC2018, weighted-F1 tetap tampak tinggi (0,665 pada XGBoost dan
-0,687 pada Random Forest) padahal MCC runtuh ke 0,067 dan 0,175 serta recall kelas
-serangan hanya 0,013 dan 0,056. Artinya model lulus "akurasi" dengan memprediksi hampir
-semua flow sebagai kelas benign yang dominan, sementara nyaris tidak mendeteksi serangan.
-Implikasi: metrik tunggal weighted-F1 atau akurasi tidak memadai untuk IDS lintas-dataset;
-MCC dan recall per-kelas wajib dilaporkan.
-
-![Weighted-F1 vs MCC](figure-p4/fig2_f1_vs_mcc.png)
-
-*Gambar 2. Perbandingan weighted-F1 dan MCC, within-dataset versus lintas-dataset, untuk
-kedua model. Weighted-F1 mengikuti kelas benign dominan, sedangkan MCC menyingkap
-kegagalan memisahkan benign dari serangan lintas-dataset.*
-
-### 3.4 Ranking vs Ambang: Kalibrasi Ambang
-
-Temuan kunci: kegagalan lintas-dataset tidak seragam jenisnya. Pada XGBoost arah CIC2017
-ke CIC2018, AUC-ROC tetap 0,779 (jauh di atas acak 0,5) walau MCC@0,5 hanya 0,067; setelah
-ambang keputusan dikalibrasi pada subset target kecil, MCC naik ke 0,498. Ini menunjukkan
-model sebenarnya masih mampu me-ranking serangan di atas benign, dan sebagian besar
-"kegagalan" adalah artefak ambang 0,5 yang tidak lagi sesuai di domain target. Sebaliknya,
-pada Random Forest arah yang sama AUC hanya 0,573 (mendekati acak) sehingga kalibrasi
-ambang hanya mengangkat MCC ke 0,403 — di sini kegagalan lebih bersifat kegagalan ranking,
-bukan sekadar ambang. Jadi kalibrasi ambang membantu bila kemampuan ranking masih
-terpelihara, dan kurang membantu bila ranking itu sendiri sudah rusak.
-
-**Tabel 4. Efek kalibrasi ambang pada target**
-
-| Model | Arah | MCC@0,5 | MCC@ambang-terkalibrasi |
-|---|---|---|---|
-| XGBoost | CIC2017 → CIC2018 | 0,067 | 0,498 |
-| XGBoost | CIC2018 → CIC2017 | 0,188 | 0,362 |
-| RF | CIC2017 → CIC2018 | 0,175 | 0,403 |
-| RF | CIC2018 → CIC2017 | 0,574 | 0,633 |
-
-*Ambang dipilih memaksimalkan MCC pada subset kalibrasi kecil (10% test target); mean 5 seed.*
-
-### 3.5 Pemulihan via Few-Shot
-
-Penambahan hanya 1% label target memulihkan deteksi secara dramatis. Pada arah CIC2017 ke
-CIC2018, MCC naik dari 0,067 ke 0,663 (XGBoost) dan dari 0,175 ke 0,871 (Random Forest);
-pada arah sebaliknya, dari 0,188 ke 0,969 (XGBoost) dan dari 0,574 ke 0,967 (Random
-Forest). Menambah anggaran label ke 5% dan 10% memberi perbaikan yang semakin mengecil
-(mis. XGBoost 2017 ke 2018: 0,738 lalu 0,813). Pemulihan konsisten di kedua arah dan kedua
-model, menandakan adaptasi domain berbiaya rendah adalah jalur praktis yang umum, bukan
-kebetulan satu konfigurasi.
-
-**Tabel 5. Pemulihan few-shot (MCC per fraksi label target, mean±CI95 multi-seed)**
-
-| Model | Arah | 0% | 1% | 5% | 10% |
-|---|---|---|---|---|---|
-| XGBoost | CIC2017 → CIC2018 | 0,067 | 0,663 | 0,738 | 0,813 |
-| XGBoost | CIC2018 → CIC2017 | 0,188 | 0,969 | 0,984 | 0,986 |
-| RF | CIC2017 → CIC2018 | 0,175 | 0,871 | 0,882 | 0,884 |
-| RF | CIC2018 → CIC2017 | 0,574 | 0,967 | 0,985 | 0,989 |
-
-*MCC, mean 5 seed. Fraksi = porsi label target yang ditambahkan ke pelatihan.*
-
-![Kurva pemulihan few-shot](figure-p4/fig3_fewshot.png)
-
-*Gambar 3. Kurva pemulihan few-shot (MCC vs persentase label target) untuk kedua model
-dan kedua arah transfer. Bahkan 1% label target memulihkan sebagian besar performa.*
-
-### 3.6 Perbandingan XGBoost vs Random Forest
-
-Kedua model dijalankan pada pipeline dan protokol identik. Perbandingan ini menguji apakah
-fenomena kegagalan generalisasi dan pola pemulihan bersifat umum (lintas algoritma) atau
-spesifik pada satu model.
-
-**Tabel 6. Perbandingan XGBoost vs Random Forest (mean multi-seed)**
-
-| Metrik | XGBoost | Random Forest |
-|---|---|---|
-| Within CIC2017 MCC | 0,955 | 0,979 |
-| Cross CIC2017→CIC2018 MCC@0,5 | 0,067 | 0,175 |
-| Cross CIC2017→CIC2018 AUC | 0,779 | 0,573 |
-| Cross MCC@ambang-terkalibrasi | 0,498 | 0,403 |
-| Few-shot 1% CIC2017→CIC2018 MCC | 0,663 | 0,871 |
-| Cross CIC2018→CIC2017 MCC@0,5 | 0,188 | 0,574 |
-| Few-shot 1% CIC2018→CIC2017 MCC | 0,969 | 0,967 |
-
-Kedua model sama-sama runtuh pada ambang 0,5 di arah CIC2017 ke CIC2018 (MCC 0,067 dan
-0,175), sehingga fenomena collapse bukan khas satu algoritma. Perbedaannya pada sifat
-kegagalan: XGBoost mempertahankan kemampuan ranking lebih baik (AUC 0,779 vs 0,573),
-sehingga lebih diuntungkan kalibrasi ambang (0,498 vs 0,403). Random Forest justru lebih
-tahan transfer pada arah CIC2018 ke CIC2017 (MCC@0,5 0,574 vs 0,188). Pemulihan few-shot
-efektif pada keduanya (semua mencapai 0,66 hingga 0,99 pada 1% label). Kesimpulan: pola
-kegagalan lalu pemulihan bersifat umum lintas algoritma, sedangkan sifat kegagalan
-(ranking versus ambang) dan arah yang lebih mudah ditransfer bergantung pada algoritma.
-
-### 3.7 Stabilitas Fitur SHAP yang Sadar-Kondisi
-
-**Tabel 7. Sepuluh fitur terpenting berdasarkan SHAP (per model, model gagal vs pulih)**
-
-| Model | Kondisi | Fitur Top-5 (urut mean|SHAP|) |
-|---|---|---|
-| XGBoost | Gagal (transfer) | min_seg_size_forward; flow bytes/s; total backward packets; fwd packet length std; subflow fwd bytes |
-| XGBoost | Pulih (few-shot 1%) | min_seg_size_forward; flow bytes/s; max packet length; fwd packet length std; fwd packet length max |
-| RF | Gagal (transfer) | init_win_bytes_forward; average packet size; init_win_bytes_backward; min_seg_size_forward; psh flag count |
-| RF | Pulih (few-shot 1%) | init_win_bytes_forward; init_win_bytes_backward; min_seg_size_forward; average packet size; fwd header length |
-
-Peringkat fitur SHAP relatif stabil antara model gagal dan model pulih (korelasi Spearman
-0,721, p=0,001 untuk XGBoost; 0,723, p=0,001 untuk Random Forest): sebagian besar fitur
-teratas tetap sama. Namun kesamaan peringkat antar-model justru rendah (Spearman 0,20,
-p=0,56 pada model gagal), menandakan XGBoost dan Random Forest menimbang fitur secara
-berbeda. Yang penting, stabilitas ranking tidak menjamin transferabilitas: model gagal
-(MCC lintas-dataset mendekati nol) dan model pulih (few-shot) sebagian besar bertumpu pada
-fitur yang sama, padahal kinerja deteksinya berbeda jauh. Dengan kata lain, interpretasi
-SHAP harus dibaca sadar-kondisi — fitur "penting" pada model yang gagal mendeteksi serangan
-tidak otomatis bermakna operasional, dan juga sadar-model karena dua algoritma memberi
-peringkat berbeda.
-
-![SHAP sadar-kondisi](figure-p4/fig4_shap.png)
-
-*Gambar 4. Kepentingan fitur SHAP sadar-kondisi (model gagal versus pulih) untuk XGBoost
-dan Random Forest. Stabilitas peringkat fitur antar-kondisi tidak berujung pada
-transferabilitas lintas-dataset.*
-
-### 3.8 Analisis Pergeseran Distribusi
-
-Catatan: kuantifikasi langsung pergeseran distribusi antar-dataset (mis. jarak Wasserstein
-per fitur atau akurasi domain-classifier) tidak dihitung pada eksperimen ini dan
-disediakan sebagai arah penguat pada pekerjaan lanjutan. Bukti tidak-langsung pergeseran
-sudah tampak dari kontras tajam antara performa within-dataset (MCC 0,955 hingga 0,979)
-dan lintas-dataset (MCC mendekati nol pada ambang 0,5), serta dari berubahnya ambang
-optimal pada domain target.
-
-### 3.9 Keyakinan Multi-Seed dan Keterbatasan
-
-Seluruh angka utama dilaporkan sebagai rerata atas 5 seed {42, 1, 7, 123, 2024} dengan
-selang kepercayaan 95% (distribusi-t, df=4). Sebagai contoh lebar selang: within CIC2017
-MCC XGBoost 0,955 [0,940, 0,970] dan Random Forest 0,979 [0,971, 0,988]; lintas CIC2017 ke
-CIC2018 MCC@0,5 XGBoost 0,067 [0,012, 0,122]. Selang few-shot pada 1% label lebih lebar
-pada XGBoost arah 2017 ke 2018 (0,663 [0,414, 0,911]) namun sempit pada Random Forest arah
-sebaliknya (0,967 [0,963, 0,971]), menunjukkan variabilitas antar-seed yang jujur
-dilaporkan, bukan hasil run tunggal.
-
-Penelitian ini memiliki beberapa keterbatasan. (i) Klasifikasi dibatasi biner
-(benign vs attack); perilaku per-kategori serangan tidak dianalisis. (ii) Cakupan hanya
-dua dataset (CIC-IDS2017 dan CSE-CIC-IDS2018) yang keduanya dari CICFlowMeter, sehingga
-generalisasi ke ekstraktor atau jaringan lain belum diuji. (iii) Tiap file sumber dibatasi
-100.000 baris (stratified) untuk mengendalikan beban komputasi, sehingga bukan populasi
-penuh. (iv) Penyetelan XGBoost memakai base_score=0,5 eksplisit pada notebook SHAP agar
-kompatibel dengan pustaka interpretasi; perbedaan setelan ini tidak memengaruhi metrik
-performa. (v) Interpretasi difokuskan pada SHAP global (mean absolut); analisis lokal
-per-instans dan kuantifikasi pergeseran distribusi diserahkan ke pekerjaan lanjutan.
-
-### 3.10 Perbandingan dengan Karya Pendahulu
-
-Penelitian ini merupakan kelanjutan langsung dari karya awal tim penulis yang belum
-terpublikasi, yang mendiagnosis fenomena runtuhnya generalisasi lintas-dataset.
-Perbandingan eksplisit pada Tabel 8 menegaskan apa yang ditambahkan karya ini.
-
-**Tabel 8. Posisi terhadap karya pendahulu**
-
-| Aspek | Karya pendahulu (JTIIK) | Penelitian ini |
-|---|---|---|
-| Penyelarasan fitur | Harmonisasi 75 fitur dengan **pengisian-nol** untuk fitur yang tak ada | **Irisan nama** 76 fitur, tanpa pengisian-nol |
-| Model | Random Forest (model referensi) | XGBoost **dan** Random Forest (protokol identik) |
-| Cross MCC@0,5 (2017→2018) | **0,00 pada seluruh 10 partisi** (recall serangan 0) | 0,067 (XGB) / 0,175 (RF) — runtuh namun tak nol-mutlak |
-| AUC lintas-dataset | Rerata ~0,46 (≈acak) | 0,779 (XGB) — di atas acak |
-| Jenis kegagalan | Ditafsir murni pergeseran distribusi | **Dipisah**: ranking vs ambang |
-| Pemulihan | Tidak ada (berhenti pada diagnosis) | **Kalibrasi ambang + few-shot 1%** (MCC hingga 0,66–0,99) |
-| Arah transfer | Satu arah (2017→2018) | **Dua arah** (2017↔2018) |
-| SHAP | Dihitung pada model gagal saja | **Sadar-kondisi** (gagal vs pulih) + antar-model |
-
-Perbedaan angka cross yang paling mencolok — MCC 0,00 dan AUC acak pada karya pendahulu
-versus MCC kecil-tetapi-positif dengan AUC 0,779 di sini — kemungkinan besar berakar pada
-strategi penyelarasan fitur. Pengisian-nol untuk fitur yang hilang pada karya pendahulu
-menyuntikkan kolom konstan yang dapat merusak batas keputusan dan menyamarkan kemampuan
-ranking model; pendekatan irisan-nama murni pada penelitian ini menghindari artefak
-tersebut, sehingga terungkap bahwa sebagian "kegagalan" sesungguhnya adalah masalah ambang
-yang dapat dipulihkan. Dengan demikian, penelitian ini bukan sekadar mereproduksi temuan
-pendahulu, melainkan mengoreksi interpretasinya dan menuntaskan jalur pemulihan yang pada
-karya pendahulu hanya disarankan sebagai kerja mendatang.
-
-
----
+Skor minimal τ menghasilkan prediksi serangan. Ambang baku 0,5 diganti pada B1 dan B4 dengan skor unik yang memaksimalkan Matthews correlation coefficient (MCC) pada bagian kalibrasi. Kandidat diperiksa dari skor tertinggi ke terendah, dengan mengabaikan prediksi konstan. Jika seri, ambang terbesar dipilih. Satu kelas atau skor konstan mengembalikan τ ke 0,5. Kalibrasi di sini mengubah titik keputusan tanpa mengubah urutan skor. B4 sekaligus mengurangi data latih dan menyesuaikan ambang. B5 merupakan referensi dengan label penuh yang juga menghadapi perubahan hari.
+
+### 2.3 Pengukuran pergeseran dan penjelasan model
+
+Untuk tiap seed kami mengambil 4.000 baris latih sumber dan 4.000 baris pool target tanpa menggunakan label serangan target. Untuk fitur j, W adalah jarak Wasserstein orde satu dibagi simpangan baku populasi latih sumber (pembagi satu jika konstan). KS adalah selisih absolut maksimum dua fungsi distribusi empiris. XGB terpisah memprediksi identitas domain pada 6.000 baris gabungan yang diacak, lalu diuji pada 2.000 sisanya. AUC domain mengukur keterpisahan kedua pool. Analisis ini tidak mengidentifikasi perubahan distribusi label bersyarat secara langsung.
+
+Kami menghitung TreeSHAP [15,36] dengan opsi `pred_contribs=True` bawaan XGBoost. Bobot lintasan pohon yang dipelajari saat pelatihan menjadi acuan, tanpa matriks latar eksternal. Program memeriksa bahwa bias ditambah jumlah atribusi sama dengan margin mentah (log-odds serangan) hingga toleransi numerik. Kontribusi positif menaikkan margin. Kepentingan global I adalah rerata nilai absolut atribusi pada 1.000 observasi acak latih sumber atau 1.000 observasi acak uji target tanpa pengembalian. W SHAP membandingkan distribusi atribusi **bertanda** sumber dan target pada model B0 yang sama dalam satuan log-odds.
+
+Kami mengevaluasi B0 dan B3 dengan 500 label pada indeks uji target yang sama. Untuk setiap kelas, TP, TN, FP, FN dan FN yang beralih ke TP, kami mengambil hingga 256 observasi acak tanpa pengembalian per kelompok berdasarkan keputusan awal. Tiap kelompok memakai ID yang sama untuk kedua model. Contoh individual memakai observasi pertama hasil undian. Acuan pohon ikut berubah setelah pelatihan ulang sehingga perbedaan atribusi bersifat deskriptif. Kami tidak membandingkan besaran SHAP XGB dengan RF. Atribusi uji hanya dipakai setelah prediksi, terpisah dari pemilihan fitur.
+
+### 2.4 Ablasi fitur
+
+XGB dilatih ulang pada k ∈ {5, 10, 20} dengan ambang 0,5. F0 memakai seluruh 76 fitur. F1 mengurutkan *gain* menurun, F2 mengurutkan I sumber menurun, F3 mengurutkan W menaik dan F4 meminimalkan jumlah peringkat I menurun serta W menaik dengan bobot sama. F5 memakai satu permutasi acak per seed dengan k yang sama. F3 dan F4 memerlukan akses fitur target tanpa label. Kontrol tambahan membuang lima fitur teratas F2 dan mempertahankan 71 fitur. Tidak ada label uji untuk memilih fitur atau k.
+
+### 2.5 Evaluasi dan ketidakpastian
+
+MCC [32] menjadi ukuran utama dan diberi nilai nol jika penyebutnya nol. Kami juga melaporkan ROC-AUC, average precision (AP), F1 berbobot prevalensi (F1w), sensitivitas (TPR) dan tingkat alarm palsu (FPR). Semua rerata memakai seed 42, 1, 7, 123 dan 2024. Notasi ± h menyatakan setengah lebar interval kepercayaan 95% berbasis t dengan empat derajat bebas. Untuk perbandingan berpasangan, h dihitung dari selisih per seed dan Cohen dz dari rerata selisih dibagi simpangan bakunya. Kami menerapkan koreksi Holm atas uji t dua sisi secara terpisah untuk 12 kontras adaptasi pada n = 500 dan 12 kontras seleksi fitur. Jika variasi selisih nol, dz tidak didefinisikan dan p diatur ke satu secara konservatif.
+
+Semua korelasi peringkat Spearman memakai 76 fitur termasuk peringkat seri. Stabilitas S adalah rerata korelasi sepuluh pasangan seed pada kondisi yang sama. Perubahan peringkat dari B0 ke B3 dihitung dalam setiap seed. Panel uji dan pembagian hari tetap, sehingga kelima seed hanya menggambarkan variasi pengacakan dan pelatihan. Interval individual tidak dikoreksi untuk perbandingan ganda. Dengan lima pengamatan, inferensi bersifat eksploratif.
+
+## 3. Hasil dan pembahasan
+
+### 3.1 RQ1 — Pemeringkatan dan keputusan pada hari yang berbeda
+
+**Tabel 3. Rerata lima seed.** *Within* menguji model sumber pada hari uji sumber, *external* pada panel 2019. B0–B5 diuji pada hari uji target. B1–B4 menggunakan 500 label. B5 setara dengan *within* arah sebaliknya. Angka 0,000 dapat berasal dari pembulatan. Tabel menggunakan titik desimal.
+
+| Arah | Model | Uji | MCC ± h | AUC | AP | F1w | TPR | FPR | τ |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 17→18 | XGB | within | 0.470 ± 0.188 | 0.955 | 0.894 | 0.770 | 0.295 | 0.001 | 0.500 |
+| 17→18 | XGB | B0 | 0.057 ± 0.083 | 0.964 | 0.977 | 0.384 | 0.013 | 0.000 | 0.500 |
+| 17→18 | XGB | B5 | 0.032 ± 0.009 | 0.321 | 0.581 | 0.305 | 0.997 | 0.992 | 0.500 |
+| 17→18 | XGB | external | -0.031 ± 0.003 | 0.782 | 0.944 | 0.024 | 0.000 | 0.003 | 0.500 |
+| 17→18 | XGB | B1 | 0.009 ± 0.237 | 0.964 | 0.977 | 0.351 | 0.825 | 0.795 | 0.046 |
+| 17→18 | XGB | B2 | -0.930 ± 0.002 | 0.060 | 0.445 | 0.033 | 0.060 | 0.987 | 0.500 |
+| 17→18 | XGB | B3 | 0.046 ± 0.106 | 0.988 | 0.988 | 0.386 | 0.014 | 0.000 | 0.500 |
+| 17→18 | XGB | B4 | 0.630 ± 0.566 | 0.991 | 0.990 | 0.762 | 0.603 | 0.003 | 0.162 |
+| 17→18 | RF | within | 0.710 ± 0.000 | 0.948 | 0.889 | 0.879 | 0.582 | 0.001 | 0.500 |
+| 17→18 | RF | B0 | 0.073 ± 0.002 | 0.867 | 0.863 | 0.382 | 0.010 | 0.000 | 0.500 |
+| 17→18 | RF | B5 | -0.291 ± 0.435 | 0.078 | 0.370 | 0.307 | 0.046 | 0.323 | 0.500 |
+| 17→18 | RF | external | -0.021 ± 0.016 | 0.791 | 0.960 | 0.023 | 0.000 | 0.001 | 0.500 |
+| 17→18 | RF | B1 | 0.458 ± 0.260 | 0.867 | 0.863 | 0.683 | 0.472 | 0.078 | 0.024 |
+| 17→18 | RF | B2 | -0.222 ± 0.429 | 0.041 | 0.422 | 0.314 | 0.010 | 0.201 | 0.500 |
+| 17→18 | RF | B3 | 0.073 ± 0.002 | 0.745 | 0.783 | 0.382 | 0.010 | 0.000 | 0.500 |
+| 17→18 | RF | B4 | 0.167 ± 0.096 | 0.704 | 0.765 | 0.434 | 0.066 | 0.003 | 0.309 |
+| 18→17 | XGB | within | 0.032 ± 0.009 | 0.321 | 0.581 | 0.305 | 0.997 | 0.992 | 0.500 |
+| 18→17 | XGB | B0 | -0.208 ± 0.033 | 0.386 | 0.237 | 0.569 | 0.000 | 0.149 | 0.500 |
+| 18→17 | XGB | B5 | 0.470 ± 0.188 | 0.955 | 0.894 | 0.770 | 0.295 | 0.001 | 0.500 |
+| 18→17 | XGB | external | -0.089 ± 0.083 | 0.513 | 0.875 | 0.036 | 0.008 | 0.032 | 0.500 |
+| 18→17 | XGB | B1 | -0.065 ± 0.037 | 0.386 | 0.237 | 0.620 | 0.000 | 0.018 | 0.822 |
+| 18→17 | XGB | B2 | 0.623 ± 0.179 | 0.938 | 0.880 | 0.842 | 0.495 | 0.006 | 0.500 |
+| 18→17 | XGB | B3 | 0.249 ± 0.103 | 0.782 | 0.625 | 0.685 | 0.109 | 0.005 | 0.500 |
+| 18→17 | XGB | B4 | 0.175 ± 0.219 | 0.790 | 0.653 | 0.674 | 0.092 | 0.006 | 0.517 |
+| 18→17 | RF | within | -0.291 ± 0.435 | 0.078 | 0.370 | 0.307 | 0.046 | 0.323 | 0.500 |
+| 18→17 | RF | B0 | 0.008 ± 0.018 | 0.403 | 0.230 | 0.631 | 0.015 | 0.013 | 0.500 |
+| 18→17 | RF | B5 | 0.710 ± 0.000 | 0.948 | 0.889 | 0.879 | 0.582 | 0.001 | 0.500 |
+| 18→17 | RF | external | -0.078 ± 0.014 | 0.549 | 0.870 | 0.023 | 0.000 | 0.009 | 0.500 |
+| 18→17 | RF | B1 | -0.075 ± 0.077 | 0.403 | 0.230 | 0.613 | 0.023 | 0.068 | 0.367 |
+| 18→17 | RF | B2 | 0.663 ± 0.049 | 0.939 | 0.869 | 0.865 | 0.578 | 0.019 | 0.500 |
+| 18→17 | RF | B3 | 0.419 ± 0.093 | 0.884 | 0.776 | 0.751 | 0.247 | 0.005 | 0.500 |
+| 18→17 | RF | B4 | 0.201 ± 0.372 | 0.884 | 0.781 | 0.691 | 0.144 | 0.003 | 0.735 |
+
+Dari 2017 ke 2018, MCC XGB turun dari 0,470 ke 0,057 meskipun AUC berubah dari 0,955 ke 0,964. Pada ambang 0,5, sensitivitas hanya 0,013. Menurunkan ambang melalui B1 meningkatkan sensitivitas menjadi 0,825 sekaligus menghasilkan FPR 0,795. Ambang yang dipilih pada 14–15 Februari tidak memberikan kompromi yang baik pada 16 Februari. RF merespons berbeda. B1 mencapai sensitivitas 0,472 dengan FPR 0,078.
+
+Pada arah 2018 ke 2017, AUC B0 kedua model berada di bawah 0,5. Bahkan pada uji lintas hari dalam 2018, AUC hanya 0,321 untuk XGB dan 0,078 untuk RF. Jadi sumber masalah tidak dapat diatribusikan seluruhnya pada perpindahan dataset. F1w RF sebesar 0,631 di target 2017 juga menyamarkan sensitivitas 0,015 dan MCC 0,008.
+
+Di panel eksternal, serangan mencakup 88,6% observasi. AP sebesar 0,944 pada XGB sumber 2017 perlu dibaca terhadap prevalensi tinggi tersebut. MCC keempat model sumber bernilai negatif dan sensitivitas rerata tertinggi hanya 0,008. Evaluasi ini terbatas pada dua berkas dan tidak mengukur generalisasi ke seluruh serangan tahun 2019.
+
+### 3.2 RQ2 — Apakah model mengandalkan fitur yang bergeser?
+
+**Tabel 4. Keterpisahan domain, korelasi peringkat dan MCC ablasi XGB.** S dilaporkan sebagai rerata (minimum–maksimum) antarpasangan seed. Kolom F0 dan penghapusan fitur memakai MCC ± h.
+
+| Arah | AUC domain | ρ(I,W) | ρ(B0,B3) | S sumber | S B0 | S B3 | F0 | Tanpa 5 teratas |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 17→18 | 0.996 | 0.452 | 0.892 | 0.894 (0.871–0.946) | 0.862 (0.833–0.924) | 0.886 (0.854–0.918) | 0.057 ± 0.083 | 0.128 ± 0.004 |
+| 18→17 | 0.997 | 0.346 | 0.754 | 0.826 (0.701–0.888) | 0.838 (0.733–0.884) | 0.865 (0.817–0.928) | -0.208 ± 0.033 | -0.007 ± 0.008 |
+
+**Tabel 5. Lima fitur terpenting di sumber per arah.** I B0 dan I B3 dihitung di uji target. W dan KS membandingkan pool awal. W SHAP membandingkan sumber dan hari uji target untuk B0.
+
+| Arah | Fitur | I sumber | I B0 | I B3 | W | KS | W SHAP |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 17→18 | bwd packet length std | 1.012 | 0.744 | 0.719 | 0.291 | 0.142 | 0.640 |
+| 17→18 | init_win_bytes_backward | 0.692 | 0.354 | 0.343 | 0.548 | 0.098 | 0.397 |
+| 17→18 | min packet length | 0.649 | 0.250 | 0.303 | 0.215 | 0.203 | 0.685 |
+| 17→18 | init_win_bytes_forward | 0.623 | 0.439 | 0.430 | 0.226 | 0.198 | 0.906 |
+| 17→18 | avg bwd segment size | 0.408 | 0.566 | 0.366 | 0.308 | 0.125 | 0.252 |
+| 18→17 | min_seg_size_forward | 3.948 | 4.243 | 3.173 | 1.130 | 0.394 | 1.825 |
+| 18→17 | init_win_bytes_forward | 0.911 | 0.955 | 1.176 | 0.295 | 0.194 | 0.268 |
+| 18→17 | bwd packet length std | 0.226 | 0.327 | 0.265 | 1.082 | 0.148 | 0.136 |
+| 18→17 | fwd iat max | 0.104 | 0.177 | 0.159 | 0.280 | 0.203 | 0.085 |
+| 18→17 | init_win_bytes_backward | 0.099 | 0.158 | 0.445 | 0.265 | 0.099 | 0.081 |
+
+![Kepentingan sumber dan pergeseran fitur pada dua arah transfer](figure-p4/p4_shift_day.png)
+
+*Gambar 1. Setiap titik mewakili satu fitur. Sumbu horizontal memakai ln(1 + W) untuk mengurangi pengaruh nilai ekstrem. Warna menunjukkan jarak distribusi atribusi. Titik yang berimpit dapat mewakili beberapa fitur.*
+
+AUC domain sedikitnya 0,996 menunjukkan bahwa model mudah membedakan asal data. Hubungan peringkat I dan W positif pada kedua arah. Akan tetapi, perubahan nilai fitur dan perubahan kontribusinya tidak selalu sejalan. Pada 17→18, W untuk `init_win_bytes_forward` hanya 0,226 tetapi W SHAP mencapai 0,906. Pada 18→17, `bwd packet length std` memiliki W 1,082 dengan W SHAP 0,136. Kedua ukuran juga memakai hari target berbeda sehingga selisihnya tidak mengisolasi respons model terhadap satu fitur.
+
+**Tabel 6. Fitur dominan menurut kelas dan keputusan awal XGB.** Pasangan angka menunjukkan rerata absolut dan rerata bertanda dalam log-odds. Setiap seed dengan kelompok tidak kosong mendapat bobot sama. N adalah ukuran kelompok sebelum pengambilan sampel. Kolom B3 mengikuti anggota kelompok B0, termasuk yang berubah keputusan.
+
+| Arah | Kelompok | Seed aktif | Min N | Maks N | B0 | B3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 17→18 | normal | 5 | 10674 | 10674 | bwd packet length std (1.07, -1.07) | bwd packet length std (1.05, -1.05) |
+| 17→18 | attack | 5 | 9326 | 9326 | init_win_bytes_forward (0.63, +0.59) | init_win_bytes_forward (0.55, +0.42) |
+| 17→18 | TP | 3 | 11 | 300 | init_win_bytes_forward (0.67, +0.67) | init_win_bytes_forward (0.59, +0.25) |
+| 17→18 | TN | 5 | 10673 | 10674 | bwd packet length std (1.07, -1.07) | bwd packet length std (1.05, -1.05) |
+| 17→18 | FP | 2 | 1 | 1 | init_win_bytes_forward (0.73, +0.73) | init_win_bytes_forward (0.82, -0.82) |
+| 17→18 | FN | 5 | 9026 | 9326 | init_win_bytes_forward (0.63, +0.60) | init_win_bytes_forward (0.54, +0.43) |
+| 17→18 | recovered | 3 | 3 | 386 | init_win_bytes_backward (0.71, +0.53) | init_win_bytes_backward (0.73, +0.48) |
+| 18→17 | normal | 5 | 14757 | 14757 | min_seg_size_forward (4.35, -0.09) | min_seg_size_forward (3.23, -0.22) |
+| 18→17 | attack | 5 | 5243 | 5243 | min_seg_size_forward (3.86, -3.60) | min_seg_size_forward (2.98, -2.75) |
+| 18→17 | TP | 2 | 1 | 2 | min_seg_size_forward (5.55, +5.55) | min_seg_size_forward (3.34, +3.34) |
+| 18→17 | TN | 5 | 12073 | 13272 | min_seg_size_forward (4.12, -1.16) | min_seg_size_forward (3.12, -0.96) |
+| 18→17 | FP | 5 | 1485 | 2684 | min_seg_size_forward (5.82, +5.82) | min_seg_size_forward (3.83, +3.83) |
+| 18→17 | FN | 5 | 5241 | 5243 | min_seg_size_forward (3.86, -3.54) | min_seg_size_forward (2.97, -2.69) |
+| 18→17 | recovered | 5 | 301 | 802 | min_seg_size_forward (4.14, -4.09) | bwd packet length max (3.79, +3.79) |
+
+Pada 18→17, `min_seg_size_forward` menaikkan margin serangan pada FP (+5,82) dan menurunkannya pada FN (−3,54). Rerata bertanda untuk semua trafik normal (−0,09) menyamarkan dua pola yang berbeda pada TN dan FP. Pada 17→18, `init_win_bytes_forward` justru memberi kontribusi positif pada FN (+0,60). Kontribusi tersebut tidak cukup untuk mengatasi bias dan kontribusi fitur lain. Kelompok FP arah ini hanya berisi satu kasus pada masing-masing dari dua seed, sehingga pola FP tidak dapat digeneralisasi.
+
+### 3.3 RQ3 — Uji seleksi dan penghapusan fitur
+
+**Tabel 7. MCC ± h untuk seleksi fitur XGB tanpa label target.** F1 menggunakan gain, F2 menggunakan SHAP, F3 memilih W rendah, F4 menggabungkan SHAP dan W, serta F5 memilih secara acak. F0 tercantum pada Tabel 4.
+
+| Arah | k | F1 | F2 | F3 | F4 | F5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 17→18 | 5 | 0.017 ± 0.056 | -0.004 ± 0.004 | 0.000 ± 0.000 | 0.026 ± 0.044 | 0.031 ± 0.095 |
+| 17→18 | 10 | 0.140 ± 0.034 | 0.006 ± 0.016 | 0.000 ± 0.000 | 0.068 ± 0.009 | 0.082 ± 0.073 |
+| 17→18 | 20 | 0.064 ± 0.070 | 0.053 ± 0.090 | 0.000 ± 0.000 | 0.027 ± 0.042 | 0.081 ± 0.097 |
+| 18→17 | 5 | -0.223 ± 0.162 | -0.122 ± 0.100 | 0.000 ± 0.000 | 0.008 ± 0.132 | -0.011 ± 0.036 |
+| 18→17 | 10 | -0.120 ± 0.065 | -0.106 ± 0.025 | 0.000 ± 0.000 | 0.034 ± 0.106 | 0.063 ± 0.157 |
+| 18→17 | 20 | -0.213 ± 0.051 | -0.176 ± 0.067 | -0.040 ± 0.027 | -0.029 ± 0.019 | -0.007 ± 0.050 |
+
+Pada 17→18 dengan sepuluh fitur, F2 tertinggal 0,134 dari F1 (p Holm = 0,0121). F4 tidak konsisten mengungguli F5 pada kedua arah. Seleksi berdasarkan W rendah saja menghasilkan MCC mendekati nol pada kebanyakan konfigurasi. Fitur yang serupa distribusinya dapat membawa sedikit informasi untuk membedakan kelas.
+
+Penghapusan lima fitur SHAP teratas meningkatkan rerata MCC dari 0,057 ke 0,128 dan dari −0,208 ke −0,007. Nilai akhir arah kedua masih dekat nol. Karena model dilatih ulang, perubahan itu mencakup interaksi dan substitusi antarprediktor. Tanpa kontrol penghapusan acak lima fitur, manfaat spesifik penghapusan berbasis SHAP belum terisolasi.
+
+### 3.4 RQ4 — Adaptasi dengan anggaran label terbatas
+
+**Tabel 8. MCC ± h menurut jumlah label target.** Tiap baris memakai total label yang sama untuk empat strategi.
+
+| Arah | Model | n | B1 | B2 | B3 | B4 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 17→18 | XGB | 50 | -0.045 ± 0.063 | 0.022 ± 0.081 | 0.099 ± 0.109 | 0.424 ± 0.614 |
+| 17→18 | XGB | 250 | -0.007 ± 0.247 | -0.722 ± 0.521 | 0.140 ± 0.107 | 0.145 ± 0.171 |
+| 17→18 | XGB | 500 | 0.009 ± 0.237 | -0.930 ± 0.002 | 0.046 ± 0.106 | 0.630 ± 0.566 |
+| 17→18 | XGB | 2500 | -0.057 ± 0.047 | -0.225 ± 0.488 | 0.081 ± 0.020 | -0.049 ± 0.558 |
+| 17→18 | XGB | 5000 | -0.047 ± 0.036 | -0.415 ± 0.609 | -0.391 ± 0.383 | -0.116 ± 0.258 |
+| 17→18 | RF | 50 | 0.387 ± 0.419 | 0.027 ± 0.076 | 0.073 ± 0.002 | 0.161 ± 0.207 |
+| 17→18 | RF | 250 | 0.490 ± 0.253 | 0.007 ± 0.013 | 0.072 ± 0.001 | 0.113 ± 0.132 |
+| 17→18 | RF | 500 | 0.458 ± 0.260 | -0.222 ± 0.429 | 0.073 ± 0.002 | 0.167 ± 0.096 |
+| 17→18 | RF | 2500 | 0.465 ± 0.255 | -0.401 ± 0.402 | 0.073 ± 0.002 | 0.089 ± 0.030 |
+| 17→18 | RF | 5000 | 0.458 ± 0.260 | -0.490 ± 0.563 | 0.072 ± 0.001 | 0.127 ± 0.143 |
+| 18→17 | XGB | 50 | -0.126 ± 0.162 | 0.101 ± 0.266 | -0.086 ± 0.049 | -0.069 ± 0.053 |
+| 18→17 | XGB | 250 | -0.065 ± 0.037 | 0.553 ± 0.244 | 0.153 ± 0.223 | 0.028 ± 0.119 |
+| 18→17 | XGB | 500 | -0.065 ± 0.037 | 0.623 ± 0.179 | 0.249 ± 0.103 | 0.175 ± 0.219 |
+| 18→17 | XGB | 2500 | -0.050 ± 0.013 | 0.701 ± 0.009 | 0.470 ± 0.255 | 0.393 ± 0.202 |
+| 18→17 | XGB | 5000 | -0.064 ± 0.038 | 0.704 ± 0.002 | 0.332 ± 0.010 | 0.308 ± 0.022 |
+| 18→17 | RF | 50 | -0.133 ± 0.082 | 0.345 ± 0.236 | 0.025 ± 0.098 | 0.006 ± 0.023 |
+| 18→17 | RF | 250 | -0.104 ± 0.049 | 0.599 ± 0.195 | 0.319 ± 0.022 | 0.147 ± 0.333 |
+| 18→17 | RF | 500 | -0.075 ± 0.077 | 0.663 ± 0.049 | 0.419 ± 0.093 | 0.201 ± 0.372 |
+| 18→17 | RF | 2500 | -0.099 ± 0.051 | 0.706 ± 0.003 | 0.708 ± 0.005 | 0.705 ± 0.006 |
+| 18→17 | RF | 5000 | -0.099 ± 0.051 | 0.708 ± 0.002 | 0.709 ± 0.002 | 0.700 ± 0.022 |
+
+![Kurva MCC untuk empat strategi adaptasi dan acuan B0](figure-p4/p4_budget_day.png)
+
+*Gambar 2. Rerata MCC per anggaran. Jarak antartitik menunjukkan urutan anggaran. Garis putus-putus menunjukkan B0.*
+
+Pada 17→18 dengan 500 label, XGB B2 hampir membalik keputusan yang diharapkan (MCC −0,930, TPR 0,060 dan FPR 0,987). Penambahan sumber dalam B3 memberi selisih positif 0,977 tetapi hanya menghasilkan MCC 0,046. B4 mencapai 0,630 dengan variasi besar. MCC untuk seed 42, 1, 7, 123 dan 2024 berturut-turut 0,966, 0,955, 0,941, 0,287 dan 0,000. Pada seed terakhir, seluruh observasi diprediksi normal meskipun AUC sebesar 0,993. Rerata B4 turun menjadi −0,049 pada 2.500 label. Kurva ini tidak menunjukkan pemulihan yang konsisten ketika jumlah label bertambah.
+
+Pada 18→17, B2 mengungguli B3 dengan 500 label pada XGB dan RF. Penalti rerata akibat penggabungan sumber masing-masing 0,374 dan 0,244, dengan p Holm 0,0236 dan 0,0306. Pada 5.000 label RF, selisih rerata kedua strategi tinggal sekitar 0,001. Dampak pencampuran sumber bergantung pada komposisi data dan model. Data ini tidak mengisolasi mekanisme penyebab transfer negatif.
+
+**Tabel 9. Perubahan deteksi serangan XGB dari B0 ke B3 pada 500 label.**
+
+| Arah | Seed | FN awal | FN → TP | TP → FN |
+| --- | --- | --- | --- | --- |
+| 17→18 | 42 | 9315 | 3 | 9 |
+| 17→18 | 1 | 9048 | 386 | 0 |
+| 17→18 | 7 | 9326 | 0 | 0 |
+| 17→18 | 123 | 9026 | 0 | 300 |
+| 17→18 | 2024 | 9326 | 5 | 0 |
+| 18→17 | 42 | 5243 | 305 | 0 |
+| 18→17 | 1 | 5242 | 761 | 0 |
+| 18→17 | 7 | 5243 | 802 | 0 |
+| 18→17 | 123 | 5243 | 301 | 0 |
+| 18→17 | 2024 | 5241 | 688 | 2 |
+
+Pada 17→18, tiga serangan kembali terdeteksi pada seed 42 tetapi sembilan deteksi awal hilang. Pada seed 123, seluruh 300 deteksi awal hilang. Sebaliknya, pada 18→17 terdapat 301–802 FN yang kembali terdeteksi per seed dengan paling banyak dua TP yang hilang. Perhitungan ini melacak ID yang sama di dalam setiap seed. Menjumlahkannya antar-seed akan menghitung sebagian aliran berulang kali.
+
+**Tabel 10. Contoh lokal FN yang menjadi TP pada seed 42.** Skor adalah probabilitas keluaran model. Bias dan kontribusi berada di ruang log-odds. Hanya tiga kontribusi absolut terbesar ditampilkan.
+
+| Arah | Seed | ID | Model | Skor | Bias | Tiga kontribusi terbesar |
+| --- | --- | --- | --- | --- | --- | --- |
+| 17→18 | 42 | 9753707950848202758 | B0 | 0.35903 | -2.290 | bwd packet length std -0.94, init_win_bytes_backward +0.90, avg bwd segment size -0.74 |
+| 17→18 | 42 | 9753707950848202758 | B3 | 0.51239 | -2.298 | init_win_bytes_backward +0.97, bwd packet length std -0.89, avg bwd segment size -0.48 |
+| 18→17 | 42 | 17121528446057169142 | B0 | 0.00028 | -2.655 | min_seg_size_forward -4.06, init_win_bytes_forward -1.21, packet length mean -0.14 |
+| 18→17 | 42 | 17121528446057169142 | B3 | 0.52545 | -2.624 | bwd packet length max +3.35, min_seg_size_forward -2.71, init_win_bytes_forward -0.53 |
+
+Pada contoh 18→17, skor berubah dari 0,00028 menjadi 0,52545. Kontribusi negatif `min_seg_size_forward` melemah, sementara `bwd packet length max` memberikan kontribusi +3,35 setelah adaptasi. Pada contoh 17→18, penalti `avg bwd segment size` berkurang dari −0,74 menjadi −0,48. Kedua skor akhir hanya sedikit melampaui ambang. Hasil individual ini menjelaskan perubahan keputusan dan tidak menetapkan hubungan sebab akibat antara fitur trafik dan serangan.
+
+### 3.5 Implikasi dan batas validitas
+
+Sejalan dengan persoalan generalisasi NIDS [7,33], evaluasi lintas hari memperlihatkan bahwa kinerja dalam satu dataset pun dapat rendah. Peringkat SHAP yang relatif stabil antar-seed dapat menyertai detektor yang gagal. Karena itu, sebelum menafsirkan kepentingan fitur sebagai dasar seleksi, perlu dilihat tanda kontribusi pada jenis kesalahan tertentu dan diuji dampaknya melalui pelatihan ulang. Pendekatan ini dapat melengkapi studi penyelarasan domain [34] dan interpretabilitas [35].
+
+Eksperimen membatasi perbandingan pada dua model pohon, tanpa LightGBM [28]. Kesamaan keluarga ekstraktor membatasi ekstrapolasi ke studi XGBoost pada UNSW-NB15 [29] yang menggunakan skema fitur berbeda [30,31]. Perbedaan hari, prevalensi, keluarga serangan, dan konfigurasi pencatatan belum dipisahkan. Satu pemisahan hari tidak mengukur variasi antarsitus. Hasil ekstrem pada 2018 memerlukan audit lanjutan per keluarga serangan dan hari sebelum rekomendasi operasional. Analisis SHAP sesudah adaptasi hanya berlaku untuk XGB B3 dengan 500 label. Penjelasan B4 memerlukan analisis terpisah karena ambangnya juga berubah.
 
 ## 4. Kesimpulan
 
-<!-- Ringkas: diagnosis + koreksi (ranking vs ambang) + pemulihan few-shot + SHAP sadar
-     kondisi. Angka sudah terisi dari eksperimen. -->
+Pada panel 2017 ke 2018, XGB mempertahankan kemampuan pemeringkatan tinggi tetapi melewatkan hampir seluruh serangan pada ambang baku. Arah sebaliknya menunjukkan pemeringkatan yang buruk dan kerugian ketika data sumber ditambahkan pada 500 label target. Analisis per jenis kesalahan mengungkap kontribusi berlawanan yang tersembunyi dalam rerata kelas. Namun, kombinasi kepentingan SHAP dan pergeseran fitur belum terbukti sebagai aturan seleksi yang andal. Temuan terkuat penelitian ini adalah kemampuan menelusuri perubahan keputusan pada aliran yang sama serta mengukur deteksi yang hilang bersamaan dengan deteksi yang pulih.
 
-Penelitian ini menyajikan diagnosis dan pemulihan kegagalan generalisasi lintas-dataset
-pada NIDS dengan pipeline bebas-kebocoran, tanpa pemetaan fitur semantik, menggunakan
-CIC-IDS2017 (referensi) dan CSE-CIC-IDS2018 (target). Model referensi mencapai performa
-within-dataset tinggi (MCC 0,955 pada XGBoost dan 0,979 pada Random Forest) namun runtuh
-pada transfer lintas-dataset CIC2017 ke CIC2018 (MCC pada ambang 0,5 menjadi 0,067 dan
-0,175, recall serangan mendekati nol). Berbeda dari studi terdahulu, penelitian ini
-memisahkan kegagalan ranking dari kegagalan ambang — kalibrasi ambang mengangkat MCC
-XGBoost ke 0,498 (AUC 0,779) sedangkan Random Forest hanya ke 0,403 (AUC 0,573) — dan
-memulihkan deteksi melalui kalibrasi few-shot minimal, dengan 1% label target menaikkan
-MCC ke 0,663 hingga 0,969 bergantung model dan arah. Analisis SHAP sadar-kondisi (Spearman
-gagal-vs-pulih 0,72, namun antar-model hanya 0,20) menegaskan bahwa stabilitas peringkat
-fitur tidak menjamin transferabilitas. Penelitian lanjutan: kuantifikasi pergeseran
-distribusi, skenario lebih berat (mis. CIC-DDoS2019), klasifikasi multi-kelas, dan
-validasi trafik nyata.
+## Lampiran A. Perbandingan berpasangan
 
----
+**Tabel A1. Adaptasi pada 500 label.** Δ dihitung sebagai metode pertama dikurangi metode kedua sebelum pembulatan. CI t dapat melampaui batas teoretis metrik. Nilai dz yang besar dapat timbul dari simpangan baku antarseed yang kecil.
+
+| Arah | Model/k | Kontras | Δ MCC ± h | dz | p Holm |
+| --- | --- | --- | --- | --- | --- |
+| 17→18 | XGB | B1 − B0 | -0.047 ± 0.280 | -0.21 | 0.8352 |
+| 17→18 | XGB | B3 − B2 | 0.977 ± 0.107 | 11.34 | 0.0001726 |
+| 17→18 | XGB | B4 − B3 | 0.583 ± 0.534 | 1.36 | 0.2322 |
+| 17→18 | RF | B1 − B0 | 0.385 ± 0.259 | 1.85 | 0.1163 |
+| 17→18 | RF | B3 − B2 | 0.295 ± 0.431 | 0.85 | 0.5212 |
+| 17→18 | RF | B4 − B3 | 0.094 ± 0.096 | 1.22 | 0.2627 |
+| 18→17 | XGB | B1 − B0 | 0.144 ± 0.042 | 4.23 | 0.007679 |
+| 18→17 | XGB | B3 − B2 | -0.374 ± 0.151 | -3.07 | 0.0236 |
+| 18→17 | XGB | B4 − B3 | -0.074 ± 0.228 | -0.40 | 0.8352 |
+| 18→17 | RF | B1 − B0 | -0.084 ± 0.063 | -1.64 | 0.15 |
+| 18→17 | RF | B3 − B2 | -0.244 ± 0.109 | -2.78 | 0.03058 |
+| 18→17 | RF | B4 − B3 | -0.218 ± 0.422 | -0.64 | 0.6733 |
+
+**Tabel A2. Seleksi fitur pada ukuran k yang sama.**
+
+| Arah | Model/k | Kontras | Δ MCC ± h | dz | p Holm |
+| --- | --- | --- | --- | --- | --- |
+| 17→18 | 5 | F2 − F1 | -0.021 ± 0.053 | -0.48 | 1 |
+| 17→18 | 5 | F4 − F5 | -0.005 ± 0.065 | -0.10 | 1 |
+| 17→18 | 10 | F2 − F1 | -0.134 ± 0.043 | -3.84 | 0.01214 |
+| 17→18 | 10 | F4 − F5 | -0.014 ± 0.077 | -0.23 | 1 |
+| 17→18 | 20 | F2 − F1 | -0.012 ± 0.130 | -0.11 | 1 |
+| 17→18 | 20 | F4 − F5 | -0.054 ± 0.120 | -0.56 | 1 |
+| 18→17 | 5 | F2 − F1 | 0.101 ± 0.137 | 0.91 | 1 |
+| 18→17 | 5 | F4 − F5 | 0.019 ± 0.139 | 0.17 | 1 |
+| 18→17 | 10 | F2 − F1 | 0.014 ± 0.046 | 0.38 | 1 |
+| 18→17 | 10 | F4 − F5 | -0.028 ± 0.221 | -0.16 | 1 |
+| 18→17 | 20 | F2 − F1 | 0.037 ± 0.100 | 0.46 | 1 |
+| 18→17 | 20 | F4 − F5 | -0.022 ± 0.052 | -0.53 | 1 |
+
+## Lampiran B. Reproduksibilitas
+
+Eksperimen lokal menggunakan Python 3.14.0, NumPy 2.5.1, pandas 3.0.3, SciPy 1.18.0, scikit-learn 1.9.0, XGBoost 3.3.0 dan Matplotlib 3.11.0. TreeSHAP dijalankan melalui XGBoost. [Petunjuk replikasi](notebook_xai/README.md) menjelaskan urutan skrip serta lokasi data.
+
+- [Berkas sumber](out_p4/files.csv), [skema](out_p4/schema.json) dan [audit panel](out_p4/audit.csv).
+- [Metrik dan matriks kebingungan per seed](out_p4/metrics.csv), [ablasi](out_p4/ablation.csv) dan [kontras berpasangan](out_p4/paired.csv).
+- [Pergeseran dan kepentingan 76 fitur](out_p4/features.csv), [ringkasan per seed](out_p4/other.csv) dan [stabilitas per pasangan](out_p4/stability.csv).
+- [Atribusi kelompok](out_p4/attr.csv) dan [nilai fitur serta atribusi lokal](out_p4/local.csv).
 
 ## Ucapan Terima Kasih
 
-Penulis mengucapkan terima kasih kepada Politeknik Elektronika Negeri Surabaya (PENS)
-atas dukungan, dan kepada mitra AWS atas sumber daya komputasi cloud yang dipakai dalam
-eksperimen ini.
-
----
+Penulis berterima kasih kepada Politeknik Elektronika Negeri Surabaya (PENS) atas dukungannya dan kepada mitra AWS atas dukungan infrastruktur pada tahap awal penelitian.
 
 ## Daftar Pustaka
-
-<!-- Gaya nomor [n], urut sesuai kemunculan pertama di naskah (sinkron dengan .tex). -->
 
 [1] SHARAFALDIN, I., LASHKARI, A.H. dan GHORBANI, A.A., 2018. Toward generating a new intrusion detection dataset and intrusion traffic characterization. *Proc. 4th Int. Conf. Information Systems Security and Privacy (ICISSP)*, pp. 108-116.
 
@@ -557,3 +417,7 @@ eksperimen ini.
 [34] SUN, B. dan SAENKO, K., 2016. Deep CORAL: Correlation alignment for deep domain adaptation. *Proc. European Conf. Computer Vision (ECCV) Workshops*, pp. 443-450.
 
 [35] MOLNAR, C., 2022. *Interpretable Machine Learning: A Guide for Making Black Box Models Explainable*. Edisi ke-2.
+
+[36] LUNDBERG, S.M., ERION, G., CHEN, H., dkk., 2020. [From local explanations to global understanding with explainable AI for trees](https://www.nature.com/articles/s42256-019-0138-9). *Nature Machine Intelligence*, 2, 56–67.
+
+[37] SHARAFALDIN, I., LASHKARI, A.H., HAKAK, S. dan GHORBANI, A.A., 2019. Developing Realistic Distributed Denial of Service (DDoS) Attack Dataset and Taxonomy. *IEEE International Carnahan Conference on Security Technology*. [CIC-DDoS2019, Canadian Institute for Cybersecurity](https://www.unb.ca/cic/datasets/ddos-2019.html).
