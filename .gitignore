@@ -297,6 +297,7 @@ unswnb-15/json/paper1/modelA_9feat.json
 
 # Image files
 *.png
+!LLM/gambar/logo_pens.png
 # Pengecualian: gambar figure paper ransomware (dibutuhkan untuk kompilasi Overleaf)
 !ransomware/figures/*.png
 # Pengecualian: gambar diagram paper NIDS (TikZ->PNG untuk template Word JETS)
