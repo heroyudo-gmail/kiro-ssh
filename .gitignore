@@ -313,6 +313,21 @@ unswnb-15/json/paper1/modelA_9feat.json
 # Pengecualian: gambar Paper 4 XAI (unswnb-15) dari hasil nyata notebook_xai/04, untuk Overleaf
 !unswnb-15/figure-p4/*.png
 
+# Figures used by the Paper 3, 7 and 8 manuscripts
+!unswnb-15/folder3/p3_*.png
+!federated1/figure/fig_feature_alignment.png
+!federated1/figure/fig_fl_architecture.png
+!federated1/figure/fig_p7_adv.png
+!federated1/figure/fig_p7_mechanisms.png
+!federated1/figure/fig_p7_scarce.png
+!federated2/figure/fig_p8_buffer.png
+!federated2/figure/p8_*.png
+
+# Local experiment caches and generated submission packages
+unswnb-15/out_p3/**/*.npz
+unswnb-15/out_p4/texcheck/
+federated2/paper8*-overleaf.zip
+
 # PDF files (papers/references, tidak perlu di-upload)
 *.pdf
 
