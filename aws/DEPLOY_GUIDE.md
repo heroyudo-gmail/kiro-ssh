@@ -67,7 +67,7 @@ aws lambda update-function-configuration \
 cd aws/lambda/
 
 # Copy model ke folder lambda
-cp ../../notebooks/xgboost_model.json .
+cp ../notebooks/xgboost_model.json .
 
 # Zip deployment package
 zip lambda_code.zip index.py xgboost_model.json

@@ -21,13 +21,15 @@ Project ini mereplikasi dan memperluas paper yang mengusulkan sistem deteksi SSH
 
 ```
 kiro-ssh/
-├── notebooks/
-│   ├── model_training.ipynb        # Training Dataset A (625k samples)
-│   ├── deteksi_ssh.ipynb           # Multi-dataset comparison (A vs B)
-│   ├── ablation_study.ipynb        # Ablation study (Full → Top-5)
-│   ├── model_performance.ipynb     # Model performance comparison
-│   ├── testing.ipynb               # File test awal
 ├── aws/
+│   ├── notebooks/
+│   │   ├── model_training.ipynb    # Training Dataset A (625k samples)
+│   │   ├── deteksi_ssh.ipynb       # Multi-dataset comparison (A vs B)
+│   │   ├── ablation_study.ipynb    # Ablation study (Full → Top-5)
+│   │   ├── model_performance.ipynb # Model performance comparison
+│   │   ├── xgboost_model.json      # Model untuk paket Lambda
+│   │   ├── SSH-Bruteforce.csv
+│   │   └── Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv
 │   ├── 01-network.yaml             # CloudFormation: VPC + Subnet + Endpoints
 │   ├── 02-instances.yaml           # CloudFormation: 3 EC2 instances
 │   ├── 03-detection-pipeline.yaml  # CloudFormation: S3 + Lambda + SNS
@@ -36,9 +38,10 @@ kiro-ssh/
 │   ├── lambda/
 │   │   └── index.py                # Lambda code (backup, tidak digunakan)
 │   ├── DEPLOY_GUIDE.md             # Panduan deployment
-│   └── README.md                   # AWS overview
-├── hero.tex                         # Paper dengan data fiktif (paper1)
-├── hero2.tex                        # Paper dengan data real (paper2)
+│   ├── README.md                   # AWS overview
+│   ├── hero.tex                    # Paper dengan data fiktif (paper1)
+│   ├── hero2.tex                   # Paper dengan data real (paper2)
+│   └── hero3.tex                   # Versi ketiga naskah deteksi SSH
 ├── presentasi.md                    # Outline presentasi 20 slide
 ├── DOCUMENTATION.md                 # File ini
 └── README.md
