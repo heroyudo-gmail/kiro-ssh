@@ -1,0 +1,762 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\usepackage{url}
+\usepackage{placeins}
+\newsavebox{\pTable}
+\newcommand{\fitTable}{\ifdim\wd\pTable>\linewidth\resizebox{\linewidth}{!}{\usebox{\pTable}}\else\usebox{\pTable}\fi}
+\begin{document}
+
+\title{Federated Continual Learning for Network Intrusion Detection: Disentangling the Effects of Replay, Calibration, and Personalization}
+
+\author{\IEEEauthorblockN{Hero Yudo Martono}
+\IEEEauthorblockA{\textit{Dept. of Informatics and Computer Eng.} \\
+\textit{Politeknik Elektronika Negeri Surabaya}\\
+Surabaya, Indonesia \\
+hero@pens.ac.id}
+\and
+\IEEEauthorblockN{Iwan Syarif}
+\IEEEauthorblockA{\textit{Dept. of Informatics and Computer Eng.} \\
+\textit{Politeknik Elektronika Negeri Surabaya}\\
+Surabaya, Indonesia \\
+iwanarif@pens.ac.id}
+\and
+\IEEEauthorblockN{Ferry Astika Saputra}
+\IEEEauthorblockA{\textit{Dept. of Informatics and Computer Eng.} \\
+\textit{Politeknik Elektronika Negeri Surabaya}\\
+Surabaya, Indonesia \\
+ferryas@pens.ac.id}
+}
+
+\maketitle
+
+\begin{abstract}
+A network intrusion detector can lose accuracy across domains because its weights change or because its decision threshold becomes unsuitable. We separate these effects in a federated continual learning simulation with four sequential domains, three clients and five seeds. FCL-PerCal combines class-stratified replay, selective elastic weight consolidation, input-layer mixing and domain-specific threshold calibration. Under shared replay, removing replay reduces average Matthews correlation coefficient (MCC) from 0.7716 to 0.4425. Calibrating FedReplay without changing its weights raises average MCC from 0.7374 to 0.7639. With local replay and random partitions, the differences between FCL-PerCal and calibrated FedReplay range from $-0.0048$ to $-0.0019$ across three domain orders. All three paired 95\% intervals include zero. In the original order, calibrated Re-Fed-MLP achieves 0.9100 on the final domain and 0.1253 on earlier domains, compared with 0.8927 and 0.7139 for FCL-PerCal. Replay provides the largest observed contribution. Matching calibration leaves no consistent evidence of additional gains from the full configuration.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Federated continual learning, network intrusion detection, catastrophic forgetting, domain shift, threshold calibration.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Federated learning (FL) allows organizations to train network intrusion detection systems (NIDS) collaboratively \cite{r1,r2,r3,r4}. Deployment across networks introduces differences in traffic, feature extraction and attack prevalence \cite{r5,r6}. Even when the task remains binary, learning from a new network can degrade performance on earlier networks. A final test on the latest domain cannot reveal that loss.
+
+A second difficulty concerns how a score becomes a decision. Two detectors may share identical weights yet make different predictions because one uses labeled validation data to select a threshold. Comparing a calibrated personalized detector with a fixed-threshold global model confounds decision rules, training and access to historical information. We use FCL-PerCal as a framework for separating these effects.
+
+We ask four research questions. RQ1 measures forgetting under sequential FL without replay, consolidation or distillation. RQ2 examines which components explain final performance and how sensitive the results are to partitioning, sample selection and domain order. RQ3 examines adaptation and retention under limited final-domain labels. RQ4 examines replay capacity, storage, simulation time and transport overhead.
+
+Our contributions are fourfold.
+\begin{enumerate}
+\item We pair fixed and calibrated decisions on identical weights and ablate replay, selective consolidation and input-layer mixing.
+\item We relate stage-by-domain performance matrices to backward transfer to distinguish initial learning from subsequent loss.
+\item We compare the weakest domain and weakest client under local replay, including persistent class imbalance, and test gradient-based selection and alternative domain orders.
+\item We compare federated and centralized replay under matched training and validation budgets, separating the cost of calibration from the training fraction.
+\end{enumerate}
+
+\section{Related Work}
+\subsection{Federated intrusion detection}
+Research on wireless, IoT and DDoS traffic illustrates the diversity of FL settings \cite{r7,r8,r9,r10,r28,r29}. Personalized detection, clustering, graph models and hierarchical collaboration address differences among participating networks \cite{r11,r12,r13,r14}. Work on adversarial robustness \cite{r15,r16,r17,r18,r19,r20,r21,r22,r23,r24} and learning from scarce observations \cite{r25,r26,r27} addresses other deployment challenges. Robustness to a particular perturbation or performance on rare classes alone does not establish retention across sequential domains.
+
+FedAvg \cite{r30}, FedProx \cite{r31}, SCAFFOLD \cite{r32}, FedNova \cite{r33} and adaptive federated optimization \cite{r34} address aggregation and optimization under heterogeneous updates. FedPer \cite{r35} separates shared and personalized parameters. We personalize the input projection because the feature representation changes across networks.
+
+\subsection{Continual learning and historical information}
+Elastic weight consolidation (EWC) penalizes changes to important parameters \cite{r36}, Learning without Forgetting (LwF) transfers predictions from an earlier model \cite{r37}, and replay revisits historical examples \cite{r38}. FedWeIT uses task-specific knowledge transfer \cite{r39} and CFeD uses distillation \cite{r40}. We discuss both as related approaches. Our modern experimental comparator adapts the sample selection rule of Re-Fed \cite{r41} to a binary multilayer perceptron (MLP). Yu et al. study personalized continual learning through multi-granularity prompts \cite{r42}.
+
+For intrusion detection, Fathima et al. propose task-aware memory replay \cite{r43}, and Delgado et al. investigate domain-incremental IoT detection over nine stages \cite{r44}. Our study focuses on the interaction between replay composition and the decision threshold. We hold detector weights fixed for calibration comparisons and examine client and domain minima separately.
+
+\section{Problem Setting and Metrics}
+\subsection{Sequential domains}
+Table~\ref{tab:1} orders four public datasets by year. Each phase introduces one domain with the same normal-versus-attack task. Network, extractor, class composition and year change together. This design simulates cross-network shifts and cannot isolate temporal drift within one network. F76P combines nine aligned features, 67 CIC-specific positions set to zero for UNSW-NB15 and a source indicator.
+
+\begin{table*}[!tbp]
+\centering
+\caption{Domains in the original sequence. The feature counts exclude the source indicator.}
+\label{tab:1}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Phase & Node / year & Dataset & Extractor & Raw to used & Role \\
+\midrule
+$T_1$ & 15 (2015) & UNSW-NB15 & Argus/Bro & 42 $\to$ 9 & Initial domain \\
+$T_2$ & $2017$ & CIC-IDS2017 & CICFlowMeter & 76 $\to$ 76 & Extractor change and web traffic \\
+$T_3$ & $2018$ & CSE-CIC-IDS2018 & CICFlowMeter & 76 $\to$ 76 & Traffic distribution shift \\
+$T_4$ & $2019$ & CIC-DDoS2019 (01-12 $\to$ 03-11) & CICFlowMeter & 76 $\to$ 76 & Final DDoS adaptation \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+\subsection{Performance measures}
+We use the Matthews correlation coefficient to account for all four confusion counts under class imbalance. With $a=TP$, $b=TN$, $c=FP$ and $d=FN$,
+\begin{equation}
+\mathrm{MCC}=\frac{ab-cd}{\sqrt{(a+c)(a+d)(b+c)(b+d)}}.
+\end{equation}
+We assign zero when the denominator vanishes. Let $M_{ij}$ be test MCC on domain $j$ after stage $i$ and $T=4$. We report
+\begin{align}
+A &= T^{-1}\sum_{j=1}^{T}M_{Tj}, &
+W &= \min_{j\leq T} M_{Tj},\\
+R &= \frac{1}{T-1}\sum_{j<T}M_{Tj}, &
+\mathrm{BWT} &= R-\frac{1}{T-1}\sum_{j<T}M_{jj}.
+\end{align}
+Here $A$ is average MCC, $W$ is worst-phase MCC and $R$ is old-domain retention. Negative backward transfer (BWT) indicates a mean decline since first learning. A small decline can coexist with low initial scores. Pre-adaptation MCC (\texttt{fwt\_mcc}) measures performance averaged over the three incoming domains before each update at threshold 0.5. We compute
+\begin{equation}
+\frac{1}{T-1}\sum_{j=2}^{T}\mathrm{MCC}(f_{j-1},D_j^{\mathrm{test}};0.5)
+\end{equation}
+without subtracting a baseline score.
+
+\section{Methods}
+\subsection{Common training and original protocol}
+All strategies use a $77\to128\to64\to1$ MLP with ReLU hidden units and a sigmoid output. We transform features by $\operatorname{sign}(x)\log(1+|x|)$ and standardize using training statistics. Each of three clients trains for one local epoch per round for 15 rounds per domain. Adam minimizes binary cross-entropy with learning rate $10^{-3}$ and batch size 1024. Final weights carry over to the next domain.
+
+In \texttt{p8\_01}--\texttt{03}, we first cap each domain at 30,000 training and 50,000 test flows. Feature-row hashes identify duplicates. We retain unique rows and remove test rows present in the same domain's training set. A stratified 10\% validation split uses seed 0. Statistics come from the remaining training set before subsampling or client assignment. Pre-adaptation evaluation therefore has access to the target feature distribution.
+
+A fresh random permutation yields three nearly equal training partitions per domain. Client indices have no persistent organizational meaning. After each stage we evaluate all seen domains using model index 0 for FedPer, FedPer-Cal and FCL-PerCal and the global model otherwise. All clients may access the same historical examples in this protocol. Table~\ref{tab:1a} summarizes these choices.
+
+\begin{table*}[!tbp]
+\centering
+\caption{Original protocol. Calibration reselects decision thresholds after each stage.}
+\label{tab:1a}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Method & Shared replay & EWC & Input layer & Calibration \\
+\midrule
+FedAvg & No & No & Global & No \\
+FedAvg-Sqrt & No & No & Global & No \\
+FedPer & No & No & Local & No \\
+FedPer-Cal & No & No & Mixed & Yes \\
+FedEWC & No & All layers & Global & No \\
+FedReplay & Yes & No & Global & No \\
+FedLwF & No & None (distillation) & Global & No \\
+FCL-PerCal & Yes & Upper layers & Mixed & Yes \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+\subsection{Reference strategies}
+FedAvg weights client $k$ by its share of training examples $n_k/\sum_i n_i$. FedAvg-Sqrt uses a common positive global validation factor $c$, which cancels in normalization,
+\begin{equation}
+w_k=\frac{c\sqrt{n_k}}{\sum_i c\sqrt{n_i}}
+=\frac{\sqrt{n_k}}{\sum_i\sqrt{n_i}}.
+\end{equation}
+The original output identifier WCA-FedAvg thus denotes nearly uniform weights here. This experiment cannot test client-specific MCC weighting. Our FedPer variant keeps the first layer local and aggregates the remaining layers. FedPer-Cal mixes the first layer and recalibrates on retained validation sets. These four strategies omit replay, consolidation and distillation.
+
+FedEWC estimates diagonal importance from squared minibatch gradients on up to the first 2,000 training examples of each phase. It retains importance estimates and reference weights for each previous phase. The extra gradient for parameter $i$ is
+\begin{equation}
+5\sum_{j<t}F_i^{(j)}(\theta_i-\theta_i^{(j)}).
+\end{equation}
+FedReplay adds a class-proportional sample of $B=500$ examples per earlier phase. FedLwF freezes the preceding model and uses the effective target $(y+0.5\hat y_{\mathrm{old}})/1.5$.
+
+\subsection{FCL-PerCal}
+\emph{Step 1. Replay.} Each client augments current training data with accessible stratified samples. At stage four the shared protocol supplies about 1,500 historical examples per client. Local replay divides this capacity among owners.
+
+\emph{Step 2. Selective consolidation.} We apply the EWC gradient to the middle and output layers only. We zero importance for the input projection and its bias.
+
+\emph{Step 3. Input mixing.} After local training, the server fully aggregates the upper layers. For each client the input projection becomes
+\begin{equation}
+W_1^{(k)}\gets 0.7 W_1^{(k)}+0.3\overline W_1,
+\end{equation}
+where $\overline W_1$ is the aggregated projection.
+
+\emph{Step 4. Threshold calibration.} After each stage $t$, each evaluated model rescores labeled validation examples for every domain $j\leq t$. A score $p$ predicts an attack if $p\geq\tau$. We maximize validation MCC over 33 thresholds $\tau=0.1+0.025r$, $r=0,\ldots,32$. The search starts at score $-1$ and threshold 0.5. Strict improvement keeps the earliest maximizer in a tie. Follow-up runs use 0.5 for single-class validation. The search spans 0.1 through 0.9. For validation set $V_{jk}$ and grid $\mathcal G$, the rule is
+\begin{equation}
+\tau^*_{t,j,k}\in\underset{\tau\in\mathcal G}{\arg\max}\,
+\mathrm{MCC}(f_{t,k},V_{jk};\tau).
+\end{equation}
+Uncalibrated methods use 0.5. Test labels never enter selection. Calibration leaves weights and subsequent updates unchanged. Domain identity selects both normalization statistics and threshold. Inference requires known domain identity and calibration requires retained labeled validation data.
+
+\medskip
+\noindent\textbf{Algorithm 1. FCL-PerCal}
+\begin{algorithmic}[1]
+\STATE Initialize client models, histories and buffers.
+\FOR{each stage $t=1,\ldots,T$}
+\FOR{each of 15 rounds}
+\FOR{each client $k$}
+\STATE Combine current data with accessible replay.
+\STATE Train one epoch with selective EWC.
+\ENDFOR
+\STATE Aggregate upper layers and mix input layers.
+\ENDFOR
+\STATE Save reference parameters and masked Fisher estimates.
+\STATE Store stratified examples for future stages.
+\FOR{each evaluated model and domain $j\leq t$}
+\STATE Set $\tau^*=0.5$ and $s^*=-1$.
+\IF{validation contains both classes}
+\FOR{$r=0,\ldots,32$}
+\STATE Compute validation MCC $s$ at $\tau=0.1+0.025r$.
+\IF{$s>s^*$}
+\STATE Set $(s^*,\tau^*)=(s,\tau)$.
+\ENDIF
+\ENDFOR
+\ENDIF
+\STATE Evaluate domain $j$ at $\tau^*$ and record MCC.
+\ENDFOR
+\ENDFOR
+\end{algorithmic}
+
+\subsection{Follow-up protocols}
+\emph{Shared replay (\texttt{p8\_04}).} We evaluate all three personalized models on identical domain test sets. For global models we replicate one score across indices for bookkeeping. This leaves the number of independent runs unchanged. Shared Fisher estimates use model 0 and current training data. Separate random streams control partitions, replay and minibatches.
+
+FCL-B0 removes replay, FCL-noEWC removes consolidation and FCL-noMix fully aggregates the input layer. FCL-noCal evaluates the full model at 0.5. FedReplay+Cal recalibrates the same FedReplay weights. These comparisons isolate individual changes without estimating all interactions.
+
+\emph{Local replay (\texttt{p8\_05}).} Clients retain 167, 167 and 166 of their own examples per earlier domain. Normalization, validation, Fisher estimation and testing are local. Model $k$ always evaluates partition $k$. Random partitions are nearly equal. Under non-IID allocation the respective clients receive approximately 55/30/15\% of normal examples and 15/30/55\% of attacks in training, validation and testing. Identities, allocation patterns and memories persist across phases in this simulation.
+
+\emph{Matched labels (\texttt{p8\_06}).} We stratify the fourth domain before validation splitting and normalization, keeping the test set fixed. Training/validation counts are 109/12, 546/61 and 10,930/1,215 at 1\%, 5\% and 100\%. Stratification uses known classes, so these budgets count labels provided to the models and exclude label discovery costs. Central-Replay+Cal pools locally standardized training examples and local buffers for one model with one epoch per round. Calibration remains client- and domain-specific. FedReplay+Cal sees the same examples but differs in aggregation and number of Adam steps.
+
+Within each seed we average three client MCCs per matrix cell before computing $A$, $W$, $R$ and BWT. We also average the four final domain scores separately for each client and take the minimum (worst-client MCC) and sample standard deviation across these three means.
+
+\subsection{Sample selection and domain order}
+In \texttt{p8\_07} we adapt Algorithm 1 and equations (3)--(5) of Li et al.~\cite{r41} to full-data random local partitions. After each nonfinal phase, client $k$ initializes an informative model $v_0$ from its last local weights before aggregation. Given aggregated weights $w$, it takes five steps on the mean local binary cross-entropy over $D_k$,
+\begin{align}
+v_r &= v_{r-1}-\eta\left[\nabla\bar\ell_{D_k}(v_{r-1})
++\frac{1-\lambda}{2\lambda}(v_{r-1}-w)\right],\\
+I_i &= \sum_{r=1}^{5}\frac{\|\nabla\ell_i(v_r)\|_2^2}{r}.
+\end{align}
+We set $\eta=0.01$ and $\lambda=0.5$. Scores include bias gradients. Clients retain the highest ranked examples within their respective quotas without class constraints. The informative model only selects samples, adding local computation but no rounds. Re-Fed-MLP uses the same detector and aggregation as FedReplay at threshold 0.5. Re-Fed-MLP+Cal recalibrates its weights. Initialization, mean gradients, step count and per-phase quotas are specific to this adaptation.
+
+In \texttt{p8\_08}, order A follows Table~\ref{tab:1}. B swaps the first two domains and C reverses the first three. CIC-DDoS2019 stays last. B and C test sensitivity without chronological interpretation. Within a seed, partitions, normalization and stratified replay follow domain identity. Minibatch shuffling follows stage position. BWT uses each order's own diagonal. Both analyses reuse the original random local controls from \texttt{p8\_05}.
+
+\section{Experimental Setup and Results}
+\subsection{Execution and statistical analysis}
+The original runs used AWS SageMaker \texttt{ml.m5.2xlarge} (8 vCPUs, 32 GB RAM, Amazon Linux 2023), with float32 inputs and initial parameters. We used seeds 13, 42, 101, 202 and 303, except for RQ4, which used 42, 13 and 101. Follow-up runs used the same five seeds and training schedule on an Intel Core i7-12700 with Python 3.14, NumPy 2.5.1 and one numerical thread per process. We do not compare runtimes across environments.
+
+We compute domain summaries within each seed. Original results reported as mean $\pm$ half-width use individual 95\% Student $t$ intervals with four degrees of freedom. We subtract each comparator from FCL-PerCal within seed before rounding. Two-sided paired $t$ tests use Holm correction at 0.05 across 21 contrasts (seven comparators by three metrics). Pre-adaptation, RQ3 and RQ4 results are descriptive. With five seeds, normality of differences is difficult to assess.
+
+Follow-up contrasts use individual exploratory paired 95\% intervals without multiplicity correction. They fall outside the original test family. The identical random full-budget controls in \texttt{p8\_05} and \texttt{p8\_06} count once across conditions. Order contrasts use the same seeds against A. Reusing results does not increase sample size.
+
+\subsection{RQ1. Sequential baselines}
+Table~\ref{tab:2} shows mean BWT between $-0.5041$ and $-0.4895$. FedPer-Cal achieves the highest average MCC in this group (0.4300) and the most negative BWT. Ranking by final score therefore differs from ranking by loss since initial learning.
+
+\begin{table*}[!tbp]
+\centering
+\caption{Sequential training without replay, parameter consolidation or distillation. Five-seed means and 95\% interval half-widths.}
+\label{tab:2}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Method & Average MCC & Worst-phase MCC & BWT \\
+\midrule
+FedAvg & $0.3918 \pm 0.0400$ & $0.1260 \pm 0.0137$ & $-0.4895 \pm 0.0584$ \\
+FedAvg-Sqrt & $0.3909 \pm 0.0436$ & $0.1208 \pm 0.0199$ & $-0.4908 \pm 0.0639$ \\
+FedPer & $0.3890 \pm 0.0391$ & $0.1156 \pm 0.0313$ & $-0.4931 \pm 0.0552$ \\
+FedPer-Cal & $0.4300 \pm 0.0427$ & $0.1814 \pm 0.0179$ & $-0.5041 \pm 0.0491$ \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+\subsection{RQ2. Final performance and retention}
+Across Tables~\ref{tab:2} and~\ref{tab:3}, FCL-PerCal has the highest average and worst-phase MCC. Both exceed all seven original comparators after Holm correction (adjusted $p\leq0.0340$). FedLwF has the highest pre-adaptation MCC among the continual strategies, although its score remains negative.
+
+\begin{table*}[!tbp]
+\centering
+\caption{Continual strategies under the original protocol. Five-seed means and 95\% interval half-widths.}
+\label{tab:3}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Method & Average MCC & Worst-phase MCC & BWT & Pre-adaptation MCC \\
+\midrule
+FedEWC & $0.4122 \pm 0.0276$ & $0.1184 \pm 0.0288$ & $-0.4646 \pm 0.0438$ & $-0.1213 \pm 0.0997$ \\
+FedLwF & $0.5151 \pm 0.0332$ & $0.3761 \pm 0.0377$ & $-0.2831 \pm 0.0386$ & $-0.0879 \pm 0.0380$ \\
+FedReplay & $0.7417 \pm 0.0211$ & $0.4115 \pm 0.0612$ & $-0.0276 \pm 0.0263$ & $-0.0996 \pm 0.1225$ \\
+FCL-PerCal & $0.7851 \pm 0.0165$ & $0.5726 \pm 0.0807$ & $-0.0299 \pm 0.0199$ & $-0.0979 \pm 0.1231$ \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+Table~\ref{tab:3a} locates the largest gain over FedReplay on UNSW-NB15 ($+0.1611$). Differences on CIC-IDS2017, CSE-CIC-IDS2018 and CIC-DDoS2019 are $+0.0166$, $-0.0043$ and $+0.0001$. The first domain accounts for most of the mean advantage.
+
+\begin{table*}[!tbp]
+\centering
+\caption{Final MCC by domain after stage four, averaged over five seeds.}
+\label{tab:3a}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Method & UNSW-NB15 & CIC-IDS2017 & CSE-CIC-IDS2018 & CIC-DDoS2019 \\
+\midrule
+FedAvg & $0.4081$ & $0.1260$ & $0.1510$ & $0.8822$ \\
+FedAvg-Sqrt & $0.4084$ & $0.1208$ & $0.1490$ & $0.8854$ \\
+FedPer & $0.4199$ & $0.1156$ & $0.1407$ & $0.8801$ \\
+FedPer-Cal & $0.4067$ & $0.1814$ & $0.2376$ & $0.8941$ \\
+FedEWC & $0.4756$ & $0.1184$ & $0.1614$ & $0.8933$ \\
+FedReplay & $0.4115$ & $0.8680$ & $0.7914$ & $0.8960$ \\
+FedLwF & $0.4068$ & $0.4157$ & $0.4416$ & $0.7963$ \\
+FCL-PerCal & $0.5726$ & $0.8846$ & $0.7871$ & $0.8961$ \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+For FedReplay, individual intervals for the contrasts in Table~\ref{tab:3b} are $[0.0134,0.0734]$ for average MCC, $[0.0604,0.2619]$ for worst-phase MCC and $[-0.0477,0.0430]$ for BWT. The BWT result (adjusted $p=0.8916$) establishes neither reduced forgetting nor equivalence.
+
+\begin{table*}[!tbp]
+\centering
+\caption{Paired differences from each comparator (FCL-PerCal minus comparator). Parentheses give Holm-adjusted $p$-values.}
+\label{tab:3b}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Comparator & Average MCC & Worst-phase MCC & BWT \\
+\midrule
+FedAvg & $+0.3933 (0.0003)$ & $+0.4466 (0.0007)$ & $+0.4595 (0.0005)$ \\
+FedAvg-Sqrt & $+0.3942 (0.0004)$ & $+0.4519 (0.0008)$ & $+0.4609 (0.0005)$ \\
+FedPer & $+0.3961 (0.0003)$ & $+0.4570 (0.0012)$ & $+0.4631 (0.0004)$ \\
+FedPer-Cal & $+0.3551 (0.0005)$ & $+0.3912 (0.0010)$ & $+0.4742 (0.0004)$ \\
+FedEWC & $+0.3729 (0.0001)$ & $+0.4542 (0.0011)$ & $+0.4346 (0.0002)$ \\
+FedReplay & $+0.0434 (0.0340)$ & $+0.1611 (0.0340)$ & $-0.0024 (0.8916)$ \\
+FedLwF & $+0.2700 (0.0004)$ & $+0.1965 (0.0104)$ & $+0.2532 (0.0008)$ \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+For each seed we reconstruct the first three domains' mean initial MCC as $R-\mathrm{BWT}$. Table~\ref{tab:3c} and Fig.~\ref{fig:1} show that FCL-PerCal already leads FedReplay at first learning (0.7780 versus 0.7179). The final means are 0.7481 and 0.6903. The initial gap largely persists. These endpoints cannot reveal intermediate losses.
+
+\begin{table*}[!tbp]
+\centering
+\caption{First three domains. Initial means reconstructed from final scores and BWT. Intervals use five seeds.}
+\label{tab:3c}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Method & At first learning & After stage 4 & Change (BWT) \\
+\midrule
+FedAvg & $0.7178 \pm 0.0103$ & $0.2284 \pm 0.0492$ & $-0.4895 \pm 0.0584$ \\
+FedAvg-Sqrt & $0.7168 \pm 0.0104$ & $0.2260 \pm 0.0547$ & $-0.4908 \pm 0.0639$ \\
+FedPer & $0.7185 \pm 0.0160$ & $0.2254 \pm 0.0473$ & $-0.4931 \pm 0.0552$ \\
+FedPer-Cal & $0.7793 \pm 0.0328$ & $0.2752 \pm 0.0484$ & $-0.5041 \pm 0.0491$ \\
+FedEWC & $0.7164 \pm 0.0100$ & $0.2518 \pm 0.0352$ & $-0.4646 \pm 0.0438$ \\
+FedReplay & $0.7179 \pm 0.0119$ & $0.6903 \pm 0.0265$ & $-0.0276 \pm 0.0263$ \\
+FedLwF & $0.7045 \pm 0.0106$ & $0.4213 \pm 0.0453$ & $-0.2831 \pm 0.0386$ \\
+FCL-PerCal & $0.7780 \pm 0.0331$ & $0.7481 \pm 0.0248$ & $-0.0299 \pm 0.0199$ \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+\begin{figure}[!tbp]
+\centering\includegraphics[width=\linewidth,height=0.34\textheight,keepaspectratio]{figure/p8_retention_endpoints.png}
+\caption{MCC on the first three domains when learned and after stage four. Lines connect endpoint means only.}\label{fig:1}
+\end{figure}
+
+
+\subsection{RQ3. Reduced training with full validation}
+In \texttt{p8\_02} only fourth-stage weight updates use stratified 1\% or 5\% subsets. Normalization uses the full training feature distribution. FedPer-Cal and FCL-PerCal use full validation labels, while FedEWC and FedReplay use 0.5. These fractions therefore exclude part of the annotation cost. Evaluation covers the entire fourth-domain test set after adaptation.
+
+\begin{table*}[!tbp]
+\centering
+\caption{Full validation with reduced training data. Recall and MCC refer to CIC-DDoS2019. Retention averages the first three domains.}
+\label{tab:4}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Training fraction & Method & New recall & New MCC & Retention \\
+\midrule
+1\% & FedPer-Cal & $0.8817 \pm 0.0514$ & $0.7098 \pm 0.1116$ & $0.3434 \pm 0.0463$ \\
+1\% & FedEWC & $0.8954 \pm 0.0412$ & $0.6891 \pm 0.0955$ & $0.2646 \pm 0.0350$ \\
+1\% & FedReplay & $0.6077 \pm 0.2888$ & $0.5327 \pm 0.3000$ & $0.7025 \pm 0.0209$ \\
+1\% & FCL-PerCal & $0.8360 \pm 0.0351$ & $0.6925 \pm 0.1072$ & $0.7587 \pm 0.0211$ \\
+\midrule
+5\% & FedPer-Cal & $0.8727 \pm 0.0304$ & $0.7550 \pm 0.0739$ & $0.3174 \pm 0.0388$ \\
+5\% & FedEWC & $0.8885 \pm 0.0331$ & $0.7482 \pm 0.0679$ & $0.2688 \pm 0.0547$ \\
+5\% & FedReplay & $0.8563 \pm 0.0366$ & $0.7977 \pm 0.0405$ & $0.6950 \pm 0.0219$ \\
+5\% & FCL-PerCal & $0.8801 \pm 0.0412$ & $0.8109 \pm 0.0474$ & $0.7258 \pm 0.0246$ \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+At 1\%, FedPer-Cal leads in new-domain MCC (0.7098) and FedEWC in recall (0.8954). FCL-PerCal scores 0.6925 on the new domain and leads in retention at 0.7587, improving on FedReplay by 0.1598 and 0.0561, respectively. At 5\%, FCL-PerCal leads in new MCC (0.8109) and retention (0.7258), while FedEWC retains the highest recall (Table~\ref{tab:4}).
+
+\begin{table}[!tbp]
+\centering
+\caption{FCL-PerCal minus FedReplay with full validation. Individual paired intervals, five seeds.}
+\label{tab:4a}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Fraction & MCC metric & Difference & 95\% CI \\
+\midrule
+1\% & New domain & $+0.1598$ & $[-0.1068, +0.4263]$ \\
+1\% & Retention & $+0.0561$ & $[+0.0287, +0.0836]$ \\
+5\% & New domain & $+0.0132$ & $[-0.0169, +0.0433]$ \\
+5\% & Retention & $+0.0308$ & $[+0.0182, +0.0433]$ \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+
+\begin{figure*}[!tbp]
+\centering\includegraphics[width=\linewidth,height=0.34\textheight,keepaspectratio]{figure/p8_adaptation_ci.png}
+\caption{New-domain MCC and old-domain retention under limited training with full validation. Bars show individual 95\% intervals.}\label{fig:2}
+\end{figure*}
+
+
+Both retention intervals in Table~\ref{tab:4a} lie above zero. Both new-domain intervals include zero, with greatest uncertainty at 1\% (Fig.~\ref{fig:2}). Evidence is stronger for retention than for faster adaptation. Binary domain-wide evaluation cannot isolate detection of previously unseen attack families.
+
+\subsection{RQ4. Replay capacity and simulation time}
+Table~\ref{tab:5} and Fig.~\ref{fig:3} show that for FCL-PerCal, $B=500$ gives the highest average MCC (0.7855) and BWT closest to zero ($-0.0221$). The smallest buffer ($B=100$) gives the highest worst-phase MCC (0.6101). At $B=1000$, FedReplay reaches 0.7610 against 0.7638 for FCL-PerCal. The three-seed subset explains differences from Table~\ref{tab:3}. The separate shared ablation below includes $B=0$ under its own evaluation protocol.
+
+\begin{table*}[!tbp]
+\centering
+\caption{Replay capacity per phase. Time for four stages is the mean and sample standard deviation in seconds over three seeds.}
+\label{tab:5}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Method & $B$ & Replay (KiB) & Time (s) & Average MCC & Worst-phase MCC & BWT \\
+\midrule
+FedReplay & $100$ & $92.6$ & $4.64 \pm 0.71$ & $0.6833$ & $0.3904$ & $-0.0996$ \\
+FCL-PerCal & $100$ & $92.6$ & $4.38 \pm 0.18$ & $0.7444$ & $0.6101$ & $-0.0709$ \\
+FedReplay & $500$ & $462.9$ & $4.44 \pm 0.06$ & $0.7315$ & $0.3969$ & $-0.0394$ \\
+FCL-PerCal & $500$ & $462.9$ & $4.75 \pm 0.09$ & $0.7855$ & $0.5891$ & $-0.0221$ \\
+FedReplay & $1000$ & $925.8$ & $5.88 \pm 1.65$ & $0.7610$ & $0.4563$ & $0.0020$ \\
+FCL-PerCal & $1000$ & $925.8$ & $5.14 \pm 0.11$ & $0.7638$ & $0.4783$ & $-0.0428$ \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+\begin{figure}[!tbp]
+\centering\includegraphics[width=\linewidth,height=0.34\textheight,keepaspectratio]{figure/fig_p8_buffer.png}
+\caption{Effect of replay capacity on MCC over three seeds.}\label{fig:3}
+\end{figure}
+
+
+The replay column counts one copy of features and labels for three earlier domains. The MLP has $P=78\times128+129\times64+65=18{,}305$ parameters. FCL-PerCal retains reference weights and full Fisher arrays, including masked entries. At four bytes per entry these require $3\times2\times P\times4/1024=429.0$ KiB, or about 892 KiB including replay at $B=500$. Historical validation adds $\sum_{j=1}^{3}v_j(77\times4+b_j)/1024$ KiB for $v_j$ rows and $b_j$ bytes per label. The CSV files omit these per-domain quantities. The estimate excludes active models, normalization statistics, temporary copies and runtime overhead.
+
+\subsection{Separate Amazon S3 transport benchmark}
+In \texttt{ap-southeast-1} we timed sequential uploads and downloads of a compressed initial parameter archive for three clients. Six archive transfers imply 400.98 KiB per round. Mean time over five rounds was 0.159 seconds. This shared benchmark measures transport separately from simulation time. It cannot establish per-method traffic or end-to-end distributed performance.
+
+\subsection{RQ2. Ablation and stage trajectories}
+Removing replay gives the largest drop in average MCC (0.3290, Table~\ref{tab:6}). On unchanged weights, calibration increases FedReplay by 0.0265 $[0.0078,0.0452]$ and FCL-PerCal by 0.0347 $[0.0099,0.0595]$. The gap between the two methods contracts from 0.0342 to 0.0077 when both use calibration. The intervals for removing EWC or mixing each include zero.
+
+\begin{table*}[!tbp]
+\centering
+\caption{Shared replay ablation. Differences are five-seed average MCC for FCL-PerCal minus each row.}
+\label{tab:6}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Strategy & Average MCC & Worst-phase MCC & BWT & Difference [95\% CI] \\
+\midrule
+FedAvg & $0.3905$ & $0.1173$ & $-0.4979$ & $+0.3810 [+0.3456, +0.4165]$ \\
+FedReplay & $0.7374$ & $0.4288$ & $-0.0322$ & $+0.0342 [+0.0020, +0.0664]$ \\
+FedReplay+Cal & $0.7639$ & $0.5254$ & $-0.0600$ & $+0.0077 [-0.0206, +0.0360]$ \\
+FCL-B0 & $0.4425$ & $0.1999$ & $-0.4948$ & $+0.3290 [+0.2786, +0.3794]$ \\
+FCL-noEWC & $0.7688$ & $0.5346$ & $-0.0581$ & $+0.0028 [-0.0110, +0.0167]$ \\
+FCL-noMix & $0.7658$ & $0.5217$ & $-0.0622$ & $+0.0057 [-0.0261, +0.0375]$ \\
+FCL-noCal & $0.7369$ & $0.4292$ & $-0.0357$ & $+0.0347 [+0.0099, +0.0595]$ \\
+FCL-PerCal & $0.7716$ & $0.5462$ & $-0.0554$ & Reference \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+\begin{figure*}[!tbp]
+\centering\includegraphics[width=\linewidth,height=0.34\textheight,keepaspectratio]{figure/p8_matrix_followup.png}
+\caption{Stage-by-domain MCC under shared replay. Each cell averages three model indices and five seeds. Blank cells indicate unseen domains.}\label{fig:4}
+\end{figure*}
+
+
+Figure~\ref{fig:4} reveals a temporary decline on UNSW-NB15 from 0.5927 to 0.4971 after stage two, followed by partial recovery to 0.5124 and 0.5462. On CIC-IDS2017, FCL-PerCal falls from 0.9498 to 0.8556 before recovering to 0.8747. Endpoint differences conceal both trajectories.
+
+\subsection{RQ2. Local replay across all clients}
+FCL-PerCal trails FedReplay+Cal slightly on random partitions by average MCC. The ranking reverses under class skew, although FCL-PerCal still has a lower worst-client score (0.6677 versus 0.6688). Its between-client standard deviation rises from 0.0188 to 0.0568 while the weakest domain remains relatively stable (Table~\ref{tab:7}).
+
+\begin{table*}[!tbp]
+\centering
+\caption{Local replay. Client SD averages the within-seed standard deviations of the three client means.}
+\label{tab:7}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Partition & Method & Average MCC & Worst-phase MCC & Worst-client MCC & Client SD & BWT \\
+\midrule
+Random & FedReplay & $0.7274$ & $0.4183$ & $0.7253$ & $0.0021$ & $-0.0474$ \\
+Random & FedReplay+Cal & $0.7604$ & $0.5352$ & $0.7446$ & $0.0160$ & $-0.0617$ \\
+Random & FCL-noCal & $0.7257$ & $0.4177$ & $0.7208$ & $0.0050$ & $-0.0493$ \\
+Random & FCL-PerCal & $0.7586$ & $0.5326$ & $0.7398$ & $0.0188$ & $-0.0605$ \\
+\midrule
+Non-IID & FedReplay & $0.6614$ & $0.4448$ & $0.5788$ & $0.0730$ & $-0.0165$ \\
+Non-IID & FedReplay+Cal & $0.7279$ & $0.5328$ & $0.6688$ & $0.0536$ & $-0.0595$ \\
+Non-IID & FCL-noCal & $0.6910$ & $0.4237$ & $0.6432$ & $0.0423$ & $-0.0126$ \\
+Non-IID & FCL-PerCal & $0.7312$ & $0.5376$ & $0.6677$ & $0.0568$ & $-0.0609$ \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+\subsection{RQ3. Matched label budgets}
+Central-Replay+Cal leads in average MCC at all budgets (Table~\ref{tab:8}). Its differences from FedReplay+Cal are 0.0160, 0.0251 and 0.0127 at 1\%, 5\% and 100\%. At 1\%, each client has four validation examples. One client per seed has a single class and uses the fallback threshold of 0.5.
+
+\begin{table*}[!tbp]
+\centering
+\caption{Matched label budgets including validation. The fraction applies only to the fourth domain.}
+\label{tab:8}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Fraction & Method & Average MCC & New MCC & Retention & Worst-client MCC \\
+\midrule
+1\% & Central-Replay+Cal & $0.7201$ & $0.6721$ & $0.7361$ & $0.6958$ \\
+1\% & FedReplay+Cal & $0.7041$ & $0.6328$ & $0.7279$ & $0.6759$ \\
+1\% & FCL-PerCal & $0.6972$ & $0.6274$ & $0.7204$ & $0.6669$ \\
+\midrule
+5\% & Central-Replay+Cal & $0.7440$ & $0.7919$ & $0.7280$ & $0.7359$ \\
+5\% & FedReplay+Cal & $0.7189$ & $0.7436$ & $0.7106$ & $0.6950$ \\
+5\% & FCL-PerCal & $0.7184$ & $0.7377$ & $0.7120$ & $0.6893$ \\
+\midrule
+100\% & Central-Replay+Cal & $0.7731$ & $0.8871$ & $0.7351$ & $0.7576$ \\
+100\% & FedReplay+Cal & $0.7604$ & $0.8910$ & $0.7169$ & $0.7446$ \\
+100\% & FCL-PerCal & $0.7586$ & $0.8927$ & $0.7139$ & $0.7398$ \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+\begin{figure*}[!tbp]
+\centering\includegraphics[width=\linewidth,height=0.34\textheight,keepaspectratio]{figure/p8_calibrated_contrasts.png}
+\caption{Average MCC differences between FCL-PerCal and FedReplay+Cal. Positive differences favor FCL-PerCal. Bars are individual paired 95\% intervals.}\label{fig:5}
+\end{figure*}
+
+
+All five intervals in Fig.~\ref{fig:5} include zero. At 1\% and 5\%, FCL-PerCal differs from FedReplay+Cal by $-0.0070$ and $-0.0004$. Matching labels and calibration reveals no consistent advantage. The intervals also leave equivalence unresolved.
+
+\subsection{Worst-phase and worst-client differences}
+Under local non-IID replay the worst-phase contrast is positive ($+0.0048$) and the worst-client contrast negative ($-0.0011$). All intervals in Table~\ref{tab:9} include zero. Shared replay compares models on identical tests, whereas local replay evaluates each model on its owner's partition.
+
+\begin{table*}[!tbp]
+\centering
+\caption{FCL-PerCal minus FedReplay+Cal for the two minimum scores. Individual paired 95\% intervals, five seeds.}
+\label{tab:9}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Replay and partition & Fraction & Worst-phase MCC [95\% CI] & Worst-client MCC [95\% CI] \\
+\midrule
+Shared & 100\% & $+0.0208 [-0.0631, +0.1047]$ & $+0.0035 [-0.0251, +0.0320]$ \\
+Local random & 100\% & $-0.0026 [-0.0564, +0.0512]$ & $-0.0048 [-0.0460, +0.0364]$ \\
+Local non-IID & 100\% & $+0.0048 [-0.0155, +0.0250]$ & $-0.0011 [-0.0175, +0.0154]$ \\
+Local random & 1\% & $-0.0181 [-0.0776, +0.0414]$ & $-0.0091 [-0.0287, +0.0105]$ \\
+Local random & 5\% & $+0.0117 [-0.0342, +0.0577]$ & $-0.0057 [-0.0195, +0.0082]$ \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+\subsection{RQ2. Stratified and gradient-based selection}
+Re-Fed-MLP+Cal achieves the highest final-domain score in Table~\ref{tab:10} but retains little performance on the earlier domains. Relative to this method, FCL-PerCal differs by $-0.0174$ $[-0.0303,-0.0044]$ on the final domain and $+0.5885$ $[0.5276,0.6495]$ on earlier domains. Holding aggregation and calibration rules fixed, Re-Fed-MLP+Cal minus FedReplay+Cal gives an average MCC difference of $-0.4389$ $[-0.4908,-0.3871]$.
+
+\begin{table*}[!tbp]
+\centering
+\caption{Random local partitions, order A. Retention covers the first three domains and new MCC covers CIC-DDoS2019.}
+\label{tab:10}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Method & Average MCC & Worst-phase MCC & Worst-client MCC & BWT & Retention & New MCC \\
+\midrule
+FedReplay & $0.7274$ & $0.4183$ & $0.7253$ & $-0.0474$ & $0.6742$ & $0.8869$ \\
+FedReplay+Cal & $0.7604$ & $0.5352$ & $0.7446$ & $-0.0617$ & $0.7169$ & $0.8910$ \\
+Re-Fed-MLP & $0.2968$ & $-0.0410$ & $0.2927$ & $-0.6254$ & $0.0940$ & $0.9051$ \\
+Re-Fed-MLP+Cal & $0.3215$ & $0.0402$ & $0.3117$ & $-0.6516$ & $0.1253$ & $0.9100$ \\
+FCL-PerCal & $0.7586$ & $0.5326$ & $0.7398$ & $-0.0605$ & $0.7139$ & $0.8927$ \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+Across three clients and five seeds we inspected 2,500 selections per earlier domain, allowing repeats across seeds. Attack prevalence in training and selected samples was 35.83\% and 35.48\% on UNSW-NB15, 13.79\% and 72.24\% on CIC-IDS2017, and 20.15\% and 93.16\% on CSE-CIC-IDS2018. After calibration the corresponding predicted attack rates on the two earlier CIC domains reached 84.59\% and 93.63\%. This imbalance is consistent with low retention, although the ranking rule and class composition remain confounded. Diagnostic reruns reproduced the evaluation matrices and added no independent seeds.
+
+\subsection{RQ2. Domain order}
+Relative to A, average MCC for FCL-PerCal changes by $-0.0051$ $[-0.0170,0.0069]$ in B and $-0.0046$ $[-0.0284,0.0192]$ in C. Worst-phase MCC drops from 0.5326 to 0.5018 and 0.5071, with difference intervals $[-0.0829,0.0214]$ and $[-0.0955,0.0445]$ (Table~\ref{tab:11}).
+
+\begin{table*}[!tbp]
+\centering
+\caption{Order sensitivity with random local partitions. UNSW appears first in A, second in B and third in C. CIC-DDoS2019 remains last.}
+\label{tab:11}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{lrbox}{\pTable}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Order & Method & Average MCC & Worst-phase MCC & Worst-client MCC & BWT \\
+\midrule
+A & FedReplay & $0.7274$ & $0.4183$ & $0.7253$ & $-0.0474$ \\
+A & FedReplay+Cal & $0.7604$ & $0.5352$ & $0.7446$ & $-0.0617$ \\
+A & FCL-PerCal & $0.7586$ & $0.5326$ & $0.7398$ & $-0.0605$ \\
+\midrule
+B & FedReplay & $0.7331$ & $0.4368$ & $0.7299$ & $-0.0558$ \\
+B & FedReplay+Cal & $0.7562$ & $0.5110$ & $0.7394$ & $-0.0480$ \\
+B & FCL-PerCal & $0.7535$ & $0.5018$ & $0.7364$ & $-0.0510$ \\
+\midrule
+C & FedReplay & $0.7273$ & $0.4289$ & $0.7241$ & $-0.0578$ \\
+C & FedReplay+Cal & $0.7588$ & $0.5177$ & $0.7422$ & $-0.0425$ \\
+C & FCL-PerCal & $0.7540$ & $0.5071$ & $0.7374$ & $-0.0472$ \\
+\bottomrule
+\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table*}
+
+
+The average MCC contrasts against FedReplay+Cal are $-0.0019$ $[-0.0192,0.0154]$ in A, $-0.0027$ $[-0.0187,0.0133]$ in B and $-0.0048$ $[-0.0233,0.0137]$ in C. The mean ranking persists, but each interval includes zero.
+
+\FloatBarrier
+\section{Discussion and Conclusion}
+\subsection{Interpretation}
+The original comparison changed consolidation, mixing and calibration together. Applying the same calibration procedure to FedReplay accounts for much of the observed difference. Under shared replay, calibration improves final FedReplay scores while BWT changes from $-0.0322$ to $-0.0600$. Recalibration affects both the initial and final decisions used to calculate BWT. A better final score alone therefore gives insufficient evidence of reduced forgetting.
+
+Where clients can retain local examples and labeled validation sets and identify the domain at inference, FedReplay+Cal provides a practical reference for evaluating added complexity. At full budget, centralized replay yields retention of 0.7351 against 0.7169 for local FedReplay+Cal, with new-domain MCC of 0.8871 and 0.8910, respectively. Differences in optimizer steps preclude attributing these results solely to aggregation.
+
+\subsection{Threats to validity}
+The original experiment uses a single personalized model and full validation. Follow-up experiments cover all clients but change several protocol details, so comparisons must remain within each setting. Five seeds quantify run variability under fixed datasets. Between-model variation on a common test set differs from variation across local populations. Small validation sets make threshold estimates unstable.
+
+Synthetic client identities and persistent class skew approximate only part of organizational heterogeneity. Source indicators and known domain identity limit deployment claims. Shared replay assumes permission to exchange samples. Local storage restricts raw-data access but provides no formal privacy guarantee. Three orders with a common final domain cannot determine sensitivity to a different adaptation target.
+
+The Re-Fed-MLP results concern one adaptation, informative-model configuration and order. Gradient selection and stratified sampling have unequal computational costs. Future studies should vary informative-model hyperparameters, impose class quotas during gradient selection and change the final domain.
+
+\subsection{Conclusion}
+Replay contributes the largest observed gain in the shared ablation. Threshold selection changes performance even with identical detector weights. Across the local conditions and orders tested, the data do not establish a consistent advantage for selective consolidation and mixing beyond calibrated replay. Reporting initial performance, retention, replay composition and client-level outcomes together clarifies which domains and clients benefit.
+
+\section*{Data and Code Availability}
+Table~\ref{tab:1} lists the four public datasets. Under \texttt{notebooks/}, \texttt{p8\_01}, \texttt{p8\_02} and \texttt{p8\_03} cover the main evaluation, adaptation and buffer/transport analyses. The original \texttt{emerging\_mcc} and \texttt{emerging\_recall} fields refer to the final domain. Running \texttt{python report\_p8.py} with NumPy and SciPy reads the three raw CSV outputs and reconstructs Tables~\ref{tab:3b}, \ref{tab:3c}, \ref{tab:4}, \ref{tab:4a} and~\ref{tab:5}. The \texttt{--plots} option uses Matplotlib for Figs.~\ref{fig:1} and~\ref{fig:2}.
+
+Notebooks \texttt{p8\_04} through \texttt{p8\_06} use \url{p8_followup.py}. Outputs record SHA-256 hashes, configurations, counts, thresholds, confusion matrices, seed scores and contrasts. See \url{hasil_p8_04_06.md}. Notebooks \texttt{p8\_07} and \texttt{p8\_08} use \url{p8_sensitivity.py} and \url{p8_refed.py} with data checked against the \texttt{p8\_05} hashes. Diagnostic files include \url{out_p8_07/p8_07_selection.csv}, \url{out_p8_07/p8_07_contrasts.csv} and \url{out_p8_08/p8_08_order_effects.csv}.
+
+\begin{thebibliography}{00}
+\bibitem{r1} A. Khraisat, A. Alazab, T. Jan, and A. Gopez, ``Survey on federated learning for intrusion detection system,'' \textit{ACM Comput. Surv.}, 2024, doi: 10.1145/3687124.
+\bibitem{r2} J. L. Hern\'andez-Ramos \textit{et al.}, ``Intrusion detection based on federated learning: a systematic review,'' \textit{ACM Comput. Surv.}, vol. 57, 2025, doi: 10.1145/3731596.
+\bibitem{r3} A. A. Wardana and P. Sukarno, ``Taxonomy and survey of collaborative intrusion detection system using federated learning,'' \textit{ACM Comput. Surv.}, 2024, doi: 10.1145/3701724.
+\bibitem{r4} E. V. Fedorchenko, E. Novikova, and A. N. Shulepov, ``Comparative review of the intrusion detection systems based on federated learning,'' \textit{Algorithms}, vol. 15, no. 7, p. 247, 2022, doi: 10.3390/a15070247.
+\bibitem{r5} L. Lavaur, Y. Busnel, and F. Autrel, ``Demo: highlighting the limits of federated learning in intrusion detection,'' in \textit{Proc. IEEE ICDCS}, 2024, pp. 1416--1419, doi: 10.1109/ICDCS60910.2024.00135.
+\bibitem{r6} J. Xu, C. Li, Y. Zheng, and Z. Li, ``Entente: cross-silo intrusion detection on network log graphs with federated learning,'' \textit{arXiv:2503.14284}, 2025.
+\bibitem{r7} Z. Chen \textit{et al.}, ``Intrusion detection for wireless edge networks based on federated learning,'' \textit{IEEE Access}, vol. 8, pp. 217463--217472, 2020.
+\bibitem{r8} J. Mao \textit{et al.}, ``FedIn-NID: a federated learning framework for network intrusion detection in large-scale heterogeneous industrial IoT,'' \textit{IEEE Trans. Inf. Forensics Security}, 2025.
+\bibitem{r9} R. Doriguzzi-Corin and D. Siracusa, ``FLAD: adaptive federated learning for DDoS attack detection,'' \textit{Comput. Secur.}, vol. 138, art. no. 103661, 2024.
+\bibitem{r10} R. Doriguzzi-Corin, S. Cretti, and D. Siracusa, ``Resource-efficient federated learning for network intrusion detection,'' in \textit{Proc. IEEE NetSoft}, 2024.
+\bibitem{r11} G. Singh \textit{et al.}, ``Sentinel: dynamic knowledge distillation for personalized federated intrusion detection in heterogeneous IoT networks,'' \textit{arXiv:2510.23019}, 2025.
+\bibitem{r12} Y.-C. Lee, W.-C. Chien, and Y.-C. Chang, ``FedDB: a federated learning approach using DBSCAN for DDoS attack detection,'' \textit{Appl. Sci.}, vol. 14, no. 22, art. no. 10236, 2024.
+\bibitem{r13} M. Khalid \textit{et al.}, ``FedCross-VAN: federated cross-domain behavior alignment for VANET intrusion detection,'' \textit{Trans. Emerg. Telecommun. Technol.}, vol. 37, 2025.
+\bibitem{r14} S. Ali, R. Alireza, and A. Mahmood, ``Mist-assisted federated learning for intrusion detection in heterogeneous IoT networks,'' \textit{arXiv:2511.00271}, 2025.
+\bibitem{r15} J. Zhang \textit{et al.}, ``Combating exacerbated heterogeneity for robust models in federated learning,'' \textit{arXiv:2303.00250}, 2023.
+\bibitem{r16} S. Saha, M. I. Sayed, M. Faezipour, and S. Bhatt, ``Resilient federated learning for DDoS detection with multi-Krum aggregation,'' in \textit{Proc. IEEE SmartNets}, 2025.
+\bibitem{r17} E. M. Ennaji \textit{et al.}, ``Adversarially robust federated deep learning models for intrusion detection in IoT,'' \textit{Indones. J. Electr. Eng. Comput. Sci.}, vol. 37, no. 2, p. 937, 2024.
+\bibitem{r18} G. Chandu, T. S. Karthik, and B. Parag, ``Federated learning for distributed IoT security: a privacy-preserving approach to intrusion detection,'' \textit{IEEE Access}, 2025.
+\bibitem{r19} S. K. Ghimire and S. Lodh, ``FedSecIoT: a federated learning framework for collaborative and privacy-preserving botnet detection in IoT with adversarial robustness,'' in \textit{Proc. IEEE SILCON}, 2025.
+\bibitem{r20} A. Al Mazroa \textit{et al.}, ``FORT-IDS: a federated, optimized, robust and trustworthy intrusion detection system for IIoT security,'' \textit{Sci. Rep.}, vol. 15, 2025.
+\bibitem{r21} S. Saini, A. Chennamaneni, and B. A. Sawyerr, ``A review of the duality of adversarial learning in network intrusion,'' \textit{arXiv:2412.13880}, 2024.
+\bibitem{r22} H. Dadhwal \textit{et al.}, ``Benchmarking the adversarial resilience of machine learning models for DDoS detection,'' \textit{Array}, vol. 29, p. 100664, 2026.
+\bibitem{r23} I. Debicha \textit{et al.}, ``Adversarial training for deep learning-based intrusion detection systems,'' \textit{arXiv:2104.09852}, 2021.
+\bibitem{r24} ``GADoT: GAN-based adversarial training for robust DDoS attack detection,'' \textit{arXiv:2201.13102}, Jan. 2022, doi: 10.48550/arXiv.2201.13102.
+\bibitem{r25} Y. Hu, J. Wu, G. Li, J. Li, and J. Cheng, ``Privacy-preserving few-shot traffic detection against advanced persistent threats via federated meta learning,'' \textit{IEEE Trans. Netw. Sci. Eng.}, vol. 11, pp. 2549--2560, May 2024, doi: 10.1109/tnse.2023.3304556.
+\bibitem{r26} Q. Mao, X. Lin, G. Li, and J. Li, ``FeCoGraph: label-aware federated graph contrastive learning for few-shot network intrusion detection,'' \textit{IEEE Trans. Inf. Forensics Security}, 2025, doi: 10.1109/tifs.2025.3541890.
+\bibitem{r27} K. Yin, J. Zhang, Z. Xia, and C. Yu, ``FedPKT: robust cross-domain few-shot intrusion detection via prototypical knowledge transfer,'' \textit{IEEE Xplore} (Doc. 11360061).
+\bibitem{r28} A. F. I. M. Zainudin, R. Akter, D.-S. Kim, and J.-M. Lee, ``FedDDoS: an efficient federated learning-based DDoS attacks classification in SDN-enabled IIoT networks,'' in \textit{Proc. IEEE ICTC}, Oct. 2022, pp. 1279--1283, doi: 10.1109/ICTC55196.2022.9952610.
+\bibitem{r29} K. S., V. Malathi, B. J. Lakshmi, A. V. Sriharsha, T. D. Kumar, and T. Lakshmibai, ``Federated and explainable intrusion detection systems for large-scale heterogeneous networks using ensemble deep learning,'' in \textit{Proc. IEEE ICACRS}, Dec. 2025, pp. 1133--1139, doi: 10.1109/icacrs67045.2025.11324277.
+\bibitem{r30} H. B. McMahan, E. Moore, D. Ramage, S. Hampson, and B. Ag\"uera y Arcas, ``Communication-efficient learning of deep networks from decentralized data,'' in \textit{Proc. AISTATS (PMLR 54)}, 2017, pp. 1273--1282, doi: 10.48550/arXiv.1602.05629.
+\bibitem{r31} T. Li, A. K. Sahu, M. Zaheer, M. Sanjabi, A. Talwalkar, and V. Smith, ``Federated optimization in heterogeneous networks,'' in \textit{Proc. MLSys}, vol. 2, 2020, pp. 429--450, doi: 10.48550/arXiv.1812.06127.
+\bibitem{r32} S. P. Karimireddy, S. Kale, M. Mohri, S. J. Reddi, S. U. Stich, and A. T. Suresh, ``SCAFFOLD: stochastic controlled averaging for federated learning,'' in \textit{Proc. ICML (PMLR 119)}, 2020, pp. 5132--5143, doi: 10.48550/arXiv.1910.06378.
+\bibitem{r33} J. Wang, Q. Liu, H. Liang, G. Joshi, and H. V. Poor, ``Tackling the objective inconsistency problem in heterogeneous federated optimization,'' in \textit{Proc. NeurIPS}, vol. 33, 2020, doi: 10.48550/arXiv.2007.07481.
+\bibitem{r34} S. J. Reddi \textit{et al.}, ``Adaptive federated optimization,'' in \textit{Proc. ICLR}, 2021, doi: 10.48550/arXiv.2003.00295.
+\bibitem{r35} M. G. Arivazhagan, V. Aggarwal, A. K. Singh, and S. Choudhary, ``Federated learning with personalization layers,'' \textit{arXiv:1912.00818}, 2019, doi: 10.48550/arXiv.1912.00818.
+\bibitem{r36} J. Kirkpatrick \textit{et al.}, ``Overcoming catastrophic forgetting in neural networks,'' \textit{Proc. Natl. Acad. Sci. U.S.A.}, vol. 114, no. 13, pp. 3521--3526, 2017, doi: 10.1073/pnas.1611835114.
+\bibitem{r37} Z. Li and D. Hoiem, ``Learning without forgetting,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 40, no. 12, pp. 2935--2947, 2018, doi: 10.1109/TPAMI.2017.2773081.
+\bibitem{r38} D. Rolnick, A. Ahuja, J. Schwarz, T. Lillicrap, and G. Wayne, ``Experience replay for continual learning,'' in \textit{Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2019, doi: 10.48550/arXiv.1811.11682.
+\bibitem{r39} J. Yoon, W. Jeong, G. Lee, E. Yang, and S. J. Hwang, ``Federated continual learning with weighted inter-client transfer,'' in \textit{Proc. ICML}, 2021, doi: 10.48550/arXiv.2003.03196.
+\bibitem{r40} Y. Ma, Z. Xie, J. Wang, K. Chen, and L. Shou, ``Continual federated learning based on knowledge distillation,'' in \textit{Proc. IJCAI}, 2022, pp. 2182--2188, doi: 10.24963/ijcai.2022/303.
+\bibitem{r41} Y. Li, Q. Li, H. Wang, R. Li, W. Zhong, and G. Zhang, ``Towards efficient replay in federated incremental learning,'' in \textit{Proc. CVPR}, 2024, doi: 10.1109/CVPR52733.2024.01218.
+\bibitem{r42} H. Yu et al., ``Robust personalized federated continual learning via explainable multi-granularity prompt,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 48, no. 11, pp. 13984--14001, 2026, doi: 10.1109/TPAMI.2026.3711828.
+\bibitem{r43} N. Fathima A H, A. Khraisat, S. Ibrahim S P, and G. Li, ``Adaptive memory replay for network intrusion detection: Tackling data drift and catastrophic forgetting,'' \textit{Computer Networks}, 2025, doi: 10.1016/j.comnet.2025.111712.
+\bibitem{r44} O. Delgado, H. Kang, U. Lam, J. T. Seo, and D. D. Kim, ``Continual learning for adaptive IoT network intrusion detection via domain-incremental learning methods,'' \textit{Applied Soft Computing}, vol. 203, Art. 116022, 2026, doi: 10.1016/j.asoc.2026.116022.
+\end{thebibliography}
+\end{document}
