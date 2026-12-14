@@ -1,4 +1,9 @@
 .env
+!figure/l11_12_reliability.png
+local_runtime/
+notebooks/out_l11_10/
+notebooks/out_l11_11/
+notebooks/out_l11_12/
 *.csv.gz
 *.jsonl
 *.joblib

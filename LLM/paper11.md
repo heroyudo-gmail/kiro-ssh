@@ -1,42 +1,31 @@
-# NIDS Kognitif Hibrida Berbasis Penyaringan Selektif: Menggabungkan Klasifikator Cepat, TreeSHAP *On-Demand*, dan LLM untuk Penjelasan serta Mitigasi Serangan
+# Kapan Sistem Deteksi Intrusi Jaringan Perlu Menggunakan LLM? Studi Empiris tentang Triase Selektif, Fusi Keputusan dan Biaya Kesalahan
 
-*(Draft Naskah Bahasa Indonesia — Target Publikasi: Scopus Q3)*
+*When Should Network Intrusion Detection Systems Consult Large Language Models? An Empirical Study of Selective Triage, Decision Fusion, and Error Costs*
 
----
+## Abstrak
 
-## Abstract
+Kapan pemeriksaan lanjutan oleh model bahasa besar (LLM) menurunkan biaya kesalahan deteksi intrusi jaringan? Pada panel awal UNSW-NB15, triase 15% menjangkau 86,17% alarm palsu (FP) tetapi hanya 4,98% serangan terlewat (FN). Kami kemudian mengevaluasi triase berbasis risiko pada UNSW-NB15 dan CSE-CIC-IDS2018 setelah deduplikasi. Dari setiap panel, kami mengambil 500 aliran terpilih di luar pilot. Qwen2.5-3B-Instruct menjalankan tiga konfigurasi dengan tiga pengulangan per aliran, menghasilkan 9.000 respons valid. Pada biaya satu FN setara lima FP, penambahan LLM dengan SHAP dan kandidat ATT&CK (B6) terhadap XGBoost standar menaikkan biaya rata-rata pada UNSW sebesar 77,3 unit (interval kepercayaan berpasangan 95% 26,3 hingga 130,7) dan menurunkannya pada CIC sebesar 256,0 unit (−333,7 hingga −181,3). Namun, pada CIC, XGBoost dengan ambang validasi mencapai biaya 298 dibandingkan 699 untuk B6. Pada UNSW, biaya XGBoost standar sebesar 281 lebih rendah daripada seluruh konfigurasi LLM. Temuan pada aliran terpilih ini menunjukkan bahwa manfaat konsultasi LLM bergantung pada distribusi kesalahan, rasio biaya dan kebijakan ambang pembanding.
 
-Sistem deteksi intrusi jaringan (NIDS) berbasis machine learning cepat, tetapi berupa kotak hitam dan menghasilkan banyak alarm palsu, sedangkan model bahasa besar (LLM) dapat menjelaskan dan memetakan ancaman, tetapi terlalu mahal dan lambat untuk seluruh lalu lintas. Makalah ini mengusulkan *Hybrid Cognitive NIDS*. Detektor XGBoost menyaring semua aliran, dan *Triage Gate* berbasis ketidakpastian dan ketidaksepakatan antar-detektor mengeskalasi 15% aliran. Untuk aliran tereskalasi, TreeSHAP *on-demand*, RAG MITRE ATT&CK tanpa kebocoran label, dan LLM menghasilkan verdict, penjelasan, teknik ATT&CK, dan aturan mitigasi, lalu verdict digabung dengan probabilitas XGBoost melalui *soft-probability fusion*. Pada UNSW-NB15 (175.341 aliran latih/validasi, 82.332 uji), gerbang menangkap 80,89% kesalahan detektor cepat (86,17% alarm palsu, hanya 4,98% serangan terlewat) dengan 85% panggilan LLM lebih sedikit. LLM (gemini-3.5-flash-lite, satu kali jalan) dievaluasi pada 366 aliran terstratifikasi dan diproyeksikan ke seluruh set uji dengan bootstrap: MCC naik dari 0,7635 menjadi 0,8157 (CI 95% 0,7963–0,8373) dan spesifisitas Normal dari 0,7426 menjadi 0,8655, tetapi attack recall turun dari 0,9854 menjadi 0,9438 (setara sekitar 1.900 serangan tambahan terlewat). Heuristik ensambel tanpa LLM mencapai MCC 0,7849 dengan interval yang tumpang tindih. Keluaran JSON valid 99,45%, kutipan fitur SHAP 0,9581 (templat non-LLM 1,0000), akurasi MITRE 0,3142 pada kelas serangan (heuristik 0,3717), dan sintaks aturan mitigasi valid 99,18% (hanya sintaks yang diperiksa). Ablasi eksploratif pada subset kecil menunjukkan contoh KNN few-shot menurunkan penyelamatan trafik Normal. Estimasi waktu 40.300 detik (0,49 detik per aliran, API serial) dan satu dataset membatasi klaim generalisasi dan real-time.
+**Kata kunci** — deteksi intrusi jaringan, inferensi selektif, LLM, biaya kesalahan, TreeSHAP, MITRE ATT&CK.
 
-**Keywords:** *Network Intrusion Detection System*, *Large Language Models*, *TreeSHAP*, *Triage Gate*, *MITRE ATT&CK*.
+## 1. Pendahuluan
 
----
+Sebuah sistem deteksi intrusi dapat mengurangi beban analis dengan memeriksa ulang alarm yang meragukan. Namun, jika pemeriksaan itu terutama diarahkan pada aliran yang sudah dinyatakan berbahaya, banyak serangan yang semula dianggap normal tidak pernah mendapat kesempatan untuk dikoreksi. Dalam keadaan tersebut, proporsi kesalahan yang masuk gerbang dapat terlihat tinggi meskipun gerbang melewatkan hampir seluruh FN.
 
-## 1. Introduction
+Klasifikator cepat dan model bahasa memiliki peran berbeda [1–7]. Klasifikator menyaring aliran, sedangkan model bahasa dapat menafsirkan telemetri, atribusi fitur dan konteks ancaman. Pertanyaan praktisnya adalah apakah tambahan informasi dan biaya inferensi itu menghasilkan keputusan yang lebih baik dibanding aturan numerik dengan masukan setara.
 
-Sistem deteksi intrusi jaringan (*Network Intrusion Detection System*, NIDS) di lingkungan perusahaan dan *Internet of Things* (IoT) harus memeriksa trafik berkecepatan tinggi, dan juga harus membantu analis *Security Operations Center* (SOC) memahami serangan serta memilih tindakan mitigasi. Pendekatan *Intelligent NIDS* berbasis *machine learning* (ML) dan *deep learning* (DL), seperti `XGBoost`, `Random Forest`, `MLP`, dan arsitektur hibrida `CNN-RNN` atau `CNN-LSTM`, sangat cepat. Pada studi benchmark berskala besar di dataset IoT, waktu pengujian model hibrida konvolusional-rekuren berkisar `3,88–20,65 detik` [1]. Namun, pendekatan ini memiliki tiga keterbatasan operasional [1–3]: (i) keputusannya berupa kotak hitam (*black box*) tanpa narasi yang dapat dipertanggungjawabkan kepada analis, (ii) alarm palsu (*False Positive*) menumpuk ketika distribusi trafik bergeser, sehingga memicu *alert fatigue*, dan (iii) tidak ada rekomendasi aturan mitigasi yang dapat langsung dipasang pada *firewall* atau IDS.
+- **RQ1.** Pada kasus yang sama, berapa perubahan MCC ketika keputusan heuristik diganti oleh LLM atau fusi skor?
+- **RQ2.** Bagaimana kuota eskalasi dan biaya relatif FN terhadap FP mengubah jenis kesalahan yang terjangkau dan biaya akhir?
+- **RQ3.** Seberapa lengkap nama fitur penting dikutip dan seberapa sesuai taktik serta teknik yang diberikan dengan acuan kategori?
+- **RQ4.** Bagian mana dari rekomendasi mitigasi yang dapat diperiksa secara otomatis, dan klaim apa yang masih memerlukan pengujian independen?
 
-*Cognitive NIDS*, yaitu NIDS yang tidak hanya mengklasifikasi aliran tetapi juga menjelaskan keputusannya, memetakan perilaku aliran ke taksonomi ancaman, dan menyarankan tindakan, dimungkinkan oleh model *Transformer* dan *Large Language Models* (LLM) [4–7]. Taksonomi yang dimaksud adalah **MITRE ATT&CK**, katalog publik taktik dan teknik penyerang yang disusun dari kasus serangan nyata. Biaya komputasinya tinggi: pada studi yang sama [1], model berbasis *Transformer* (`BERT` [8]) memerlukan waktu pengujian `166,25–688,68 detik`, jauh lebih lama daripada model hibrida konvolusional-rekuren. Pada percobaan kami, satu panggilan LLM komersial melalui API serial membutuhkan rata-rata `3,26 detik` per aliran (Bagian 4.3), sehingga memanggil LLM untuk setiap aliran tidak praktis untuk pemantauan langsung. Angka dari [1] berasal dari dataset IoT yang berbeda dan kami pakai hanya sebagai gambaran orde besar.
+Studi empiris ini menyelidiki lima pertanyaan terkait.
 
-Dalam tinjauan non-sistematis kami, karya terdahulu yang memadukan LLM dengan NIDS umumnya memakai LLM untuk menjelaskan alarm secara pasif atau memeriksa aliran tanpa seleksi [4, 7, 9–11]. Kami tidak menemukan karya yang sekaligus (a) memilih aliran yang layak diperiksa LLM lewat gerbang terkalibrasi, (b) mengukur secara kuantitatif seberapa sering narasi LLM mengutip fitur SHAP pemicu keputusan, dan (c) menggabungkan probabilitas detektor statistik dengan keyakinan LLM pada zona yang tumpang tindih.
-
-Pertanyaan dasarnya: *apakah LLM perlu memeriksa 100% aliran?* Pengamatan pada `UNSW-NB15` (*seed* 42) menunjukkan bahwa tidak. Sebanyak `74,25%` aliran uji berada di zona keyakinan tinggi (`p_xgb` di bawah `0,05` atau di atas `0,95`) dengan kesalahan nyaris nol, sedangkan `83,81%` seluruh kesalahan terkumpul pada rentang `p_xgb` `0,50–0,90` yang hanya memuat `15,05%` trafik (Bagian 4.2). Kesalahan terpusat di **zona abu-abu** (*ambiguous alerts*), dan `93,5%` di antaranya berupa alarm palsu pada trafik `Normal`. Pola ini kami amati pada satu dataset dan belum diuji pada dataset lain.
-
-Berdasarkan pengamatan itu, makalah ini mengusulkan **Hybrid Cognitive NIDS** dengan dua lapis. Lapis pertama adalah detektor cepat (`XGBoost`) yang menyaring 100% trafik, dengan ***Triage Gate*** selektif berbasis ketidakpastian dan ketidaksepakatan ansambel (`XGBoost`, `Random Forest`, `MLP`) yang memilih aliran untuk dieskalasi. Lapis kedua dijalankan *on-demand* hanya untuk aliran tereskalasi: **TreeSHAP**, modul *Flow-to-Text*, RAG **MITRE ATT&CK** tanpa kebocoran label, dan LLM. Keputusan LLM kemudian digabung dengan probabilitas `XGBoost` melalui ***Soft-Probability Fusion***. Penelitian ini menjawab empat pertanyaan riset (*Research Questions*):
-
-- **RQ1 (*Detection & Ambiguous Refinement*):** Seberapa besar verifikasi *on-demand* LLM pada zona abu-abu, baik secara *hard override* maupun *soft-probability fusion*, memperbaiki **MCC**, **Macro-F1**, dan keseimbangan antara spesifisitas `Normal` dan *attack recall*, dibanding detektor cepat saja dan heuristik ensambel tanpa LLM?
-- **RQ2 (*Cost Savings & Error Capture*):** Berapa penghematan panggilan, token, dan waktu pemrosesan yang diperoleh *Triage Gate* (eskalasi `5%–25%`) dibanding memakai LLM untuk `100%` aliran, dan jenis kesalahan apa yang berhasil ditangkapnya?
-- **RQ3 (*Explanation Faithfulness & MITRE Mapping*):** Seberapa sering narasi LLM mengutip fitur **Top-k TreeSHAP** pemicu prediksi (*SHAP Faithfulness*), dan seberapa akurat pemetaannya ke taktik dan teknik **MITRE ATT&CK** dibanding pembanding non-LLM?
-- **RQ4 (*Actionable Mitigation*):** Seberapa tinggi validitas sintaks aturan mitigasi (`iptables`, `Suricata`, *rate limiting*) yang dihasilkan LLM dalam format JSON terstruktur? (Yang diukur adalah sintaks, bukan efektivitas operasional.)
-
-Kontribusi makalah ini:
-1. **Arsitektur dua lapis dengan *Triage Gate* selektif.** Pada anggaran eskalasi `15%`, gerbang `Gate_C_UncDisagree` menangkap `80,89%` kesalahan detektor cepat (`86,17%` alarm palsu, hanya `4,98%` serangan terlewat). Karena TreeSHAP dihitung hanya untuk `15%` aliran, biayanya turun secara proporsional, dari `26,61 detik` menjadi sekitar `3,99 detik` untuk `82.332` aliran.
-2. ***Soft-Probability Fusion* dengan analisis pertukarannya.** Fusi menaikkan MCC proyeksi dari `0,7635` menjadi `0,8157` dan spesifisitas `Normal` dari `0,7426` menjadi `0,8655`, tetapi *attack recall* turun dari `0,9854` menjadi `0,9438`. Kami melaporkan kedua sisi pertukaran ini beserta pembanding heuristik tanpa LLM.
-3. **Evaluasi kognitif dan ablasi *prompt* eksploratif.** Kami mengukur keandalan JSON, kutipan fitur SHAP, akurasi MITRE ATT&CK, dan validitas sintaks mitigasi pada `366` aliran terstratifikasi. Ablasi pada subset kecil menunjukkan bahwa contoh *nearest-neighbor* justru menurunkan penyelamatan trafik `Normal` (dugaan *RAG over-anchoring*).
-
-Ruang lingkup: evaluasi dilakukan pada satu dataset (`UNSW-NB15`) dengan satu model LLM yang dijalankan satu kali pada `366` aliran, lalu diproyeksikan ke seluruh himpunan uji dengan *bootstrap*. Bagian 2 menelaah karya terkait, Bagian 3 menguraikan metodologi, Bagian 4 menyajikan hasil, Bagian 5 membahas keterbatasan dan ancaman validitas, dan Bagian 6 menyimpulkan.
-
----
+1. **Lokalisasi kesalahan.** Berapa proporsi FP dan FN yang dapat dijangkau dengan kuota eskalasi tetap?
+2. **Triase berbasis risiko.** Bagaimana Gate D dibandingkan dengan ambang sensitif biaya pada seluruh trafik?
+3. **Kontribusi komponen.** Bagaimana keputusan berubah ketika LLM menerima fitur, atribusi SHAP, lalu kandidat ATT&CK, dan ketika skor difusikan?
+4. **Biaya dan performa.** Kapan kenaikan MCC disertai kenaikan biaya kesalahan?
+5. **Kualitas bukti.** Apakah fitur, nilai dan arah atribusi yang dikutip sesuai dengan masukan, dan kapan pemetaan teknik sebaiknya ditahan?
 
 ## 2. Related Work
 
@@ -51,9 +40,26 @@ Arsitektur *Transformer* [16] mendorong lahirnya *Cognitive NIDS* yang memanfaat
 ### 2.3 Integrating XAI, MITRE ATT&CK, and Mitigation Rule Generation
 Upaya menjembatani keterjelasan keputusan NIDS dimulai dengan menggabungkan *Explainable AI* (khususnya nilai Shapley atau SHAP [21]) dan LLM generatif. *ChatIDS* [7] dan *HuntGPT* [4] memelopori antarmuka percakapan berbasis GPT yang menerjemahkan peringatan ML menjadi penjelasan bagi analis, dan Houssel dkk. [6] mengeksplorasi penjelasan NIDS berbasis LLM. Khediri dkk. [9] dan Ziems dkk. [11] memasukkan skor SHAP atau keputusan model berbasis pohon ke dalam *prompt* LLM untuk menghasilkan narasi bahasa alami, sedangkan *IDS-Agent* [10] memakai agen LLM untuk penalaran intrusi IoT. Di sisi standardisasi respons insiden, Daniel dkk. [5] menunjukkan potensi pemetaan aturan NIDS ke taksonomi **MITRE ATT&CK**.
 
-Dalam tinjauan non-sistematis kami, kombinasi XAI, LLM, dan MITRE ATT&CK sudah dieksplorasi, sehingga komponen-komponen itu sendiri bukan kebaruan penelitian ini. Yang belum kami temukan pada karya di atas adalah (a) seleksi aliran untuk LLM melalui gerbang terkalibrasi, dengan pengukuran jenis dan jumlah kesalahan yang tertangkap, (b) pengukuran kuantitatif seberapa sering narasi LLM mengutip fitur SHAP pemicu keputusan, dan (c) penggabungan probabilitas detektor statistik dengan keyakinan LLM pada zona yang tumpang tindih, beserta pembanding non-LLM pada dataset yang sama. Karena tinjauan ini tidak sistematis, hal tersebut bukan klaim bahwa celah itu belum pernah ditangani. Penelitian ini menguji ketiganya pada satu dataset (`UNSW-NB15`); kebaruannya terletak pada rancangan gerbang selektif dan analisis pertukarannya, bukan pada komponen individual.
 
----
+### 2.4 Klasifikasi selektif, inferensi bertingkat dan biaya keputusan
+
+SelectiveNet [24] mempelajari prediksi dan penolakan secara bersama. FrugalGPT [25] menguji pemilihan rangkaian model berdasarkan biaya dan kualitas. Pada NIDS, meneruskan kasus ke tingkat kedua tetap menghasilkan risiko jika pemeriksa kedua mengganti prediksi yang sudah benar. Karena itu, cakupan kesalahan awal harus dibedakan dari perubahan jumlah FP dan FN sesudah fusi. Kalibrasi kepercayaan [26] dan pembelajaran sensitif biaya [27] memberi dasar untuk memeriksa perbedaan ini.
+
+### 2.5 Penjelasan, pencarian pengetahuan dan rekomendasi respons
+
+Atribusi TreeSHAP [21,28] dapat disertakan bersama konteks hasil pencarian [29]. Ketepatan menyebutkan fitur, dukungan terhadap klaim dalam narasi dan kesesuaian kategori dengan MITRE ATT&CK [30] merupakan tiga penilaian terpisah. Studi peringatan SOC [31] dan pedoman respons insiden [32] juga menunjukkan perlunya membedakan peringatan, kejadian dan dampak respons. Pemeriksaan keluaran berbentuk teks hanya memberi bukti tentang struktur rekomendasi.
+
+**Tabel S1. Perbandingan ruang lingkup metode terpilih.** Tanda — berarti prosedur yang setara belum terkonfirmasi dari sumber yang diperiksa. Pencarian pengetahuan pada IDS-Agent tidak disamakan dengan pencarian teknik ATT&CK pada studi ini.
+
+| Studi | Seleksi inferensi | SHAP | Pencarian pengetahuan | Fusi keputusan | Biaya | Validasi mitigasi |
+|---|---|---|---|---|---|---|
+| [HuntGPT](https://arxiv.org/abs/2309.16021) [4] | — | SHAP dan LIME | — | — | — | — |
+| [ChatIDS](https://arxiv.org/abs/2306.14504) [7] | Penjelasan peringatan | — | — | — | — | — |
+| [IDS-Agent](https://openreview.net/forum?id=iiK0pRyLkw) [10] | — | — | Modul pengambilan pengetahuan | — | — | — |
+| FrugalGPT [25] | Kaskade LLM | — | — | Pemilihan model | Inferensi | Di luar tugas |
+| Studi ini | Kuota per batch | Fitur teratas | Kata kunci ATT&CK | Penggantian dan bobot skor | FP, FN dan latensi | Format rekomendasi saja |
+
+Studi terdahulu tentang kualitas data, generalisasi dan waktu kedatangan label [33–35] memotivasi audit terpisah atas pembagian dan komposisi data. Kebaruan yang diuji adalah hubungan antara pemilihan aliran, koreksi yang benar-benar dihasilkan dan rasio biaya yang mengubah pilihan metode. Komponen seleksi dan kaskade sendiri sudah dikenal. Perbandingan ini merupakan tinjauan terarah.
 
 ## 3. Research Methodology
 
@@ -62,18 +68,27 @@ Untuk menjamin keterulangan eksperimen (*reproducibility*), seluruh alur penelit
 ```mermaid
 flowchart LR
     A["Network Flow Telemetry"] --> B["Stage 1: Fast Detector (XGBoost)"]
-    B --> C{"Triage Gate (tau_low, tau_high)"}
-    C -->|"Confident Normal (0 LLM calls)"| D["Allow & Log"]
-    C -->|"Ambiguous / Confident Attack (15%)"| E["On-Demand TreeSHAP + MITRE RAG"]
-    E --> F["Flow-to-Text Prompt + LLM Reasoner"]
-    F --> G["Soft-Probability Fusion (w*p_xgb + (1-w)*p_llm)"]
-    G --> H["Verified Verdict + SHAP Explanation + MITRE ID + iptables/Suricata Rule"]
+
+    B --> C{"Gate C, kuota 15%"}
+    C -->|"Di luar kuota"| D["Pertahankan prediksi XGBoost"]
+    C -->|"Terpilih"| E["TreeSHAP dan kandidat ATT&CK"]
+    E --> F["LLM dan pemeriksaan format"]
+    F --> G["Keputusan langsung atau fusi skor"]
+    G --> H["Prediksi dan rekomendasi untuk tinjauan"]
+    A --> I["Panel U dan K setelah deduplikasi"]
+    I --> J["XGB, RF dan stacking"]
+    J --> K["Ambang biaya tanpa triase"]
+    J --> L{"C2, U0 atau D, kuota 15%"}
+    L -->|"Tidak dipilih"| D
+    L -->|"Terpilih"| M["Stacking dengan ambang biaya"]
+    L -->|"Subsampel D, rasio 5"| N["Qwen lokal B4 hingga B6 dan fusi B7"]
 ```
 
-*Figure 1. Two-stage architecture of Hybrid Cognitive NIDS combining fast filtering, selective triage, on-demand TreeSHAP, MITRE ATT&CK RAG, and soft-probability fusion.*
+*Gambar 1. Gate C pada panel awal dan evaluasi terpisah pada panel deduplikasi. Cabang Qwen mengevaluasi subsampel Gate D.*
 
 ### 3.1 Dataset and Data Splitting Scheme
-Penelitian ini mengevaluasi sistem pada dataset benchmark standar `UNSW-NB15` [22] yang memiliki `42` fitur telemetri aliran (`39` fitur numerik dan `3` fitur kategorikal nominal: `proto`, `service`, `state`) serta label biner (`Normal` vs. `Attack`) beserta `9` famili serangan pada kolom `attack_cat`. Pada penelitian ini, berkas `UNSW_NB15_testing-set.csv` yang berjumlah **`175.341` aliran** digunakan sebagai himpunan latih dan validasi (dibagi secara terstratifikasi `90%` latih dan `10%` validasi per *seed*), sedangkan `UNSW_NB15_training-set.csv` berjumlah **`82.332` aliran** dipertahankan secara ketat sebagai himpunan uji (*hold-out test set*). Peran kedua berkas ini kebalikan dari penamaan pada rilis dataset (rilis memakai *training-set* `82.332` aliran sebagai latih dan *testing-set* `175.341` aliran sebagai uji), sehingga pembagian ini bukan pembagian resmi dan angka kami tidak dapat dibandingkan langsung dengan studi yang memakai pembagian resmi. Pemisahan ini memastikan kelas minoritas memperoleh dukungan pelatihan yang memadai sekaligus menyisakan sampel uji yang representatif pada kelas langka (`Analysis`: `677`, `Backdoor`: `583`, `Shellcode`: `378`, dan `Worms`: `44`), sebagaimana dirangkum pada **Table 1**.
+
+Eksperimen awal memakai 42 prediktor UNSW-NB15 [22] setelah ID dan label dikeluarkan. Berkas lokal bernama *testing-set* memiliki 175.341 baris dan dipakai untuk pelatihan serta validasi. Berkas *training-set* memiliki 82.332 baris dan dipakai untuk uji. Ukuran tersebut mengikuti deskripsi UNSW [23] tetapi nama berkas pada salinan lokal berlawanan. Kesamaan jumlah baris tidak membuktikan identitas setiap baris dengan rilis asli. Bagian 4.6 mengaudit kedua orientasi serta panel CIC2018. Tabel 1–9 merujuk pada eksperimen awal sebelum audit duplikasi.
 
 *Table 1. Class distribution of UNSW-NB15 across train/validation and hold-out test splits.*
 
@@ -94,7 +109,8 @@ Penelitian ini mengevaluasi sistem pada dataset benchmark standar `UNSW-NB15` [2
 ### 3.2 Stage 1: Fast Detectors and *On-Demand TreeSHAP*
 Pada Tahap 1, tiga model klasifikasi cepat dilatih dan dibandingkan lintas lima *random seeds* (`[42, 13, 101, 202, 303]`): `XGBoost` [12] (`tree_method='hist'`, `enable_categorical=True`, `max_depth=6`, `n_estimators=220`, *early stopping* `20`), `Random Forest` (`n_estimators=160`, `max_depth=18`), serta `MLP` (`(64, 32)`, `StandardScaler` dengan *clipping* $[-10, 10]$, `OneHotEncoder` dengan `max_categories=20`). Dukungan kategorikal asli pada `XGBoost` memungkinkan penghitungan nilai **TreeSHAP** [21] eksak secara langsung (`pred_contribs=True`) satu-ke-satu terhadap `42` fitur asli tanpa fragmentasi *one-hot encoding*.
 
-Dalam skema operasional *Hybrid Cognitive NIDS*, nilai TreeSHAP **tidak perlu** dihitung untuk 100% trafik jaringan. Jika *Triage Gate* hanya meneruskan fraksi $r$ (misalnya $r = 0{,}15$) aliran ke Tahap 2, maka *overhead* komputasi SHAP berkurang secara proporsional menjadi $T_{\text{SHAP,hybrid}} = r \cdot T_{\text{SHAP,full}}$. Setiap aliran yang lolos gerbang hanya mengekstrak **Top-5 fitur SHAP absolut** beserta nilai asli fitur dan arah kontribusinya (`+attack` atau `-normal`).
+
+Untuk evaluasi awal, atribusi dihitung pada seluruh panel uji agar kasus dapat ditelusuri. Dalam rancangan selektif, hanya lima fitur dengan nilai absolut SHAP terbesar untuk aliran yang terpilih yang perlu dimasukkan ke prompt. Pengurangan waktu komputasi secara proporsional terhadap kuota merupakan asumsi proyeksi.
 
 ### 3.3 Stage 2: *Triage Gate* Calibration
 Tahap 2 memodelkan mekanisme pemilihan aliran yang akan dieskalasi ke LLM **tanpa pernah mengakses label uji** (*zero test-label peeking*). Tiga fungsi skor prioritas $u(x)$ dibandingkan pada anggaran eskalasi $r \in \{5\%, 10\%, 15\%, 20\%, 25\%\}$:
@@ -103,7 +119,8 @@ Tahap 2 memodelkan mekanisme pemilihan aliran yang akan dieskalasi ke LLM **tanp
 2. **Gate B (`Gate_B_ValCal`, Pita Terkalibrasi Validasi):** $u_B(x) = 1 - |p_{\text{xgb}}(x) - \tau^*_{\text{val}}|$, di mana $\tau^*_{\text{val}}$ adalah ambang batas pemaksimal MCC pada himpunan validasi (`0,5300` pada *seed* 42).
 3. **Gate C (`Gate_C_UncDisagree`, Usulan Ketidakpastian Asimetris + Ketidaksepakatan Ansambel):**
    $$u_C(x) = \left(1 - |p_{\text{xgb}}(x) - 0{,}70|\right) + 0{,}5 \cdot \sigma\big(p_{\text{xgb}}(x),\, p_{\text{rf}}(x),\, p_{\text{mlp}}(x)\big)$$
-   di mana pusat ketidakpastian digeser secara heuristik ke `0,70`—mencerminkan titik tengah zona ambigu pada audit himpunan validasi (`[0,45, 0,90]`, tanpa menyentuh label uji)—guna menangkap klaster *False Positive* berprobabilitas menengah-tinggi akibat pergeseran rasio kelas (*prior shift*) antara set latih dan set uji, dipadukan dengan bobot `0,5` terhadap simpangan baku $\sigma(\cdot)$ antar-detektor ringan.
+
+Pusat 0,70 adalah pilihan heuristik untuk meninjau alarm berkeyakinan menengah hingga tinggi. Skor Gate C diurutkan menggunakan kuantil batch ke-85 pada seed 42. Batas ini bergantung pada distribusi skor batch, sehingga belum merupakan ambang tetap untuk penggunaan streaming. Pemilihan konfigurasi bersifat eksploratif.
 
 Untuk evaluasi Tahap 3 yang terkendali biayanya, dibentuk himpunan benchmark terstratifikasi sebanyak **`366` aliran uji** yang terdiri dari: `200` aliran `Ambiguous_Triage` (`100 Normal` + `100 Attack` termasuk kategori minoritas `Analysis`, `Fuzzers`, `Exploits`, `Shellcode`, `Backdoor`), `126` aliran `Confident_Attack` (`14` sampel per kategori di seluruh 9 jenis serangan untuk menguji pemetaan **MITRE ATT&CK** dan validitas mitigasi), serta `40` aliran kontrol `Confident_Normal`.
 
@@ -113,13 +130,12 @@ Pada Tahap 3, setiap aliran uji diubah menjadi teks terstruktur (*Flow-to-Text*)
 LLM diinstruksikan mengembalikan objek JSON ketat berisi `verdict` (`Attack`/`Benign`), `confidence` $\in [0,1]$, `predicted_category`, `mitre_tactic_id`, `mitre_technique_id`, `shap_cited_features`, `explanation`, `mitigation_type`, dan `mitigation_rule`. Penelitian ini menjalankan dua evaluasi benchmark penuh pada seluruh `366` aliran serta tiga eksperimen ablasi diagnostik:
 - **`dry_run` (Penuh, `366` aliran):** baseline heuristik deterministik non-LLM ($p_{\text{ens}} = 0{,}5 p_{\text{xgb}} + 0{,}3 p_{\text{rf}} + 0{,}2 p_{\text{mlp}} \ge 0{,}58$).
 - **`gemini` (*Zero-Shot*, Penuh, `366` aliran):** `gemini-3.5-flash-lite` sebagai model penalaran kognitif utama.
-- **Tiga Varian Ablasi Diagnostik (`gemini_rag_fs`, `gemini35_cal`, `gemma4_cal`):** diuji pada subset sebelum mengenai limit kuota API *Free Tier* guna menguji dampak penyuntikan contoh KNN *train-set* (*zero-leakage*) dan aturan domain eksplisit.
+- **Tiga Varian Ablasi Diagnostik (`gemini_rag_fs`, `gemini35_cal`, `gemma4_cal`):** diuji pada subset sebelum kuota API habis guna menguji dampak penyuntikan contoh KNN *train-set*  dan aturan domain eksplisit.
 
 Selanjutnya, pada Tahap 4, kami membandingkan mode ***Hard Override*** (menggunakan `verdict` LLM secara langsung untuk aliran yang dieskalasi) melawan ***Soft-Probability Fusion***:
 $$p_{\text{hyb}}(x) = w \cdot p_{\text{xgb}}(x) + (1 - w) \cdot p_{\text{llm}}(x), \quad p_{\text{llm}}(x) = \begin{cases} c_{\text{llm}}(x), & \text{jika } \text{verdict}=\text{Attack} \\ 1 - c_{\text{llm}}(x), & \text{jika } \text{verdict}=\text{Benign} \end{cases}$$
-dengan bobot $w \in \{0{,}5;\, 0{,}6\}$ dan ambang keputusan `0,50`. Proyeksi performa skala penuh (`82.332` aliran) dihitung dengan *stratified bootstrap* sebanyak `200` iterasi untuk memperoleh rerata dan interval kepercayaan `95% CI`. Kualitas kognitif diukur melalui ***SHAP Faithfulness Score*** (proporsi fitur Top-3 TreeSHAP yang benar-benar dikutip LLM dalam `shap_cited_features` atau teks `explanation`), ***MITRE Mapping Accuracy*** terhadap referensi `attack_cat`, dan ***Mitigation Rule Validity*** menggunakan validator sintaks regex untuk aturan `iptables`, `Suricata`, `rate_limit`, serta `NONE` untuk trafik `Benign`.
 
----
+Bobot XGBoost yang dibahas adalah 0,5 dan 0,6 dengan ambang 0,5. Untuk keluaran Attack digunakan nilai confidence sebagai skor LLM, sedangkan untuk Benign digunakan satu dikurangi confidence. Skor tersebut belum dikalibrasi. Evaluasi langsung menggunakan pasangan ID. Proyeksi kategori dan analisis sensitivitas mengikuti Bagian 4.3. Pengembangan Gate D pada Bagian 4.7 merupakan eksperimen terpisah tanpa LLM.
 
 ## 4. Experimental Results and Discussion
 
@@ -196,57 +212,75 @@ Perbandingan tiga strategi *Triage Gate* pada anggaran eskalasi `5%` hingga `25%
 
 *Figure 3. Trade-off curves of error capture rate and projected MCC versus LLM escalation budget.*
 
----
+Kolom MCC 85% dan oracle pada Tabel 5 adalah simulasi berdasarkan asumsi kualitas pemeriksa. Keduanya tidak berasal dari inferensi Gemini untuk seluruh kuota.
 
-### 4.3 *On-Demand* LLM Evaluation, *Soft-Probability Fusion*, and Prompt Ablation (RQ1 & RQ2)
-Tahap 3 dan Tahap 4 mengevaluasi penalaran LLM nyata menggunakan `gemini-3.5-flash-lite` secara penuh pada **`366` aliran uji terstratifikasi** (rata-rata panjang prompt `~674–685` estimasi token atau sekitar `877–947` token aktual API per *flow*) dan membandingkannya dengan `Fast-Only (XGBoost)` serta `dry_run` (**Table 6** dan **Table 7**).
+### 4.3 Keputusan berpasangan pada UNSW-NB15
 
-Pada evaluasi langsung `200` aliran `Ambiguous_Triage` yang seimbang (`100 Normal` dan `100 Attack`), ditemukan dinamika penting: mode *Hard Override* (`Hybrid (gemini, Hard)`) berhasil menyelamatkan **`70%`** trafik `Normal` yang sebelumnya salah diklasifikasikan oleh `XGBoost` (akurasi `Normal` melonjak dari `0,06` menjadi `0,70`), namun bersikap terlalu konservatif terhadap serangan ambigu (`recall Attack = 0,18`), sehingga akurasi seimbang pada sampel 200 aliran turun ke `0,4400` (`MCC = -0,1405`). Ketika diterapkan **Soft-Probability Fusion** ($w = 0{,}5$), akurasi pada zona ambigu meningkat menjadi **`0,5400`** (`MCC = +0,0801`, dengan keseimbangan `Normal = 0,5700` dan `Attack = 0,5100`), dan pada $w = 0{,}6$ naik lagi ke **`0,5650`** (**`MCC = +0,1377`**, tiga kali lipat skor `XGBoost` `0,0459` pada 200 sampel yang sama; selisih ini belum diuji secara statistik dan $n=200$ kecil). Sebagai pembanding, heuristik tanpa LLM (`dry_run`) mencapai MCC `0,1441` pada zona yang sama (Table 6), lebih tinggi daripada fusi $w=0{,}5$ (`0,0801`) dan sedikit di atas $w=0{,}6$ (`0,1377`).
+Dari 366 aliran yang dijadwalkan, 200 berasal dari Gate C, 126 dari kontrol serangan berkeyakinan tinggi dan 40 dari kontrol normal. Dua respons pada kontrol serangan tidak tersedia sebagai JSON valid. Seluruh 200 kasus gerbang dapat dipasangkan melalui ID antara keluaran Gemini dan heuristik. Analisis keputusan berikut menggunakan 200 ID tersebut. Kontrol di luar gerbang tidak dipakai untuk memperbanyak sampel keputusan.
 
-*Table 6. Comparison on stratified benchmark flows (Ambiguous zone and cognitive metrics RQ1, RQ3, RQ4).*
+**Tabel 6. Pengamatan langsung pada 100 aliran normal dan 100 serangan yang masuk Gate C.** Selisih dihitung terhadap heuristik. IK adalah interval persentil 95% dari 5.000 pengambilan ulang berpasangan dalam kategori, seed 2026.
 
-| Method | Ambiguous Acc | Ambiguous MCC | JSON Parse (%) | SHAP Faithfulness | MITRE Acc | Mitigation Valid (%) | LLM Latency / Flow (s) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `Fast-Only (XGBoost)` | 0.3329 *(full)* / 0.5100 *(200)* | 0.0459 *(200)* | — | 0.0000 | 0.0000 | 0.00 | 0.0000 |
-| `Hybrid (dry_run, Hard)` | 0.5500 | 0.1441 | 100.00 | 1.0000 | 0.3907 | 100.00 | 0.0000 |
-| `Hybrid (gemini, Hard)` | 0.4400 | -0.1405 | 99.45 | 0.9581 | **0.4945** | 99.18 | 3.2628 |
-| **`Hybrid (gemini, Soft w=0.5)`** | **0.5400** | **+0.0801** | **99.45** | **0.9581** | **0.4945** | **99.18** | **3.2628** |
-| `Hybrid (gemini, Soft w=0.6)` | **0.5650** | **+0.1377** | 99.45 | 0.9581 | 0.4945 | 99.18 | 3.2628 |
+| Metode | Akurasi | MCC | FP | FN | Δ MCC | IK 95% |
+|---|---:|---:|---:|---:|---:|---|
+| XGBoost | 0,510 | 0,0459 | 94 | 4 | −0,0982 | [−0,2370, 0,0438] |
+| Heuristik | 0,550 | 0,1441 | 81 | 9 | Acuan | — |
+| Gemini langsung | 0,440 | −0,1405 | 30 | 82 | −0,2846 | [−0,4493, −0,1140] |
+| Fusi w = 0,5 | 0,540 | 0,0801 | 43 | 49 | −0,0640 | [−0,2140, 0,0859] |
+| Fusi w = 0,6 | 0,565 | 0,1377 | 60 | 27 | −0,0064 | [−0,1330, 0,1238] |
 
-Dampak terbesar terlihat saat hasil Stage 3 diproyeksikan ke seluruh **`82.332` aliran uji** melalui 200 iterasi *bootstrap* (**Table 7**). Karena zona `Ambiguous_Triage` di himpunan uji `UNSW-NB15` didominasi oleh kasus *False Positive* `Normal`, keunggulan LLM dalam mengeliminasi alarm palsu meningkatkan **MCC** proyeksi dari `0,7635` menjadi **`0,8115`** (*Hard Override*) dan mencapai puncaknya pada **`0,8157` (95% CI: `0,7963–0,8373`)** melalui ***Soft-Probability Fusion* ($w=0{,}5$)**. Pada titik operasi terbaik ini, **Macro-F1** meningkat ke **`0,9070`**, spesifisitas `Normal` naik `12,29` poin persentase menjadi **`0,8655`**, dan *attack recall* pulih dari `0,9160` (*Hard*) kembali ke **`0,9438`**. Namun angka ini masih `0,0416` di bawah detektor cepat saja (`0,9854`): dari `45.332` aliran serangan uji, sekitar `1.900` serangan tambahan terlewat (`2.548` dibanding `662`), sementara alarm palsu turun sekitar `4.500` (`4.976` dibanding `9.524`). Jumlah ini kami hitung dari tingkat yang dilaporkan pada Table 7. Karena gerbang hanya menangkap `33` dari `662` serangan yang terlewat detektor cepat, selisih tersebut berarti sekitar `1.900` serangan yang semula terdeteksi benar berbalik menjadi *Benign* setelah eskalasi dan fusi. Tiga catatan mengiringi angka ini: (i) heuristik ensambel tanpa LLM (`Hybrid-15% dry_run`) mencapai MCC `0,7849` (95% CI `0,7702–0,8015`) yang tumpang tindih dengan interval *Soft* ($w=0{,}5$), sehingga sumbangan khusus LLM belum terpisah dengan pasti; (ii) $w$ dipilih dari `{0,5; 0,6}` setelah melihat hasil pada benchmark yang sama, dan $w=0{,}6$ memberi MCC zona ambigu lebih tinggi tetapi MCC proyeksi lebih rendah (`0,8039`); (iii) interval kepercayaan mencerminkan *bootstrap* atas `366` aliran dari satu kali jalan LLM, bukan variabilitas keluaran LLM atau pemilihan $w$. Untuk menjawab **RQ2**, arsitektur *Hybrid-15%* menghemat **`85,0%`** panggilan dan konsumsi token LLM sekaligus memangkas estimasi total waktu pemrosesan (dihitung dari latensi API terukur per aliran) dari **`268.658,47 detik`** (*Full-LLM 100%*) menjadi **`40.300,10 detik`** (`489,483 s / 1k flows` vs `3.263,111 s / 1k flows` pada *latency* API serial tanpa paralelisasi *batch*). Dalam jam, `40.300 detik` masih sekitar `11,2 jam` untuk `82.332` aliran (rata-rata `0,49 detik` per aliran), dibanding `0,674 detik` untuk detektor cepat saja. Penghematan `85%` karenanya bersifat relatif terhadap *Full-LLM* dan tidak membuat sistem berjalan *real-time* dengan API serial.
+Dibanding heuristik, fusi berbobot sama mengurangi 38 FP tetapi menambah 40 FN. Akurasi tertinggi pada w = 0,6 tidak disertai MCC tertinggi. Kedua interval selisih fusi mencakup nol. Interval ini bersyarat pada satu realisasi model bahasa dan tidak mengukur variasi antarpermintaan API.
 
-*Table 7. Full-scale bootstrap projection on 82,332 UNSW-NB15 test flows (RQ1 and RQ2 efficiency).*
+#### 4.3.1 Mengapa proyeksi populasi berbeda?
 
-| Architecture | Escalation (%) | MCC Mean | 95% CI | Macro-F1 | Normal Spec. | Attack Recall | Est. Time 82k (s) | Token Savings (%) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `Fast-Only (XGBoost)` | 0.0 | 0.7635 | `[0.7635, 0.7635]` | 0.8707 | 0.7426 | **0.9854** | **0.674** | 100.0 |
-| `Hybrid-15% (dry_run, est_0.45s)` | 15.0 | 0.7849 | `[0.7702, 0.8015]` | 0.8852 | 0.7800 | 0.9785 | 5,562.17 | 85.0 |
-| `Hybrid-15% (gemini, Hard)` | 15.0 | 0.8115 | `[0.7931, 0.8320]` | 0.9057 | **0.8954** | 0.9160 | 40,300.10 | **85.0** |
-| **`Hybrid-15% (gemini, Soft w=0.5)`** | **15.0** | **0.8157** | **`[0.7963, 0.8373]`** | **0.9070** | **0.8655** | **0.9438** | **40,300.10** | **85.0** |
-| `Hybrid-15% (gemini, Soft w=0.6)` | 15.0 | 0.8039 | `[0.7838, 0.8251]` | 0.8988 | 0.8258 | 0.9630 | 40,300.10 | 85.0 |
-| `Full-LLM-100% (gemini, measured)` | 100.0 | — | — | — | — | — | 268,658.47 | 0.0 |
+Populasi Gate C meliputi 8.484 aliran normal dan 3.866 serangan dari 12.350 aliran. Dari seluruh serangan di gerbang, 3.059 tergolong Fuzzers, tetapi hanya 25 dari 100 serangan sampel berasal dari kategori itu. Sebaliknya, Analysis mencakup 39 serangan di gerbang dan 15 di sampel. Sampel berkuota tidak dapat dianggap mewakili prevalensi masing-masing kategori secara langsung.
 
-**Temuan Ablasi Prompt (*RAG Over-Anchoring*):** Untuk menguji apakah contoh terdekat dari data latih dapat meningkatkan deteksi serangan ambigu tanpa mengorbankan spesifisitas `Normal`, kami menjalankan tiga uji ablasi tambahan pada subset aliran sebelum mengenai batas kuota harian/TPM *Free Tier*: (1) `gemini_rag_fs` dengan penyuntikan 2 tetangga `Normal` + 3 tetangga `Attack` KNN dari set latih (`119` aliran selesai), (2) `gemini35_cal` menggunakan `gemini-3.5-flash` dengan aturan tanda tangan domain (`20` aliran), dan (3) `gemma4_cal` menggunakan model *open-weights* `gemma-4-26b-a4b-it` (`9` aliran, terkena *throttling* ~`37 s/flow`). Hasil pada **Table 8** menyingkap pola yang menarik: audit himpunan validasi memperlihatkan bahwa pada pita probabilitas `[0.45, 0.90]` (`n = 1.833`), aliran `Normal` dan `Attack` memiliki nilai median nyaris identik (`sttl=254`, `dttl=252`, `tcp/FIN`, `ct_state_ttl=1`, `sbytes 800 vs 808`). Akibatnya, penyuntikan jarak Euclidean KNN pada `gemini_rag_fs` justru memicu ***RAG over-anchoring***—LLM terpaku pada jarak tetangga terdekat ke klaster `Fuzzers`/`Analysis` sehingga menaikkan akurasi serangan ambigu (`0,3158` $\to$ `0,5263`) tetapi **meruntuhkan penyelamatan `Normal` dari `0,7000` menjadi `0,1200`**. Pola penurunan penyelamatan `Normal` yang serupa terjadi pula pada `gemini35_cal` (`0,7368` $\to$ `0,2632`) dan `gemma4_cal` (`0,6667` $\to$ `0,4444`). Hasil ini mengindikasikan bahwa pada wilayah tumpang-tindih statistik, *zero-shot prompt* lebih baik mempertahankan penyelamatan `Normal` daripada *prompt* yang memberi banyak aturan atau jarak *nearest-neighbor* serangan. Efek *Soft-Probability Fusion* pada varian-varian ablasi ini tidak diuji. Karena subsetnya kecil (`n = 119`, `20`, dan `9`, terhenti oleh kuota API) dan mekanisme *over-anchoring* belum diuji secara kausal, temuan ini bersifat eksploratif.
+Untuk kategori dengan sampel, tiap prediksi LLM dibobot dengan jumlah aliran kategori di gerbang dibagi ukuran sampel kategori. Matriks kebingungan berbobot dijumlahkan dengan hasil XGB di luar gerbang. Ketiga aliran Worms yang masuk gerbang tidak memiliki sampel LLM di strata itu, sehingga dipertahankan pada keputusan XGB untuk seluruh metode. Semua prediksi XGB dan heuristik dapat dihitung langsung. Untuk proyeksi, hanya keputusan LLM pada strata yang terwakili diambil ulang. MCC dihitung dari matriks gabungan, bukan dari rerata MCC strata.
+
+**Tabel 7. Proyeksi eksploratif pada panel awal 82.332 aliran.** FP dan FN untuk metode LLM adalah estimasi yang dibulatkan. Biaya dihitung sebelum pembulatan dengan biaya FP satu unit dan tanpa biaya inferensi. Kolom IK menunjukkan selisih MCC terhadap heuristik yang dihitung pada panel tetap.
+
+| Metode | MCC | FP | FN | IK 95% Δ MCC | J(1) | J(5) | J(10) | J(20) |
+|---|---:|---:|---:|---|---:|---:|---:|---:|
+| XGB | 0,7635 | 9523 | 662 | — | 10185 | 12833 | 16143 | 22763 |
+| Heuristik pada gerbang | 0,7805 | 8222 | 1066 | Acuan | 9288 | 13552 | 18882 | 29542 |
+| Gemini langsung | 0,8169 | 3862 | 3595 | [0,0130, 0,0582] | 7458 | 21839 | 39815 | 75769 |
+| Fusi w = 0,5 | 0,8148 | 4965 | 2594 | [0,0095, 0,0594] | 7559 | 17935 | 30904 | 56843 |
+| Fusi w = 0,6 | 0,8034 | 6407 | 1728 | [−0,0010, 0,0475] | 8136 | 15049 | 23691 | 40975 |
+
+Untuk w = 0,5, pengurangan sekitar 4.558 FP terhadap XGB diikuti sekitar 1.932 FN tambahan. Titik impas biaya kesalahan adalah (9523 − 4965,12) / (2593,88 − 662) ≈ 2,36. Biaya inferensi positif akan menurunkan titik impas ini. Angka tersebut adalah sensitivitas proyeksi, bukan rasio biaya yang dianjurkan untuk suatu organisasi.
+
+Analisis lama menggunakan 200 iterasi dan membangkitkan prediksi berdasarkan tingkat keberhasilan dua kelas. Proyeksi barunya menggunakan kategori dan 5.000 replikasi, menggantikan estimasi MCC lama 0,8157. Perbedaan arah antara Tabel 6 dan 7 mencerminkan perbedaan populasi, proporsi kelas, dan kontribusi baris yang tidak dieskalasi. Interval proyeksi tidak mencakup ketidakpastian desain sampel, duplikasi, pemilihan bobot maupun perubahan model. Tidak ada klaim keunggulan konfirmatori dari proyeksi ini.
+
+Kuota 15% mengurangi jumlah permintaan terencana sekitar 85% dibanding pemrosesan seluruh aliran. Latensi yang tercatat sekitar 3,26 detik per aliran LLM. Perkiraan 40.300 detik untuk pemrosesan serial seluruh batch hibrida merupakan ekstrapolasi dengan asumsi latensi stabil. Panjang prompt, respons, dan percobaan ulang dapat berbeda sehingga penghematan token serta biaya aktual harus diukur terpisah.
+
+**Ablasi prompt dan hipotesis *over-anchoring*:** Untuk menguji apakah contoh terdekat dari data latih dapat meningkatkan deteksi serangan ambigu tanpa mengorbankan spesifisitas `Normal`, kami menjalankan tiga uji ablasi tambahan pada subset aliran sebelum mengenai batas kuota harian/TPM *Free Tier*: (1) `gemini_rag_fs` dengan penyuntikan 2 tetangga `Normal` + 3 tetangga `Attack` KNN dari set latih (`119` aliran selesai), (2) `gemini35_cal` menggunakan `gemini-3.5-flash` dengan aturan tanda tangan domain (`20` aliran), dan (3) `gemma4_cal` menggunakan model *open-weights* `gemma-4-26b-a4b-it` (`9` aliran, terkena *throttling* ~`37 s/flow`). Hasil pada **Table 8** menyingkap pola yang menarik: audit himpunan validasi memperlihatkan bahwa pada pita probabilitas `[0.45, 0.90]` (`n = 1.833`), aliran `Normal` dan `Attack` memiliki nilai median nyaris identik (`sttl=254`, `dttl=252`, `tcp/FIN`, `ct_state_ttl=1`, `sbytes 800 vs 808`). Salah satu hipotesis adalah bahwa model terlalu mengandalkan tetangga terdekat (*over-anchoring*). Pada subset `gemini_rag_fs` tampak kenaikan akurasi serangan ambigu (`0,3158` $\to$ `0,5263`) disertai **penurunan penyelamatan `Normal` dari `0,7000` menjadi `0,1200`**. Pola penurunan penyelamatan `Normal` yang serupa terjadi pula pada `gemini35_cal` (`0,7368` $\to$ `0,2632`) dan `gemma4_cal` (`0,6667` $\to$ `0,4444`). Hasil ini mengindikasikan bahwa pada wilayah tumpang-tindih statistik, *zero-shot prompt* lebih baik mempertahankan penyelamatan `Normal` daripada *prompt* yang memberi banyak aturan atau jarak *nearest-neighbor* serangan. Efek *Soft-Probability Fusion* pada varian-varian ablasi ini tidak diuji. Karena subsetnya kecil (`n = 119`, `20`, dan `9`, terhenti oleh kuota API) dan mekanisme *over-anchoring* belum diuji secara kausal, temuan ini bersifat eksploratif.
 
 *Table 8. Diagnostic prompt ablation on overlapping ambiguous subsets before Free-Tier API quota limits.*
 
 | Prompt Variant (Subset Size) | Overlap Subset Evaluated | Zero-Shot Normal Acc | Variant Normal Acc | Zero-Shot Attack Acc | Variant Attack Acc | Observed Behavior |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| `gemini_rag_fs` (KNN Train Bank) | `n=119` (`100 Normal, 19 Attack`) | **0.7000** | 0.1200 | 0.3158 | **0.5263** | Euclidean KNN overlap causes attack over-anchoring |
+| `gemini_rag_fs` (KNN Train Bank) | `n=119` (`100 Normal, 19 Attack`) | **0.7000** | 0.1200 | 0.3158 | **0.5263** | Possible over-anchoring, mechanism untested |
 | `gemini35_cal` (`gemini-3.5-flash`) | `n=20` (`19 Normal, 1 Attack`) | **0.7368** | 0.2632 | 0.0000 | 1.0000 | Domain attack signatures induce attack bias |
 | `gemma4_cal` (`gemma-4-26b-a4b-it`) | `n=9` (`9 Normal`) | **0.6667** | 0.4444 | — | — | Moderate FP rescue; heavy API throttling |
 
----
+### 4.4 Evaluasi kutipan fitur, kecocokan ATT&CK dan format rekomendasi
 
-### 4.4 Cognitive Evaluation: *SHAP Faithfulness*, MITRE ATT&CK Mapping, and Mitigation Validity (RQ3 & RQ4)
-Untuk menjawab **RQ3** dan **RQ4**, seluruh `366` keluaran LLM pada **Table 9** dan **Figure 4** dievaluasi berdasarkan rincian kategori aslinya (`true_attack_cat`). Beberapa capaian dan temuan utama meliputi:
-1. **Kesetiaan Penjelasan (*SHAP Faithfulness*):** Pada hampir seluruh kategori, `gemini` mencapai skor *SHAP Faithfulness* sangat tinggi berkisar antara **`0,8947`** (`Generic`) hingga **`1,0000`** (`Worms`), dengan rerata keseluruhan **`0,9581`** (dan **`0,9815`** pada zona `Confident_Attack`). Artinya, rata-rata lebih dari `95%` fitur pendorong Top-3 TreeSHAP benar-benar dikutip dan dijelaskan secara konsisten dalam narasi LLM, bukan hasil karangan bebas. Metrik ini mengukur pengutipan fitur yang telah disediakan di *prompt*, sehingga ia tidak membuktikan bahwa LLM bernalar dari fitur tersebut; templat non-LLM `dry_run` bahkan mencapai `1,0000` (Table 6).
-2. **Validitas Aturan Mitigasi:** Pada seluruh `366` aliran, tingkat validitas aturan mitigasi mencapai **`99,18%`** (`100,00%` pada delapan dari sepuluh kategori, `96,15%` pada `DoS`, dan `89,47%` pada `Generic` karena 2 kegagalan parsing JSON di `Confident_Attack`). Validitas ini hanya diperiksa dengan *regex* sintaks dan tidak diuji pada *firewall* atau IDS nyata. Sebagian contoh pada Table 10 memakai target `ACCEPT` bersama modul `limit`; efek mitigasinya bergantung pada aturan lanjutan dan kebijakan bawaan, sehingga perlu diverifikasi sebelum dipasang.
-3. **Akurasi Pemetaan MITRE ATT&CK:** Rerata keseluruhan akurasi MITRE ATT&CK pada seluruh `366` aliran mencapai **`0,4945`** (mengungguli `dry_run` sebesar `0,3907`), terutama didukung akurasi `Normal` (`0,7857`, mengembalikan `None`) serta **`Confident_Attack` (`0,4921` vs `0,4524` pada `dry_run`)**, dengan puncak kategori pada **`Worms` (`0,7857`)**, `Fuzzers` (`0,4615`), `Exploits` (`0,4412`), dan `Generic` (`0,4211`). Apabila dievaluasi secara ketat hanya pada seluruh kelas serangan (**`Attack-Only`, `n = 226`**), akurasi MITRE `gemini` tercatat **`0,3142`** (dibanding `0,3717` pada `dry_run`) karena pada zona `Ambiguous_Attack` (`n = 100`) mode *zero-shot* cenderung memprediksi `Benign` (`0,0900` vs `0,2700` pada `dry_run`). Selain itu, pada `Backdoor` (`0,0000`), `Reconnaissance` (`0,0417`), dan `Shellcode` (`0,1818`), aliran `proto=unas`/`udp` dengan `dpkts=0` serta `sttl=254` sering tertukar ke `DoS` (`T1498`) atau `Exploits` (`T1190`) akibat kemiripan profil paket searah pada analisis *single-flow*.
+**Kutipan fitur.** Metrik lama bernama *SHAP Faithfulness* pada kode menghitung proporsi tiga nama fitur teratas yang ditemukan di daftar kutipan atau teks penjelasan, tanpa membedakan huruf besar dan kecil. Rerata Gemini sebesar 0,9581 dan templat heuristik 1,0000. Templat menyalin nama fitur secara langsung. Nilai ini tidak menguji arah atribusi, kebenaran nilai, kelengkapan alasan, atau manfaat bagi analis. Kecocokan substring juga berpotensi memberi kredit pada nama pendek yang muncul dalam kata lain.
 
-*Table 9. Per-category detection accuracy, SHAP faithfulness, MITRE ATT&CK accuracy, and mitigation validity for Hybrid (gemini).*
+**Format rekomendasi.** Dari 366 kasus terjadwal, 364 memiliki keluaran yang dapat diurai (99,45%). Sebanyak 99,18% baris hasil melewati pemeriksaan bentuk rekomendasi, termasuk keluaran tanpa tindakan untuk prediksi benign. Pemeriksaan memakai pola teks dan syarat panjang minimum menurut jenis usulan. Angka ini bukan tingkat keberhasilan parser resmi, kepatuhan kebijakan, kebenaran semantik, atau efektivitas mitigasi. Tidak ada tindakan yang dijalankan.
 
-| True Category (`n`) | Binary Acc (`llm_acc`) | SHAP Faithfulness | MITRE ATT&CK Acc | Mitigation Rule Valid |
+**Pemetaan ATT&CK.** Tabel 9 memakai kecocokan taktik **atau** teknik terhadap daftar yang diizinkan per kategori. Rerata seluruh kasus 0,4945 pada Gemini juga memuat kelas normal. Karena satu kategori UNSW dapat sesuai dengan beberapa teknik, evaluasi di bawah ini memisahkan 226 aliran serangan termasuk dua kegagalan keluaran. Acuan adalah proksi kategori, bukan anotasi teknik oleh analis untuk setiap aliran.
+
+| Komponen pada serangan | Heuristik | Gemini |
+|---|---:|---:|
+| Taktik sesuai daftar kategori | 31,86% | 29,65% |
+| Teknik tunggal sesuai daftar kategori | 36,28% | 27,43% |
+| Taktik atau teknik sesuai | 37,17% | 31,42% |
+
+Rekonstruksi pencarian dengan tiga kandidat dari basis pengetahuan yang sama menemukan setidaknya satu teknik yang sesuai pada 75,66% aliran serangan. Rerata kebalikan peringkat pertama yang sesuai, dengan nilai nol jika tidak ada kecocokan pada tiga kandidat (MRR@3), adalah 0,5531. Angka pertama adalah Hit@3, bukan Recall@3 atas seluruh teknik relevan. Ini adalah pengujian modul pencarian secara terpisah. Model hanya mengeluarkan satu teknik sehingga akurasi tiga prediksi teratas dan ketepatan abstensi belum tersedia.
+
+*Tabel 9. Akurasi deteksi biner, kutipan fitur, kecocokan taktik atau teknik menurut kategori, dan kesesuaian format rekomendasi Gemini.*
+
+| True Category (`n`) | Binary Acc (`llm_acc`) | Kutipan fitur | Taktik atau teknik | Format sesuai |
 | :--- | :---: | :---: | :---: | :---: |
 | `Normal` (140) | 0.7857 | 0.9548 | 0.7857 | 1.0000 |
 | `Fuzzers` (39) | 0.4615 | 0.9573 | 0.4615 | 1.0000 |
@@ -259,17 +293,9 @@ Untuk menjawab **RQ3** dan **RQ4**, seluruh `366` keluaran LLM pada **Table 9** 
 | `Generic` (19) | 0.7895 | 0.8947 | 0.4211 | 0.8947 |
 | `Worms` (14) | **1.0000** | **1.0000** | **0.7857** | **1.0000** |
 
-![Ambiguous zone and cognitive comparison across architectures and categories](figure/l11_04_rq1_rq4_summary.png)
+### 4.5 Ilustrasi keluaran untuk analis
 
-*Figure 4. Comparison of ambiguous detection accuracy, cognitive metrics, and per-category MITRE/mitigation performance.*
-
----
-
-### 4.5 Qualitative SOC Operational Case Studies
-Untuk menunjukkan nilai praktis keluaran Tahap 3 bagi analis SOC, **Table 10** menyajikan tiga kasus ilustratif hasil triase operasional (contoh kualitatif, bukan ukuran kinerja):
-- **Kasus 1 — Penyelamatan *False Positive* (`Flow #79051`, Asli: `Normal`):** `XGBoost` memberi probabilitas tinggi $p_{\text{xgb}} = 0{,}9003$ terutama akibat anomali `sttl`. Namun, Gemini mengenali bahwa koneksi TCP berakhir bersih dengan status `FIN` disertai pertukaran dua arah yang seimbang (`12` paket sumber, `10` paket tujuan), sehingga mengoreksinya menjadi `Benign` (`NONE` *mitigation*).
-- **Kasus 2 — Deteksi Zona Ambigu dengan Mitigasi (`Flow #64149`, Asli: `Fuzzers`):** Pada probabilitas perbatasan $p_{\text{xgb}} = 0{,}8787$, Gemini mengonfirmasi `Attack` dengan mengutip pendorong SHAP `sttl=254`, `ct_dst_src_ltm`, dan `sload` tinggi dengan `dpkts=0`, memetakannya ke `TA0040 / T1498`, serta menghasilkan aturan *rate-limiting* `iptables` berbasis `--limit 50/sec --limit-burst 100`.
-- **Kasus 3 — Serangan Terkonfirmasi dengan Aturan Spesifik Port (`Flow #14585`, Asli: `Generic`):** Pada $p_{\text{xgb}} = 0{,}9995$, Gemini mengaitkan pemicu `service=dns`, `sttl=254`, dan `sbytes=114` pada aliran UDP searah menjadi aturan *rate-limit* khusus `--dport 53` yang siap disematkan di gerbang jaringan.
+Contoh berikut dipilih untuk memeriksa jenis keluaran yang diusulkan, tanpa pengukuran efektivitas terhadap trafik atau layanan. Kasus kontrol di luar gerbang tidak digunakan untuk menghitung peningkatan akibat triase.
 
 *Table 10. Representative qualitative SOC triage outputs generated by Hybrid Cognitive NIDS.*
 
@@ -279,46 +305,276 @@ Untuk menunjukkan nilai praktis keluaran Tahap 3 bagi analis SOC, **Table 10** m
 | `#64149` (`Ambiguous`) | `Fuzzers` (`0.8787`) | `Attack` (`TA0040 / T1498`) | `sttl`, `ct_dst_src_ltm`, `sbytes` | `iptables -A INPUT -p udp -m state --state NEW -m limit --limit 50/sec --limit-burst 100 -j ACCEPT` |
 | `#14585` (`Confident`) | `Generic` (`0.9995`) | `Attack` (`TA0040 / T1498`) | `service`, `sttl`, `ct_dst_sport_ltm` | `iptables -A INPUT -p udp --dport 53 -m limit --limit 5000/sec -j ACCEPT` |
 
----
+### 4.6 Audit pemisahan data dan pembanding non-LLM
 
-## 5. Discussion, Limitations, and Threats to Validity
+Eksperimen lanjutan memakai dua panel UNSW-NB15 serta satu panel CSE-CIC-IDS2018. Panel U mengikuti jumlah baris yang dilaporkan UNSW [23]. Panel F mengikuti nama berkas lokal. Panel K memakai pembagian terstratifikasi dalam dataset yang dibuat notebook 05 dari data CIC2018 dengan kuota per kategori. Ketiganya merupakan pengujian dalam domain. U dan F membalik peran dua berkas yang sama, sehingga tidak independen.
 
-1. **Batas Pemisahan Informasi pada Zona Tumpang-Tindih:** Sebagaimana terbukti pada audit himpunan validasi `UNSW-NB15`, aliran `Normal` dan `Attack` di zona `Ambiguous_Triage` memiliki fitur statistik tingkat *single-flow* yang hampir tidak terpisahkan. Keterbatasan ini memengaruhi akurasi pemetaan MITRE ATT&CK kategori yang mirip secara paket searah (`Backdoor` vs. `DoS`) serta menjadi penyebab terjadinya *RAG over-anchoring*. Pemakaian konteks *multi-flow* atau korelasi jendela waktu (*time-window context*) berpotensi memperbaiki pemetaan kategori halus tersebut.
-2. **Evaluasi Skala Penuh via *Stratified Bootstrap*:** Karena keterbatasan kuota harian API komersial, pemanggilan LLM langsung dilakukan pada `366` aliran benchmark terstratifikasi, kemudian diekstrapolasikan ke `82.332` aliran uji menggunakan *stratified binomial bootstrap* `200` iterasi dengan pelaporan interval kepercayaan `95% CI`. Interval ini mencerminkan pengambilan sampel ulang atas `366` aliran dari satu kali jalan LLM; ia tidak mencakup variabilitas keluaran LLM, pemilihan $w$, maupun pergantian *seed* detektor.
-3. **Latensi API Serial vs. *Local SLM Batching*:** Total estimasi waktu `40.300,10 detik` pada skenario `Hybrid-15%` mencerminkan panggilan API serial (`3,2628 s/flow`) melalui jaringan publik. Pada implementasi produksi menggunakan *Small Language Model* (SLM) lokal terkuantisasi (`Qwen2.5-7B` atau `Gemma-4`) dengan *batching* vLLM pada GPU, latensi per aliran berpotensi turun ke kisaran sub-detik sembari tetap mempertahankan penghematan beban komputasi `85%` terhadap *Full-LLM*.
-4. **Cakupan Dataset dan Pembanding Model:** Eksperimen lengkap saat ini divalidasi pada `UNSW-NB15` dengan satu model LLM penuh (`gemini-3.5-flash-lite`) dan satu model *heuristic baseline*. Validasi lintas dataset (`CSE-CIC-IDS2018` atau `CICIoT2023`) serta eksekusi penuh model *open-weights* di klaster GPU menjadi agenda lanjutan yang penting sebelum klaim generalisasi penuh antar-topologi jaringan.
-5. **Pertukaran alarm palsu dan serangan terlewat:** Fusi menurunkan alarm palsu sekitar `4.500` tetapi menambah serangan terlewat sekitar `1.900` (Bagian 4.3). Pertukaran ini lebih mahal bagi SOC yang memprioritaskan *recall*, sehingga pemilihan $w$ dan anggaran eskalasi perlu mengikuti biaya kesalahan operasional. Heuristik ensambel tanpa LLM mencapai MCC proyeksi `0,7849`, tumpang tindih dengan interval fusi Gemini, sehingga sumbangan khusus LLM belum terpisah dengan pasti; pembanding non-LLM pada anggaran eskalasi yang sama (misalnya ambang terkalibrasi validasi, MCC `0,7737` pada Table 2) perlu disertakan pada studi lanjutan.
-6. **Gerbang, pembagian data, dan aturan mitigasi:** `Gate_C_UncDisagree` terutama menyaring alarm palsu (`86,17%` FP lawan `4,98%` FN), dan komposisi kesalahan pada dataset lain dapat berbeda. Peran berkas latih dan uji `UNSW-NB15` di sini kebalikan dari rilis dataset (Bagian 3.1). Validitas aturan mitigasi dinilai dari sintaks; efek operasionalnya pada trafik nyata belum diuji.
+**Tabel 11. Audit sebelum dan sesudah penghapusan duplikasi.** Irisan menghitung seluruh baris uji yang hash prediktornya ditemukan pada data latih, sebelum menyaring duplikat internal. Kolom akhir menunjukkan ukuran panel unik.
 
----
+| Panel | Latih awal | Uji awal | Irisan baris | Irisan unik | Latih unik | Uji unik | Serangan uji |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| U | 175341 | 82332 | 8541 | 1302 | 101040 | 52644 | 18982 |
+| F | 82332 | 175341 | 10279 | 1302 | 53946 | 99738 | 48292 |
+| K | 164590 | 81068 | 18579 | 5882 | 133085 | 61646 | 25128 |
 
-## 6. Conclusion
+Kami menghitung hash dari 42 prediktor UNSW atau 78 prediktor CIC, tanpa ID, label maupun kategori. Kemunculan pertama dipertahankan di setiap panel dan seluruh hash latih dikeluarkan dari uji. Kecocokan fitur belum membuktikan bahwa dua sesi jaringan identik. Deduplikasi juga mengubah prevalensi. Karena itu hasil baru tidak dapat dibandingkan langsung dengan Tabel 2–9 sebagai selisih akibat satu komponen.
 
-Penelitian ini merancang dan mengevaluasi **Hybrid Cognitive NIDS**, kerangka deteksi intrusi dua lapis yang memadukan `XGBoost`, ***Triage Gate*** (`Gate_C_UncDisagree`), ***On-Demand TreeSHAP***, RAG **MITRE ATT&CK**, LLM, dan ***Soft-Probability Fusion***. Pada `UNSW-NB15`, eskalasi selektif `15%` menangkap `80,89%` kesalahan detektor cepat (terutama alarm palsu: `86,17%` FP lawan `4,98%` FN) dan mengurangi panggilan serta konsumsi token LLM sebesar `85,0%`. Dari proyeksi *bootstrap* atas `366` aliran (satu kali jalan LLM), fusi lunak ($w=0{,}5$) menaikkan MCC dari `0,7635` menjadi `0,8157` dan spesifisitas `Normal` dari `0,7426` menjadi `0,8655`, tetapi menurunkan *attack recall* dari `0,9854` menjadi `0,9438`, setara dengan sekitar `1.900` serangan tambahan yang terlewat. Heuristik ensambel tanpa LLM mencapai MCC `0,7849` dengan interval yang tumpang tindih, sehingga sumbangan khusus LLM belum terpisah dengan pasti. Pada kualitas keluaran kognitif, JSON valid `99,45%`, pengutipan fitur SHAP `0,9581`, akurasi MITRE `0,3142` pada kelas serangan (di bawah heuristik `0,3717`), dan sintaks aturan mitigasi valid `99,18%`; efektivitas operasional aturan belum diuji. Estimasi waktu pemrosesan `40.300 detik` (sekitar `0,49 detik` per aliran dengan API serial) menunjukkan bahwa penghematan `85%` relatif terhadap *Full-LLM* belum cukup untuk operasi *real-time* tanpa model lokal atau paralelisasi. Seluruh hasil berasal dari satu dataset. Pekerjaan selanjutnya mencakup evaluasi lintas dataset (`CSE-CIC-IDS2018`), pembanding non-LLM pada anggaran eskalasi yang sama, ablasi per komponen, SLM *open-weights* pada GPU, pengujian aturan mitigasi di lingkungan uji, dan konteks *multi-flow* untuk memperbaiki pemetaan MITRE ATT&CK pada kelas serangan langka.
+Dalam audit eksploratif dengan seed 42, data latih unik dipisahkan secara terstratifikasi menjadi 70% untuk model dasar, 15% untuk regresi logistik atas skor kedua model dan 15% untuk pemilihan ambang B1. Kategori dikodekan dengan one-hot mengikuti kolom pelatihan. Median untuk nilai hilang dihitung pada bagian pelatihan model dasar. XGBoost memakai 80 pohon, kedalaman 5 dan laju belajar 0,1. Random Forest memakai 60 pohon, kedalaman maksimum 14 dan minimal dua contoh per daun.
 
----
+**Tabel 12. MCC uji untuk empat metode tanpa LLM.**
+
+| Panel | B0 XGB 0,5 | B1 XGB ambang validasi | Ambang B1 | B2 ensambel | B3 stacking |
+|---|---:|---:|---:|---:|---:|
+| U | 0,6831 | 0,6590 | 0,47 | 0,6706 | 0,7064 |
+| F | 0,7145 | 0,7110 | 0,52 | 0,7170 | 0,7182 |
+| K | 0,7595 | 0,7573 | 0,53 | 0,7621 | 0,7573 |
+
+B1 memilih ambang dengan MCC validasi tertinggi pada grid 0,01–0,99 dengan langkah 0,01. B2 memakai bobot tetap 0,6 untuk XGB dan 0,4 untuk RF. B3 memakai regresi logistik di atas kedua probabilitas. B2 dan B3 memakai ambang 0,5. B1 mengubah ambang saja, tanpa mengalibrasi probabilitas. B3 memberi MCC tertinggi pada U dan F, tetapi B2 sedikit lebih tinggi pada K. Pembanding ini mengevaluasi seluruh panel dan hanya dipasangkan dengan inferensi lokal pada subsampel eksploratif U dan K di Bagian 4.8.
+
+### 4.7 Gate D dan keputusan berbasis biaya
+
+Misalkan $p$ adalah skor XGB, $q$ estimasi probabilitas serangan dari stacking dan $r=C_{FN}/C_{FP}$. Dengan biaya FP satu unit, Gate D memberi prioritas berikut.
+
+$$
+D(x)=
+\\begin{cases}
+1-q(x), & p(x) \\ge 0{,}5,\\\\
+r q(x), & p(x)<0{,}5.
+\\end{cases}
+$$
+
+Cabang pertama menilai risiko alarm palsu, cabang kedua menilai risiko serangan terlewat. Kedua cabang bersaing untuk 15% tempat dalam satu batch. Tidak ada jaminan kuota minimum per cabang. Skor sama diurutkan secara acak dengan seed tetap. Sebagai pembanding digunakan C2, yaitu pendekatan Gate C dengan pusat 0,70 dan simpangan baku dua model saja, serta U0 yang memprioritaskan skor XGB terdekat dengan 0,5. C2 berbeda dari Gate C tiga model pada eksperimen awal.
+
+Untuk mengisolasi pemilihan kasus, semua gerbang memakai pemeriksa kedua yang sama. Pada baris terpilih, prediksi serangan diberikan bila $q \\ge 1/(1+r)$, sedangkan baris lain mempertahankan B0. Aturan ini mengikuti perbandingan biaya harapan dengan asumsi probabilitas tepat. Reliabilitas probabilitas pada populasi baru belum terjamin. Nilai $r$ ditetapkan sebagai skenario, tanpa memilih rasio terbaik dari data uji. Ini merupakan simulasi keputusan biner berbasis ML. Belum ada panggilan LLM atau penundaan kepada analis dalam percobaan ini.
+
+**Tabel 13. Cakupan kesalahan awal dan biaya keputusan akhir pada rasio 5.** Persentase adalah bagian FP atau FN B0 yang masuk kuota, termasuk kasus yang tidak berhasil dikoreksi.
+
+| Panel | Gerbang | Jumlah | FP tercakup | FN tercakup | FP akhir | FN akhir | FP + 5 FN |
+|---|---|---:|---:|---:|---:|---:|---:|
+| U | C2 | 7896 | 56,17% | 0,00% | 8984 | 425 | 11109 |
+| U | U0 | 7896 | 36,99% | 83,29% | 12476 | 71 | 12831 |
+| U | D | 7896 | 24,19% | 99,06% | 13222 | 24 | 13342 |
+| F | C2 | 14960 | 91,74% | 6,26% | 1158 | 13658 | 69448 |
+| F | U0 | 14960 | 71,92% | 45,35% | 1705 | 11279 | 58100 |
+| F | D | 14960 | 46,37% | 62,29% | 1707 | 11276 | 58087 |
+| K | C2 | 9246 | 100,00% | 18,32% | 2180 | 5177 | 28065 |
+| K | U0 | 9246 | 75,70% | 42,91% | 5082 | 3668 | 23422 |
+| K | D | 9246 | 0,00% | 56,89% | 6608 | 2732 | 20268 |
+
+**Tabel 14. Sensitivitas biaya.** Tiap sel memuat biaya C2 / D. Nilai hanya dibandingkan dalam panel dan rasio yang sama.
+
+| Panel | 1 | 5 | 10 | 20 |
+|---|---:|---:|---:|---:|
+| U | 9292 / 8431 | 11109 / 13342 | 13236 / 13898 | 17491 / 13902 |
+| F | 15241 / 15233 | 69448 / 58087 | 137728 / 96119 | 274298 / 140630 |
+| K | 7196 / 7234 | 28065 / 20268 | 53950 / 33928 | 105710 / 61248 |
+
+Gate D menjangkau lebih banyak FN pada rasio 5 di semua panel, tetapi peningkatan cakupan tidak menjamin penurunan biaya. Pada U, jumlah FN akhir turun dari 425 menjadi 24 dibandingkan C2, dengan tambahan 4.238 FP. Bahkan B0 tanpa eskalasi hanya memerlukan 11.115 unit pada rasio tersebut. Pada K, Gate D sama sekali tidak memilih FP awal. Hasil ini memotivasi pengujian batas alokasi per cabang serta opsi tinjauan manusia dengan anggaran tetap.
+
+Untuk sistem dengan LLM, fungsi biaya yang diusulkan adalah $J=FP+r FN+C_{LLM}N_{LLM}$. Jika ada penundaan, waktu tunggu dan biaya analis harus dilaporkan juga. Tabel 13–14 hanya memasukkan biaya kesalahan. Kedua model dasar telah dihitung untuk seluruh baris sehingga kuota 15% membatasi perubahan keputusan, bukan biaya menghitung skor RF.
+
+### 4.8 Uji kelayakan inferensi lokal pada subsampel Gate D
+
+Kami mengambil 25 ID pertama dari masing-masing manifest acak U dan K pada rasio biaya 5 dan anggaran eskalasi 15%. Model Qwen2.5-3B-Instruct (GGUF Q4_K_M) menerima skor XGB dan RF serta sepuluh fitur pilihan data latih (B4). B5 menambahkan lima kontribusi TreeSHAP lokal beserta nama dan nilai fitur. B6 menambahkan hingga tiga kandidat teknik dari pencarian lokal. Kandidat ditemukan pada 25/25 kasus U dan 7/25 kasus K. Label uji disimpan terpisah. Setiap format diuji sekali per pasangan kasus dan konfigurasi pada suhu 0,2.
+
+Format pertama meminta kelas, skor dan alasan singkat. Dari 150 permintaan, 142 menghasilkan keluaran valid. Pada 54 dari 142 keluaran tersebut, kelas berbeda dari hasil penerapan ambang 50% pada skor. Kami kemudian meminta skor dan satu indeks bukti pada kasus yang sama. Program menentukan kelas dari skor ≥ 50% dan mengambil bukti dari input. Seluruh 150 keluaran format kedua valid dan indeksnya cocok dengan input. Prosedur ini menjamin konsistensi mekanis, tetapi relevansi bukti dan kalibrasi skor belum teruji. Dengan tiga slot pada GTX 1660 Super, waktu pemrosesan kedua format masing-masing 214 dan 161 detik di luar pemuatan model.
+
+**Kesalahan pada kasus yang sama untuk XGB dan B6 format kedua.** Biaya dihitung sebagai FP + 5 FN.
+
+| Panel | Serangan / kasus | XGB FP / FN | B6 FP / FN | Biaya XGB | Biaya B6 |
+|---|---:|---:|---:|---:|---:|
+| U | 4/25 | 9 / 2 | 17 / 0 | 19 | 17 |
+| K | 14/25 | 0 / 14 | 2 / 8 | 70 | 42 |
+
+Pada U, dua serangan tambahan terdeteksi dengan delapan alarm palsu tambahan. Pada K, enam serangan tambahan terdeteksi dengan dua alarm palsu tambahan. Hasil ini sensitif terhadap bobot biaya dan komposisi kasus. Karena format kedua dirancang setelah memeriksa format pertama, semua 50 ID merupakan data pengembangan dan perlu dikeluarkan dari evaluasi konfirmatori. Hasil ini tidak digunakan untuk memproyeksikan performa populasi. [Prosedur dan skrip lokal](notebooks/README_lokal.md) memuat rincian replikasi.
+
+**Ablasi pada pilot format kedua.** Semua baris memakai 25 ID yang sama dalam masing-masing panel. B1 memakai ambang validasi, B2 dan B3 mengikuti Bagian 4.6. B7 merata-ratakan skor B6 dan XGB dengan ambang 0,5. Jika respons tidak valid, keputusan kembali ke XGB. Kolom terakhir memuat interval persentil 95% untuk selisih MCC terhadap B0 pada B1–B4, lalu terhadap baris sebelumnya pada B5–B7. Sebanyak 2.000 bootstrap memasangkan metode berdasarkan ID, dengan MCC nol bila penyebut nol. Hanya ada empat serangan pada U sehingga interval bersifat eksploratif.
+
+| Panel | Model | MCC | FP | FN | Recall | Biaya | Median detik per permintaan | IK ΔMCC |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| U | B0 | 0,053 | 9 | 2 | 0,50 | 19 | — | — |
+| U | B1 | −0,053 | 12 | 2 | 0,50 | 22 | — | [−0,244; 0] |
+| U | B2 | −0,017 | 11 | 2 | 0,50 | 21 | — | [−0,191; 0] |
+| U | B3 | 0,010 | 5 | 3 | 0,25 | 20 | — | [−0,441; 0,290] |
+| U | B4 | 0,029 | 15 | 1 | 0,75 | 20 | 2,85 | [−0,340; 0,380] |
+| U | B5 | 0,065 | 14 | 1 | 0,75 | 19 | 3,32 | [−0,094; 0,192] |
+| U | B6 | 0,190 | 17 | 0 | 1,00 | 17 | 3,45 | [−0,150; 0,518] |
+| U | B7 | 0,190 | 17 | 0 | 1,00 | 17 | 3,45 | [0; 0] |
+| K | B0 | 0 | 0 | 14 | 0 | 70 | — | — |
+| K | B1 | 0 | 0 | 14 | 0 | 70 | — | [0; 0] |
+| K | B2 | 0,181 | 0 | 13 | 0,071 | 65 | — | [0; 0,361] |
+| K | B3 | 0,040 | 2 | 11 | 0,214 | 57 | — | [−0,359; 0,408] |
+| K | B4 | −0,036 | 1 | 13 | 0,071 | 66 | 3,18 | [−0,384; 0,307] |
+| K | B5 | −0,007 | 4 | 9 | 0,357 | 49 | 3,40 | [−0,418; 0,447] |
+| K | B6 | 0,263 | 2 | 8 | 0,429 | 42 | 3,61 | [0; 0,586] |
+| K | B7 | 0,309 | 1 | 9 | 0,357 | 46 | 3,61 | [−0,174; 0,300] |
+
+Waktu hanya mencakup permintaan lokal termasuk antrean. B7 menggunakan kembali B6. Pada K, fusi meningkatkan MCC tetapi menambah satu FN sehingga biaya naik dari 42 menjadi 46. Semua interval selisih MCC mencakup nol. B5 dapat memperkenalkan nilai fitur tambahan bersama SHAP, sehingga pengaruh arah atribusi saja belum terisolasi.
+
+### 4.9 Pembanding tanpa triase dan kalibrasi
+
+Kami mengulangi pelatihan pada seed 42–46 dengan membagi ulang data latih menjadi bagian pelatihan, pembentukan stacking dan validasi. Panel uji U dan K [36] tetap. Ambang biaya teoretis 1/(1+r) diterapkan pada XGB atau stacking untuk seluruh trafik. Dalam skema selektif, hanya 15% aliran yang mendapat keputusan stacking pada ambang tersebut. Sisanya mengikuti XGB pada 0,5. Tabel menyajikan rata-rata ± simpangan baku sampel untuk FP + 5 FN. Variasi ini tidak mengukur ketidakpastian lintas lingkungan.
+
+| Kebijakan | U | K |
+|---|---:|---:|
+| XGB 0,5 | 11.116,8 ± 111,7 | 32.381,2 ± 190,7 |
+| XGB 1/6 | 13.910,4 ± 24,4 | 18.047,8 ± 142,9 |
+| Stacking 1/6 | 13.099,2 ± 188,3 | 17.747,4 ± 103,2 |
+| C2 + stacking | 11.111,0 ± 108,1 | 28.088,8 ± 94,0 |
+| U0 + stacking | 12.799,6 ± 67,9 | 23.488,6 ± 119,8 |
+| D + stacking | 13.099,2 ± 188,3 | 20.537,2 ± 189,3 |
+
+Pada K, Gate D mengungguli kedua gerbang pembanding tetapi biaya rata-ratanya 2.789,8 unit lebih tinggi daripada stacking tanpa triase. Pada U, biaya rata-rata D menyamai stacking tanpa triase dan melampaui XGB standar. Gate D sendiri memerlukan skor stacking pada seluruh trafik untuk menyusun peringkat. Kuota membatasi keputusan lanjutan, tanpa menjamin penghematan komputasi stacking.
+
+Brier adalah rata-rata kuadrat galat probabilitas. ECE menggunakan sepuluh interval probabilitas sama lebar dan selisih absolut antara skor rata-rata dan proporsi serangan, dibobot menurut jumlah aliran. Pada U, rata-rata Brier/ECE XGB dan stacking masing-masing 0,11049/0,12886 dan 0,11228/0,12418. Pada K, nilainya 0,08336/0,01607 dan 0,08330/0,03469. Ketidaksesuaian probabilitas dengan frekuensi aktual membatasi interpretasi ambang 1/6 sebagai optimum empiris.
+
+![Diagram reliabilitas XGB dan stacking pada dua panel](figure/l11_12_reliability.png)
+
+*Diagram reliabilitas. Titik menggabungkan prediksi lima seed menurut jumlah observasi tiap interval. Garis putus-putus menunjukkan kalibrasi sempurna.*
+
+### 4.10 Audit penjelasan dan abstensi
+
+Pada 142 respons valid pilot teks bebas, pola eksplisit nama dalam tanda kutip sesudah kata *feature* atau *for* menghasilkan 92 kutipan yang semuanya cocok dengan nama fitur masukan. Sebanyak 26 klaim nilai yang dapat diurai sesuai dengan nilai masukan pada toleransi relatif 0,0001. Dari 56 klaim arah yang dapat dicocokkan dengan tanda TreeSHAP, 45 sesuai (80,4%). Penyebut adalah klaim yang dikenali pola, sehingga pernyataan lain dan kegunaan bagi analis belum dinilai. Format kedua mengambil nilai dari input secara otomatis dan tidak digunakan untuk menilai kemampuan mengutip.
+
+Pada 226 aliran serangan dalam sampel awal yang mencakup kasus Gate C dan kontrol serangan di luar gerbang, kami mensimulasikan aturan *insufficient evidence* jika teknik keluaran tidak ada dalam tiga kandidat. Acuan abstensi adalah ketiadaan teknik yang sesuai kategori dalam kandidat (55 kasus). Untuk Gemini, 34 dari 87 abstensi memenuhi acuan (presisi 39,1%, recall 61,8%). Untuk heuristik, 4 dari 13 memenuhi acuan (30,8% dan 7,3%). Kecocokan teknik pada prediksi yang dipertahankan adalah 62/139 dan 82/213. Aturan ini diterapkan setelah inferensi. Ketiadaan kandidat yang cocok dengan kategori tidak membuktikan ketiadaan bukti teknik pada aliran tertentu.
+
+### 4.11 Large-Scale Local LLM Evaluation
+
+Panel evaluasi menggunakan posisi 26–525 pada setiap manifest acak Gate D dan mengeluarkan seluruh 50 ID pengembangan. Model ML dibekukan pada seed 42. Tiap ID mendapat tiga pengulangan per konfigurasi B4–B6, dengan seed inferensi 2026 + indeks berbasis nol + 10.000 × indeks pengulangan. B7 memakai ulang B6. Kontrak keluaran mewajibkan persentase serangan bulat dan satu indeks bukti, maksimum 48 token pada suhu 0,2. [Prompt lengkap](notebooks/l11_10_control.py) membedakan nilai observasi, kontribusi SHAP terhadap log-odds dan kandidat teknik yang belum diverifikasi.
+
+Pengukuran dirata-ratakan antarulangan. Bootstrap mengambil ulang ID yang sama untuk seluruh metode dan pengulangan dalam satu panel. Pemisahan ID menghindari penggunaan ulang kasus pengembangan prompt. Panel ini tetap berasal dari pemisahan data yang telah dianalisis sebelumnya sehingga validasi eksternal masih diperlukan.
+
+Seluruh 9.000 respons memenuhi skema keluaran sehingga penggantian dengan skor XGB tidak diperlukan. Angka FP, FN dan biaya merupakan rata-rata tiga pengulangan. Interval persentil 95% untuk selisih MCC memakai pembanding pada kolom acuan. Median waktu permintaan B7 mengikuti B6.
+
+| Panel | Model | Acuan | MCC | FP | FN | Recall | Biaya | Detik | IK ΔMCC |
+|---|---|---|---:|---:|---:|---:|---:|---:|---|
+| U | B0 | B0 | 0,149 | 136,0 | 29,0 | 0,525 | 281,0 | — | — |
+| U | B1 | B0 | 0,101 | 213,0 | 22,0 | 0,639 | 323,0 | — | [-0,102; 0,014] |
+| U | B2 | B0 | 0,133 | 171,0 | 25,0 | 0,590 | 296,0 | — | [-0,061; 0,035] |
+| U | B3 | B0 | 0,093 | 57,0 | 47,0 | 0,230 | 292,0 | — | [-0,154; 0,039] |
+| U | B4 | B0 | 0,187 | 238,3 | 10,7 | 0,825 | 291,7 | 2,82 | [-0,040; 0,123] |
+| U | B5 | B4 | 0,159 | 193,3 | 19,3 | 0,683 | 290,0 | 3,24 | [-0,086; 0,028] |
+| U | B6 | B5 | 0,125 | 333,3 | 5,0 | 0,918 | 358,3 | 3,47 | [-0,100; 0,035] |
+| U | B7 | B6 | 0,107 | 327,7 | 7,0 | 0,885 | 362,7 | 3,47 | [-0,051; 0,005] |
+| K | B0 | B0 | 0,000 | 0,0 | 191,0 | 0,000 | 955,0 | — | — |
+| K | B1 | B0 | 0,000 | 0,0 | 191,0 | 0,000 | 955,0 | — | [0,000; 0,000] |
+| K | B2 | B0 | 0,157 | 4,0 | 177,0 | 0,073 | 889,0 | — | [0,068; 0,236] |
+| K | B3 | B0 | 0,163 | 46,0 | 137,0 | 0,283 | 731,0 | — | [0,071; 0,254] |
+| K | B4 | B0 | 0,112 | 24,0 | 162,7 | 0,148 | 837,3 | 2,72 | [0,025; 0,199] |
+| K | B5 | B4 | 0,064 | 86,0 | 126,3 | 0,339 | 717,7 | 3,33 | [-0,130; 0,041] |
+| K | B6 | B5 | 0,081 | 87,3 | 122,3 | 0,360 | 699,0 | 3,24 | [-0,060; 0,094] |
+| K | B7 | B6 | 0,075 | 56,3 | 144,3 | 0,244 | 778,0 | 3,24 | [-0,055; 0,043] |
+
+### 4.12 Biaya keputusan pada 1.000 ID yang sama
+
+Kami mempertahankan 500 ID U (61 serangan) dan 500 ID K (191 serangan) pada seluruh perbandingan. ST memakai stacking dengan ambang teoretis 1/(1+r). SV dan XV memakai stacking dan XGBoost dengan ambang yang meminimalkan FP + r FN pada validasi terpisah (U 15.156, K 19.963 aliran). Bagian ini terpisah dari pelatihan detektor, pembentukan stacking dan pengujian. Grid 0,01–0,99 berjarak 0,01 dan ambang terkecil dipilih bila biaya sama. Berbeda dari B1 yang memaksimalkan MCC, ambang SV saat r = 5 adalah 0,11 pada kedua panel dan ambang XV masing-masing 0,24 dan 0,19.
+
+**Sensitivitas biaya dan selisih berpasangan.** Kolom J menunjukkan total biaya per 500 aliran, dirata-ratakan atas tiga pengulangan. Dua kolom terakhir menyajikan biaya metode dikurangi biaya acuan saat r = 5 dan interval persentil 95% dari 2.000 bootstrap berpasangan (seed 2026). Setiap penarikan mempertahankan seluruh pengulangan dan metode untuk satu ID. Nilai negatif berarti penghematan. ID Gate D tetap dipilih pada r = 5. Hanya ambang ST, SV dan XV yang mengikuti perubahan r. Analisis ini mengukur sensitivitas keputusan pada kasus tetap, tanpa memilih ulang gerbang atau mengoptimalkan ambang LLM.
+
+| Panel | Metode | J1 | J5 | J10 | J20 | ΔJ5 terhadap B0 [IK 95%] | ΔJ5 terhadap SV [IK 95%] |
+|---|---|---:|---:|---:|---:|---|---|
+| U | B0 | 165,0 | 281,0 | 426,0 | 716,0 | — | -155,0 [-214,0 hingga -94,0] |
+| U | B1 | 235,0 | 323,0 | 433,0 | 653,0 | 42,0 [10,0 hingga 71,0] | -113,0 [-166,0 hingga -61,0] |
+| U | B2 | 196,0 | 296,0 | 421,0 | 671,0 | 15,0 [-10,0 hingga 37,0] | -140,0 [-195,0 hingga -83,0] |
+| U | B3 | 104,0 | 292,0 | 527,0 | 997,0 | 11,0 [-31,0 hingga 59,0] | -144,0 [-216,0 hingga -68,0] |
+| U | B4 | 249,0 | 291,7 | 345,0 | 451,7 | 10,7 [-35,3 hingga 53,3] | -144,3 [-184,0 hingga -101,7] |
+| U | B5 | 212,7 | 290,0 | 386,7 | 580,0 | 9,0 [-24,0 hingga 39,3] | -146,0 [-194,0 hingga -96,7] |
+| U | B6 | 338,3 | 358,3 | 383,3 | 433,3 | 77,3 [26,3 hingga 130,7] | -77,7 [-101,3 hingga -52,3] |
+| U | B7 | 334,7 | 362,7 | 397,7 | 467,7 | 81,7 [31,7 hingga 131,0] | -73,3 [-100,7 hingga -45,0] |
+| U | ST | 104,0 | 406,0 | 439,0 | 439,0 | 125,0 [65,0 hingga 183,0] | -30,0 [-44,0 hingga -14,0] |
+| U | SV | 172,0 | 436,0 | 436,0 | 439,0 | 155,0 [94,0 hingga 214,0] | — |
+| U | XV | 117,0 | 444,0 | 449,0 | 439,0 | 163,0 [103,0 hingga 220,0] | 8,0 [1,0 hingga 19,0] |
+| K | B0 | 191,0 | 955,0 | 1910,0 | 3820,0 | — | 646,0 [520,0 hingga 772,0] |
+| K | B1 | 191,0 | 955,0 | 1910,0 | 3820,0 | 0,0 [0,0 hingga 0,0] | 646,0 [520,0 hingga 772,0] |
+| K | B2 | 181,0 | 889,0 | 1774,0 | 3544,0 | -66,0 [-104,0 hingga -33,0] | 580,0 [457,0 hingga 707,0] |
+| K | B3 | 183,0 | 731,0 | 1416,0 | 2786,0 | -224,0 [-294,0 hingga -157,0] | 422,0 [307,0 hingga 533,0] |
+| K | B4 | 186,7 | 837,3 | 1650,7 | 3277,3 | -117,7 [-171,0 hingga -68,3] | 528,3 [409,0 hingga 646,0] |
+| K | B5 | 212,3 | 717,7 | 1349,3 | 2612,7 | -237,3 [-311,0 hingga -165,0] | 408,7 [305,6 hingga 512,4] |
+| K | B6 | 209,7 | 699,0 | 1310,7 | 2534,0 | -256,0 [-333,7 hingga -181,3] | 390,0 [291,7 hingga 489,3] |
+| K | B7 | 200,7 | 778,0 | 1499,7 | 2943,0 | -177,0 [-236,3 hingga -118,7] | 469,0 [364,3 hingga 575,3] |
+| K | ST | 183,0 | 309,0 | 309,0 | 309,0 | -646,0 [-772,0 hingga -520,0] | 0,0 [0,0 hingga 0,0] |
+| K | SV | 182,0 | 309,0 | 309,0 | 309,0 | -646,0 [-772,0 hingga -520,0] | — |
+| K | XV | 189,0 | 298,0 | 306,0 | 307,0 | -657,0 [-784,0 hingga -534,0] | -11,0 [-18,0 hingga -5,0] |
+
+Pada U, ST menghasilkan 401 FP dan satu FN, SV 436 FP tanpa FN dan XV 439 FP dengan satu FN saat r = 5. Pada K, ST dan SV menandai seluruh kasus sebagai serangan (309 FP, nol FN, MCC nol). XV menghasilkan 298 FP dan nol FN. Biaya rendah pada K dapat disertai beban alarm yang tinggi. Ambang yang dipilih pada validasi seluruh trafik belum tentu sesuai untuk distribusi bersyarat setelah triase.
+
+### 4.13 Perubahan keputusan, variasi antarulangan dan beban inferensi
+
+Setiap prediksi dipasangkan dengan B0 berdasarkan ID. Perbaikan FP berarti alarm palsu berubah menjadi negatif benar. Perbaikan FN berarti serangan terlewat berubah menjadi positif benar. Perubahan sebaliknya dihitung sebagai kesalahan baru. Angka merupakan rata-rata jumlah kasus per pengulangan. SD adalah simpangan baku sampel biaya dari tiga pengulangan. Kolom terakhir menghitung ID unik dengan setidaknya satu keputusan berbeda antarulangan.
+
+| Panel | Model | FP diperbaiki | FN diperbaiki | FP baru | FN baru | SD J5 | ID berubah / 500 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| U | B4 | 0 | 18,3 | 102,3 | 0 | 2,31 | 23 |
+| U | B5 | 0 | 9,7 | 57,3 | 0 | 3,46 | 55 |
+| U | B6 | 0 | 24,0 | 197,3 | 0 | 12,34 | 113 |
+| U | B7 | 0 | 22,0 | 191,7 | 0 | 15,63 | 117 |
+| K | B4 | 0 | 28,3 | 24,0 | 0 | 3,79 | 17 |
+| K | B5 | 0 | 64,7 | 86,0 | 0 | 7,51 | 95 |
+| K | B6 | 0 | 68,7 | 87,3 | 0 | 24,43 | 106 |
+| K | B7 | 0 | 46,7 | 56,3 | 0 | 18,73 | 114 |
+
+Log tiga slot mencatat 3.053.445 token masukan dan 224.714 token keluaran selama 9.267,50 detik, setara dengan 0,971 permintaan per detik atau 24,25 token keluaran per detik secara agregat. Waktu ini tidak mencakup pemuatan model, pelatihan atau ekstraksi fitur. B7 memakai kembali keluaran B6. Biaya J hanya menghitung kesalahan klasifikasi, tanpa harga komputasi atau waktu analis.
+
+## 5. Pembahasan dan keterbatasan
+
+Pada U, B6 memperbaiki rata-rata 24 FN senilai 120 unit tetapi menambah 197,3 FP. Pada K, penghematan dari 68,7 FN yang diperbaiki melebihi biaya 87,3 FP tambahan. Keunggulan B6 atas B0 pada K hilang ketika dibandingkan dengan SV (selisih +390,0, IK 95% 291,7 hingga 489,4). Pada U, B6 mengungguli SV tetapi kalah dari B0. Kedua pembanding diperlukan untuk menghindari kesimpulan yang bergantung pada satu pilihan ambang.
+
+Ketika r naik menjadi 10 pada U, B4 menghasilkan biaya 345 dibandingkan 426 untuk B0. Pada r = 20, B6 mencapai 433,3 dibandingkan 439 untuk ST. Selisih titik yang kecil ini memerlukan kehati-hatian karena ambang LLM tetap, kasus dipilih pada r = 5 dan tiga pengulangan hanya menggambarkan variasi inferensi. Pada K, XV mengungguli B6 untuk keempat rasio.
+
+Pada anggaran terbatas, gerbang yang menjangkau banyak kesalahan belum tentu memilih kesalahan yang sanggup diperbaiki oleh pemeriksa kedua. Kinerja LLM pada sampel seimbang dan proyeksi berbobot memberi kesimpulan berbeda. Pelaporan proporsi FP dan FN serta biaya keduanya lebih informatif daripada pemilihan bobot berdasarkan satu MCC tertinggi. Hasil U dan F juga menunjukkan bahwa membalik peran berkas mengubah prevalensi dan pola kesalahan. Keduanya bukan replikasi independen.
+
+Analisis utama Gate D pada Bagian 4.7 memakai satu seed, satu pemisahan CIC dalam dataset dan dua detektor untuk Gate D. Bagian 4.9 menguji lima seed pada pemisahan uji yang sama. Tidak tersedia label teknik independen per kejadian. Tidak ada bukti bahwa penjelasan menyebabkan perbaikan keputusan. Pengukuran LLM pada Gate C berasal dari panel awal yang masih memiliki irisan fitur latih–uji. Hasil tersebut tidak dipindahkan ke panel baru yang sudah dideduplikasi. Interval bootstrap bersifat deskriptif dan tidak dikoreksi untuk pemilihan konfigurasi setelah melihat data.
+
+Perbandingan lokal memakai satu model terkuantisasi dan satu seed pelatihan. Lima seed di Bagian 4.9 mengukur variasi pembanding tanpa LLM. Bootstrap per ID tidak menangkap ketergantungan antarsesi, perubahan lingkungan atau pemilihan metode setelah melihat hasil. Pengujian terpisah pada trafik baru diperlukan untuk menilai pemindahan kebijakan ambang. Audit teks pilot tidak mengukur kegunaan bukti terstruktur bagi analis pada 1.000 kasus evaluasi.
+
+## 6. Kesimpulan
+
+Pada 1.000 aliran terpilih, tidak ada konfigurasi LLM yang menghasilkan biaya rata-rata terendah di kedua panel pada rasio 5. XGBoost standar mencapai biaya terendah pada U (281), sedangkan XGBoost dengan ambang validasi mencapai biaya terendah pada K (298). Pengurangan FN oleh LLM perlu ditimbang terhadap alarm palsu tambahan dan kapasitas pemeriksaan. Sebelum mengalokasikan kuota LLM, bandingkan keputusan pada ID yang sama dengan ambang standar dan ambang berbasis biaya. Hasil ini berlaku untuk sampel Gate D dan belum membuktikan efektivitas mitigasi otomatis.
+
+## Reproduksibilitas
+
+Notebook 01–04 menghasilkan eksperimen UNSW awal dan notebook 05 menyiapkan panel CIC. [Audit dan Gate D](notebooks/l11_07_audit.py), [bootstrap berpasangan](notebooks/l11_08_paired.py) dan [audit ATT&CK](notebooks/l11_09_mapping.py) dijalankan secara lokal dari artefak tersebut. Hasil disimpan dalam folder `notebooks/out_l11_07`. Angka pada Tabel 6–7 menggunakan perhitungan baru, menggantikan proyeksi notebook 04. Prosedur tambahan tidak mengirim data ke layanan eksternal.
+
+[Evaluasi biaya](notebooks/l11_12_cost.py) dan [audit penjelasan serta kalibrasi](notebooks/l11_12_summary.py) menghasilkan analisis tambahan. [Inferensi lokal](notebooks/l11_11_final.py) dan [laporan berpasangan](notebooks/l11_11_report.py) memisahkan ID evaluasi dari pilot.
+
+[Pemilihan ambang](notebooks/l11_13_validation.py) merekonstruksi pembagian seed 42 dan memeriksa skor terhadap artefak tersimpan. [Analisis biaya](notebooks/l11_13_cost.py) menghasilkan tabel sensitivitas, interval berpasangan dan 33.000 catatan keputusan per ID untuk sebelas metode dan tiga pengulangan. Prediksi deterministik diulang untuk penyandingan. [Petunjuk reproduksi](notebooks/README_lokal.md) menjelaskan urutan eksekusi.
 
 ## References
 
-1. Elouardi, S., Motii, A., Jouhari, M., Hassane Amadou, A. N., & Hedabou, M. (2024). A Survey on Hybrid-CNN and LLMs for Intrusion Detection Systems: Recent IoT Datasets. *IEEE Access*, 12, 180009–180033.
-2. Ahmad, R., Alsmadi, I., Alhamdani, W., & Tawalbeh, L. (2022). A deep learning ensemble approach to detecting unknown network attacks. *Journal of Information Security and Applications*, 67, Article 103196.
-3. Jouhari, M., & Guizani, M. (2024). Lightweight CNN-BiLSTM based intrusion detection systems for resource-constrained IoT devices. *Proceedings of the International Wireless Communications and Mobile Computing Conference (IWCMC)*, pp. 1558–1563.
-4. Ali, T., & Kostakos, P. (2023). HuntGPT: Integrating machine learning-based anomaly detection and explainable AI with large language models (LLMs). *arXiv preprint arXiv:2309.16021*.
-5. Daniel, N., Kaiser, F. K., Dzega, A., Elyashar, A., & Puzis, R. (2023). Labeling NIDS rules with MITRE ATT&CK techniques using ChatGPT. *European Symposium on Research in Computer Security (ESORICS)*, Springer, pp. 76–91.
-6. Houssel, P. R., Singh, P., Layeghy, S., & Portmann, M. (2024). Towards explainable network intrusion detection using large language models. *arXiv preprint arXiv:2408.04342*.
-7. Jüttner, V., Grimmer, M., & Buchmann, E. (2023). ChatIDS: Explainable cybersecurity using generative AI. *arXiv preprint arXiv:2306.14504*.
-8. Devlin, J., Chang, M. W., Lee, K., & Toutanova, K. (2019). BERT: Pre-training of deep bidirectional transformers for language understanding. *Proceedings of NAACL-HLT*, pp. 4171–4186.
-9. Khediri, A., Slimi, H., Yahiaoui, A., Derdour, M., Bendjenna, H., & Ghenai, C. E. (2024). Enhancing machine learning model interpretability in intrusion detection systems through SHAP explanations and LLM-generated descriptions. *Proceedings of PAIS*, IEEE, pp. 1–6.
+1. Elouardi, S., Motii, A., Jouhari, M., Hassane Amadou, A. N., & Hedabou, M. (2024). A Survey on Hybrid-CNN and LLMs for Intrusion Detection Systems: Recent IoT Datasets. *IEEE Access*, 12, 180009–180033. [DOI](https://doi.org/10.1109/ACCESS.2024.3506604).
+2. Ahmad, R., Alsmadi, I., Alhamdani, W., & Tawalbeh, L. (2022). A deep learning ensemble approach to detecting unknown network attacks. *Journal of Information Security and Applications*, 67, Article 103196. [DOI](https://doi.org/10.1016/j.jisa.2022.103196).
+3. Jouhari, M., & Guizani, M. (2024). Lightweight CNN-BiLSTM based intrusion detection systems for resource-constrained IoT devices. *Proceedings of the International Wireless Communications and Mobile Computing Conference (IWCMC)*, pp. 1558–1563. [DOI](https://doi.org/10.1109/IWCMC61514.2024.10592352).
+4. Ali, T., & Kostakos, P. (2023). HuntGPT: Integrating machine learning-based anomaly detection and explainable AI with large language models (LLMs). *arXiv preprint [arXiv:2309.16021](https://arxiv.org/abs/2309.16021)*.
+5. Daniel, N., Kaiser, F. K., Dzega, A., Elyashar, A., & Puzis, R. (2024). Labeling NIDS rules with MITRE ATT&CK techniques using ChatGPT. *Computer Security. ESORICS 2023 International Workshops*, Springer, pp. 76–91. [DOI](https://doi.org/10.1007/978-3-031-54129-2_5).
+6. Houssel, P. R. B., Singh, P., Layeghy, S., & Portmann, M. (2024). Towards explainable network intrusion detection using large language models. *arXiv preprint [arXiv:2408.04342](https://arxiv.org/abs/2408.04342)*.
+7. Jüttner, V., Grimmer, M., & Buchmann, E. (2023). ChatIDS: Advancing explainable cybersecurity using generative AI. *arXiv preprint [arXiv:2306.14504](https://arxiv.org/abs/2306.14504)*.
+8. Devlin, J., Chang, M. W., Lee, K., & Toutanova, K. (2019). BERT: Pre-training of deep bidirectional transformers for language understanding. *Proceedings of NAACL-HLT*, pp. 4171–4186. [DOI](https://doi.org/10.18653/v1/N19-1423).
+9. Khediri, A., Slimi, H., Yahiaoui, A., Derdour, M., Bendjenna, H., & Ghenai, C. E. (2024). Enhancing machine learning model interpretability in intrusion detection systems through SHAP explanations and LLM-generated descriptions. *Proceedings of PAIS*, IEEE, pp. 1–6. [DOI](https://doi.org/10.1109/PAIS62114.2024.10541168).
 10. Li, Y., Xiang, Z., Bastian, N. D., Song, D., & Li, B. (2024). IDS-Agent: An LLM agent for explainable intrusion detection in IoT networks. *Proceedings of the NeurIPS 2024 Workshop on Open-World Agents*, pp. 1–14.
-11. Ziems, N., Liu, G., Flanagan, J., & Jiang, M. (2023). Explaining tree model decisions in natural language for network intrusion detection. *arXiv preprint arXiv:2310.19658*.
-12. Chen, T., & Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, pp. 785–794.
-13. Alsaedi, A., Moustafa, N., Tari, Z., Mahmood, A. N., & Anwar, A. (2020). TON_IoT telemetry dataset: A new generation dataset of IoT and IIoT for data-driven intrusion detection systems. *IEEE Access*, 8, 165130–165150.
-14. Al-Hawawreh, M., Sitnikova, E., & Aboutorab, N. (2022). X-IIoTID: A connectivity-agnostic and device-agnostic intrusion data set for industrial Internet of Things. *IEEE Internet of Things Journal*, 9(5), 3962–3977.
-15. Neto, E. C. P., Dadkhah, S., Ferreira, R., Zohourian, A., Lu, R., & Ghorbani, A. A. (2023). CICIoT2023: A real-time dataset and benchmark for large-scale attacks in IoT environment. *Sensors*, 23(13), Article 5941.
+11. Ziems, N., Liu, G., Flanagan, J., & Jiang, M. (2023). Explaining tree model decisions in natural language for network intrusion detection. *arXiv preprint [arXiv:2310.19658](https://arxiv.org/abs/2310.19658)*.
+12. Chen, T., & Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, pp. 785–794. [DOI](https://doi.org/10.1145/2939672.2939785).
+13. Alsaedi, A., Moustafa, N., Tari, Z., Mahmood, A. N., & Anwar, A. (2020). TON_IoT telemetry dataset: A new generation dataset of IoT and IIoT for data-driven intrusion detection systems. *IEEE Access*, 8, 165130–165150. [DOI](https://doi.org/10.1109/ACCESS.2020.3022862).
+14. Al-Hawawreh, M., Sitnikova, E., & Aboutorab, N. (2022). X-IIoTID: A connectivity-agnostic and device-agnostic intrusion data set for industrial Internet of Things. *IEEE Internet of Things Journal*, 9(5), 3962–3977. [DOI](https://doi.org/10.1109/JIOT.2021.3102056).
+15. Neto, E. C. P., Dadkhah, S., Ferreira, R., Zohourian, A., Lu, R., & Ghorbani, A. A. (2023). CICIoT2023: A real-time dataset and benchmark for large-scale attacks in IoT environment. *Sensors*, 23(13), Article 5941. [DOI](https://doi.org/10.3390/s23135941).
 16. Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., Kaiser, L., & Polosukhin, I. (2017). Attention is all you need. *Advances in Neural Information Processing Systems (NeurIPS)*, 30, 5998–6008.
-17. Manocchio, L. D., Layeghy, S., Lo, W. W., Kulatilleke, G. K., Sarhan, M., & Portmann, M. (2024). FlowTransformer: A transformer framework for flow-based network intrusion detection systems. *Expert Systems with Applications*, 241, Article 122564.
-18. Hassanin, M., Keshk, M., Salim, S., Alsubaie, M., & Sharma, D. (2025). PLLM-CS: Pre-trained large language model (LLM) for cyber threat detection in satellite networks. *Ad Hoc Networks*, 166, Article 103645.
-19. Guastalla, M., Li, Y., Hekmati, A., & Krishnamachari, B. (2024). Application of large language models to DDoS attack detection. In *Security and Privacy in Cyber-Physical Systems and Smart Vehicles*, Springer, pp. 83–99.
-20. Qu, J., Ma, X., & Li, J. (2024). TrafficGPT: Breaking the token barrier for efficient long traffic analysis and generation. *arXiv preprint arXiv:2403.05822*.
+17. Manocchio, L. D., Layeghy, S., Lo, W. W., Kulatilleke, G. K., Sarhan, M., & Portmann, M. (2024). FlowTransformer: A transformer framework for flow-based network intrusion detection systems. *Expert Systems with Applications*, 241, Article 122564. [DOI](https://doi.org/10.1016/j.eswa.2023.122564).
+18. Hassanin, M., Keshk, M., Salim, S., Alsubaie, M., & Sharma, D. (2025). PLLM-CS: Pre-trained large language model (LLM) for cyber threat detection in satellite networks. *Ad Hoc Networks*, 166, Article 103645. [DOI](https://doi.org/10.1016/j.adhoc.2024.103645).
+19. Guastalla, M., Li, Y., Hekmati, A., & Krishnamachari, B. (2024). Application of large language models to DDoS attack detection. In *Security and Privacy in Cyber-Physical Systems and Smart Vehicles*, Springer, pp. 83–99. [DOI](https://doi.org/10.1007/978-3-031-51630-6_6).
+20. Qu, J., Ma, X., & Li, J. (2024). TrafficGPT: Breaking the token barrier for efficient long traffic analysis and generation. *arXiv preprint [arXiv:2403.05822](https://arxiv.org/abs/2403.05822)*.
 21. Lundberg, S. M., & Lee, S. I. (2017). A unified approach to interpreting model predictions. *Advances in Neural Information Processing Systems (NeurIPS)*, 30, 4765–4774.
-22. Moustafa, N., & Slay, J. (2015). UNSW-NB15: A comprehensive data set for network intrusion detection systems (UNSW-NB15 network data set). *Military Communications and Information Systems Conference (MilCIS)*, IEEE, pp. 1–6.
+22. Moustafa, N., & Slay, J. (2015). UNSW-NB15: A comprehensive data set for network intrusion detection systems (UNSW-NB15 network data set). *Military Communications and Information Systems Conference (MilCIS)*, IEEE, pp. 1–6. [DOI](https://doi.org/10.1109/MilCIS.2015.7348942).
+
+23. UNSW Sydney. [The UNSW-NB15 Dataset](https://research.unsw.edu.au/projects/unsw-nb15-dataset).
+24. Geifman, Y., & El-Yaniv, R. (2019). [SelectiveNet: A Deep Neural Network with an Integrated Reject Option](https://proceedings.mlr.press/v97/geifman19a.html). ICML.
+25. Chen, L., Zaharia, M., & Zou, J. (2023). [FrugalGPT](https://arxiv.org/abs/2305.05176). arXiv.
+26. Guo, C., dkk. (2017). [On Calibration of Modern Neural Networks](https://proceedings.mlr.press/v70/guo17a.html). ICML.
+27. Elkan, C. (2001). The Foundations of Cost-Sensitive Learning. [IJCAI](https://ijcai.org/proceedings/2001/133).
+28. Lundberg, S. M., dkk. (2020). [From local explanations to global understanding with explainable AI for trees](https://www.nature.com/articles/s42256-019-0138-9). Nature Machine Intelligence.
+29. Lewis, P., dkk. (2020). [Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks](https://arxiv.org/abs/2005.11401). NeurIPS.
+30. MITRE. [ATT&CK Enterprise](https://attack.mitre.org/matrices/enterprise/).
+31. Yang, L., dkk. (2024). [True Attacks, Attack Attempts, or Benign Triggers?](https://www.usenix.org/conference/usenixsecurity24/presentation/yang-limin). USENIX Security.
+32. NIST (2025). [Incident Response Recommendations and Considerations for Cybersecurity Risk Management](https://doi.org/10.6028/NIST.SP.800-61r3).
+33. Liu, L., dkk. (2022). [Error Prevalence in NIDS Datasets: A Case Study on CIC-IDS-2017 and CSE-CIC-IDS-2018](https://doi.org/10.1109/CNS56114.2022.9947235). IEEE CNS.
+34. Cantone, M., dkk. (2024). [Machine Learning in Network Intrusion Detection: A Cross-Dataset Generalization Study](https://doi.org/10.1109/ACCESS.2024.3472907). IEEE Access.
+35. Jeon, S., & Kim, A. (2026). [A Label-Efficient Adaptive Retraining Framework for Network Intrusion Detection Under Streaming Arrival Bias](https://www.mdpi.com/2079-9292/15/17/3812). Electronics.
+36. Canadian Institute for Cybersecurity dan Communications Security Establishment. [CSE-CIC-IDS2018](https://www.unb.ca/cic/datasets/ids-2018.html). University of New Brunswick.
