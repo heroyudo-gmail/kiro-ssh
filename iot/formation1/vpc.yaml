@@ -1,0 +1,583 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  IoT virtual testbed (rencana1.md bagian 2.3): satu VPC privat berisi tiga EC2
+  (EC2-1 Virtual IoT, EC2-2 Virtual IoT Gateway, EC2-3 Security Testing).
+  Template ini hanya membuat lingkungan. Instalasi software dilakukan terpisah per EC2.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: iot-testbed
+    Description: Awalan nama dan nilai tag Project pada semua sumber daya.
+  VpcCidr:
+    Type: String
+    Default: 10.20.0.0/16
+    AllowedPattern: '^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$'
+  SubnetCidr:
+    Type: String
+    Default: 10.20.1.0/24
+    AllowedPattern: '^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$'
+  PublicSubnetCidr:
+    Type: String
+    Default: 10.20.0.0/24
+    AllowedPattern: '^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$'
+    Description: Subnet publik, hanya berisi NAT gateway (dipakai bila EnableNat=true).
+  EnableNat:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: >
+      true = buat Internet Gateway dan NAT gateway agar instance privat dapat memasang paket dari internet
+      (berbayar per jam). false = hapus semuanya; instance hanya terhubung lewat IP privat dan S3 endpoint.
+  IotInstanceType:
+    Type: String
+    Default: t3.micro
+    Description: Tipe instance untuk EC2-1 (Virtual IoT).
+  GatewayInstanceType:
+    Type: String
+    Default: t3.small
+    Description: Tipe instance untuk EC2-2 (Virtual IoT Gateway).
+  AttackerInstanceType:
+    Type: String
+    Default: t3.micro
+    Description: Tipe instance untuk EC2-3 (Security Testing).
+  VolumeSizeGiB:
+    Type: Number
+    Default: 10
+    MinValue: 8
+    Description: Ukuran volume EBS root per instance (GiB).
+  CpuCredits:
+    Type: String
+    Default: standard
+    AllowedValues: [standard, unlimited]
+    Description: >
+      Mode kredit CPU t3. standard menjaga biaya tetap dan membuat batas CPU
+      terlihat jelas; unlimited dapat dikenai biaya tambahan.
+  EnableSsmEndpoints:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: >
+      true = buat tiga VPC interface endpoint (ssm, ssmmessages, ec2messages, berbayar per jam) agar
+      perintah SSM dari komputer lokal tetap bisa menjangkau instance privat walaupun EnableNat=false.
+  AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Description: AMI Amazon Linux 2023 x86_64 terbaru dari parameter publik AWS.
+  ArtifactBucket:
+    Type: String
+    Default: ssh-detection-features-232032302717
+    Description: Bucket S3 untuk paket instalasi, pcap, dan hasil.
+  ArtifactPrefix:
+    Type: String
+    Default: iot/
+    Description: Prefix S3 yang boleh diakses instance (harus diakhiri garis miring).
+
+Conditions:
+  UseNat: !Equals [!Ref EnableNat, "true"]
+  UseSsmEndpoints: !Equals [!Ref EnableSsmEndpoints, "true"]
+
+Resources:
+  # ---------------- Jaringan ----------------
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCidr
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-vpc" }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  PrivateSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: !Ref SubnetCidr
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-private-subnet" }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  PrivateRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-private-rt" }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  PrivateRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateSubnet
+      RouteTableId: !Ref PrivateRouteTable
+
+  # Jalur internet sementara untuk instalasi paket (EnableNat=true). Dengan EnableNat=false semua
+  # sumber daya di bagian ini dihapus dan jalur keluar hanya ke S3 (repositori dnf AL2023 dan bucket proyek).
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Condition: UseNat
+    Properties:
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-igw" }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  InternetGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Condition: UseNat
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Condition: UseNat
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: !Ref PublicSubnetCidr
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-public-subnet-nat" }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Condition: UseNat
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-public-rt" }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  PublicRoute:
+    Type: AWS::EC2::Route
+    Condition: UseNat
+    DependsOn: InternetGatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  PublicSubnetRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Condition: UseNat
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      RouteTableId: !Ref PublicRouteTable
+
+  NatEip:
+    Type: AWS::EC2::EIP
+    Condition: UseNat
+    DependsOn: InternetGatewayAttachment
+    Properties:
+      Domain: vpc
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-nat-eip" }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  NatGateway:
+    Type: AWS::EC2::NatGateway
+    Condition: UseNat
+    Properties:
+      AllocationId: !GetAtt NatEip.AllocationId
+      SubnetId: !Ref PublicSubnet
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-nat" }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  PrivateDefaultRoute:
+    Type: AWS::EC2::Route
+    Condition: UseNat
+    Properties:
+      RouteTableId: !Ref PrivateRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGateway
+
+  S3GatewayEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Gateway
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.s3"
+      RouteTableIds:
+        - !Ref PrivateRouteTable
+
+  # Jalur SSM tanpa internet: komputer lokal mengirim perintah lewat API SSM, agen di instance menjangkau SSM lewat endpoint ini.
+  SgSsmEndpoint:
+    Type: AWS::EC2::SecurityGroup
+    Condition: UseSsmEndpoints
+    Properties:
+      GroupDescription: VPC interface endpoint SSM
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Ref VpcCidr, Description: HTTPS dari VPC }
+      SecurityGroupEgress:
+        - { IpProtocol: "-1", CidrIp: 127.0.0.1/32, Description: placeholder (menghapus egress bawaan) }
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-sg-ssm-endpoint" }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  SsmEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Condition: UseSsmEndpoints
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.ssm"
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref PrivateSubnet]
+      SecurityGroupIds: [!Ref SgSsmEndpoint]
+
+  SsmMessagesEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Condition: UseSsmEndpoints
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.ssmmessages"
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref PrivateSubnet]
+      SecurityGroupIds: [!Ref SgSsmEndpoint]
+
+  Ec2MessagesEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Condition: UseSsmEndpoints
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.ec2messages"
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref PrivateSubnet]
+      SecurityGroupIds: [!Ref SgSsmEndpoint]
+
+  # ---------------- Security group ----------------
+  # Aturan egress bawaan (izinkan semua) diganti satu aturan dummy agar hanya aturan eksplisit di bawah yang berlaku.
+  SgIot:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: EC2-1 Virtual IoT
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - { IpProtocol: "-1", CidrIp: 127.0.0.1/32, Description: placeholder (menghapus egress bawaan) }
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-sg-iot" }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  SgGateway:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: EC2-2 Virtual IoT Gateway
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - { IpProtocol: "-1", CidrIp: 127.0.0.1/32, Description: placeholder (menghapus egress bawaan) }
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-sg-gateway" }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  SgAttacker:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: EC2-3 Security Testing
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - { IpProtocol: "-1", CidrIp: 127.0.0.1/32, Description: placeholder (menghapus egress bawaan) }
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-sg-attacker" }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  SgEice:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: EC2 Instance Connect Endpoint (akses administrasi SSH)
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - { IpProtocol: "-1", CidrIp: 127.0.0.1/32, Description: placeholder (menghapus egress bawaan) }
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-sg-eice" }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  # MQTT: EC2-1 dan EC2-3 -> EC2-2 (1883 tanpa TLS, 8883 bila TLS dipakai)
+  GwInMqttFromIot:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref SgGateway
+      SourceSecurityGroupId: !Ref SgIot
+      IpProtocol: tcp
+      FromPort: 1883
+      ToPort: 1883
+      Description: MQTT dari EC2-1
+  GwInMqttTlsFromIot:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref SgGateway
+      SourceSecurityGroupId: !Ref SgIot
+      IpProtocol: tcp
+      FromPort: 8883
+      ToPort: 8883
+      Description: MQTT TLS dari EC2-1
+  GwInMqttFromAttacker:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref SgGateway
+      SourceSecurityGroupId: !Ref SgAttacker
+      IpProtocol: tcp
+      FromPort: 1883
+      ToPort: 1883
+      Description: MQTT dari EC2-3
+  GwInMqttTlsFromAttacker:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref SgGateway
+      SourceSecurityGroupId: !Ref SgAttacker
+      IpProtocol: tcp
+      FromPort: 8883
+      ToPort: 8883
+      Description: MQTT TLS dari EC2-3
+
+  IotOutMqtt:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref SgIot
+      DestinationSecurityGroupId: !Ref SgGateway
+      IpProtocol: tcp
+      FromPort: 1883
+      ToPort: 1883
+      Description: MQTT ke EC2-2
+  IotOutMqttTls:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref SgIot
+      DestinationSecurityGroupId: !Ref SgGateway
+      IpProtocol: tcp
+      FromPort: 8883
+      ToPort: 8883
+      Description: MQTT TLS ke EC2-2
+  AttackerOutMqtt:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref SgAttacker
+      DestinationSecurityGroupId: !Ref SgGateway
+      IpProtocol: tcp
+      FromPort: 1883
+      ToPort: 1883
+      Description: MQTT ke EC2-2
+  AttackerOutMqttTls:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref SgAttacker
+      DestinationSecurityGroupId: !Ref SgGateway
+      IpProtocol: tcp
+      FromPort: 8883
+      ToPort: 8883
+      Description: MQTT TLS ke EC2-2
+
+  # HTTPS keluar. Dengan EnableNat=false route table tidak punya rute default, sehingga satu-satunya tujuan
+  # yang terjangkau adalah S3 lewat gateway endpoint. Dengan EnableNat=true, tujuan internet ikut terjangkau.
+  IotOutHttps:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref SgIot
+      CidrIp: 0.0.0.0/0
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      Description: HTTPS (hanya terjangkau ke S3 lewat gateway endpoint)
+  GwOutHttps:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref SgGateway
+      CidrIp: 0.0.0.0/0
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      Description: HTTPS (hanya terjangkau ke S3 lewat gateway endpoint)
+  AttackerOutHttps:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref SgAttacker
+      CidrIp: 0.0.0.0/0
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      Description: HTTPS (hanya terjangkau ke S3 lewat gateway endpoint)
+
+  # SSH administrasi hanya dari EC2 Instance Connect Endpoint
+  IotInSsh:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref SgIot
+      SourceSecurityGroupId: !Ref SgEice
+      IpProtocol: tcp
+      FromPort: 22
+      ToPort: 22
+      Description: SSH dari EC2 Instance Connect Endpoint
+  GwInSsh:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref SgGateway
+      SourceSecurityGroupId: !Ref SgEice
+      IpProtocol: tcp
+      FromPort: 22
+      ToPort: 22
+      Description: SSH dari EC2 Instance Connect Endpoint
+  AttackerInSsh:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref SgAttacker
+      SourceSecurityGroupId: !Ref SgEice
+      IpProtocol: tcp
+      FromPort: 22
+      ToPort: 22
+      Description: SSH dari EC2 Instance Connect Endpoint
+  EiceOutSsh:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref SgEice
+      CidrIp: !Ref VpcCidr
+      IpProtocol: tcp
+      FromPort: 22
+      ToPort: 22
+      Description: SSH ke instance di VPC
+
+  InstanceConnectEndpoint:
+    Type: AWS::EC2::InstanceConnectEndpoint
+    Properties:
+      SubnetId: !Ref PrivateSubnet
+      SecurityGroupIds:
+        - !Ref SgEice
+      PreserveClientIp: false
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-eice" }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  # ---------------- IAM ----------------
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      Policies:
+        - PolicyName: ssm-parameter-iot
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/iot/*"
+        - PolicyName: s3-iot-prefix
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${ArtifactBucket}"
+                Condition:
+                  StringLike:
+                    "s3:prefix": [!Sub "${ArtifactPrefix}*"]
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${ArtifactBucket}/${ArtifactPrefix}*"
+      Tags:
+        - { Key: Project, Value: !Ref ProjectName }
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref InstanceRole
+
+  # ---------------- EC2 ----------------
+  # Launch template bersama: AMI, volume terenkripsi, IMDSv2 wajib, mode kredit CPU, instance profile.
+  InstanceLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId: !Ref AmiId
+        IamInstanceProfile:
+          Arn: !GetAtt InstanceProfile.Arn
+        MetadataOptions:
+          HttpTokens: required
+          HttpEndpoint: enabled
+        CreditSpecification:
+          CpuCredits: !Ref CpuCredits
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs:
+              VolumeSize: !Ref VolumeSizeGiB
+              VolumeType: gp3
+              Encrypted: true
+              DeleteOnTermination: true
+
+  Ec2Iot:
+    Type: AWS::EC2::Instance
+    DependsOn: S3GatewayEndpoint
+    Properties:
+      LaunchTemplate:
+        LaunchTemplateId: !Ref InstanceLaunchTemplate
+        Version: !GetAtt InstanceLaunchTemplate.LatestVersionNumber
+      InstanceType: !Ref IotInstanceType
+      SubnetId: !Ref PrivateSubnet
+      SecurityGroupIds: [!Ref SgIot]
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-ec2-1-iot" }
+        - { Key: Role, Value: virtual-iot }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  Ec2Gateway:
+    Type: AWS::EC2::Instance
+    DependsOn: S3GatewayEndpoint
+    Properties:
+      LaunchTemplate:
+        LaunchTemplateId: !Ref InstanceLaunchTemplate
+        Version: !GetAtt InstanceLaunchTemplate.LatestVersionNumber
+      InstanceType: !Ref GatewayInstanceType
+      SubnetId: !Ref PrivateSubnet
+      SecurityGroupIds: [!Ref SgGateway]
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-ec2-2-gateway" }
+        - { Key: Role, Value: iot-gateway }
+        - { Key: Project, Value: !Ref ProjectName }
+
+  Ec2Attacker:
+    Type: AWS::EC2::Instance
+    DependsOn: S3GatewayEndpoint
+    Properties:
+      LaunchTemplate:
+        LaunchTemplateId: !Ref InstanceLaunchTemplate
+        Version: !GetAtt InstanceLaunchTemplate.LatestVersionNumber
+      InstanceType: !Ref AttackerInstanceType
+      SubnetId: !Ref PrivateSubnet
+      SecurityGroupIds: [!Ref SgAttacker]
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-ec2-3-security-testing" }
+        - { Key: Role, Value: security-testing }
+        - { Key: Project, Value: !Ref ProjectName }
+
+Outputs:
+  VpcId:
+    Value: !Ref Vpc
+  Ec2IotInstanceId:
+    Value: !Ref Ec2Iot
+  Ec2IotPrivateIp:
+    Value: !GetAtt Ec2Iot.PrivateIp
+  Ec2GatewayInstanceId:
+    Value: !Ref Ec2Gateway
+  Ec2GatewayPrivateIp:
+    Value: !GetAtt Ec2Gateway.PrivateIp
+  Ec2AttackerInstanceId:
+    Value: !Ref Ec2Attacker
+  Ec2AttackerPrivateIp:
+    Value: !GetAtt Ec2Attacker.PrivateIp
+  InstanceConnectEndpointId:
+    Value: !Ref InstanceConnectEndpoint
+  NatEnabled:
+    Value: !Ref EnableNat
