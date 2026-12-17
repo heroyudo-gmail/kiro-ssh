@@ -29,11 +29,11 @@ Nomor paper mengikuti alur ilmiah disertasi. Target kuartil merupakan sasaran pu
 | 4. Pertahanan siber otonom | [Paper 12](paper12.md) | Keamanan keputusan dan dampak mitigasi lokal | **Q1** |
 | 4 | [Paper 13](paper13.md) | Pertahanan kolaboratif dari deteksi hingga pemulihan layanan | **Q1** |
 
-### 1.1 Penilaian sementara Paper 0–13 per 15 Desember 2026
+### 1.1 Penilaian sementara Paper 0–13 per 17 Desember 2026
 
-**Asisten telah menilai material Paper 0–11. Rata-rata 91,42/100 dan 10 dari 12 paper mencapai minimal 90/100.** Paper 6 dan 7 masih di bawah ambang pemantauan tersebut. Paper 12 dan 13 belum dinilai karena masih berupa rancangan. Nilai promotor dan penulis tidak masuk ke dalam rata-rata.
+**Asisten telah menilai material Paper 0–11. Rata-rata 91,42/100 dan 10 dari 12 paper mencapai minimal 90/100.** Paper 6 dan 7 masih di bawah ambang pemantauan tersebut. Paper 12 memperoleh 91/100 pada ulasan revisi keempat. Promotor memberi Paper 13 nilai 92/100 pada ulasan ketiga, setelah 76/100 dan 88/100. Nilai promotor dan penulis tidak masuk ke dalam rata-rata.
 
-| Paper | Target | Asisten (/100) | Promotor (/100) | Dasar nilai asisten dan batas bukti |
+| Paper | Target | Asisten (/100) | Promotor / reviewer (/100) | Dasar penilaian dan batas bukti |
 |---:|---|---:|---:|---|
 | 0 | IJECE · SINTA 1 | **90** | — | Pemulihan dan integritas diuji pada dua platform. Cakupan terbatas pada simulasi dengan 43 berkas sintetis. |
 | 1 | IAES IJ-AI · Q3 | **91** | — | Pemetaan sembilan fitur dan validasi AWS memperkuat diagnosis lintas jaringan. Model utama hanya XGBoost. |
@@ -47,12 +47,12 @@ Nomor paper mengikuti alur ilmiah disertasi. Target kuartil merupakan sasaran pu
 | 9 | Q2 | **92** | 81 | Delapan urutan, empat target dan kontrol atribusi mendukung diagnosis. Pengujian hari dan keluarga tertahan terbatas pada K2. |
 | 10 | Q2 | **93** | 92 | Promotor memberikan Minor Revision sebelum E20–E25. Uji AIT-ADS menilai cakupan fase pada skenario terpisah. Validasi identitas insiden dan dampak aset nyata masih terbuka. |
 | 11 | Q2 | **94** | 95 | Perbandingan biaya pada 1.000 ID yang sama dan 9.000 respons memperkuat kesimpulan. Generalisasi terbatas pada aliran terpilih dan satu model bahasa. |
-| 12 | Q1 | — | — | Rancangan mitigasi lokal. |
-| 13 | Q1 | — | — | Rancangan pertahanan kolaboratif. |
+| 12 | Q1 | — | **91** | Revisi keempat, *Major Revision*. Revisi kelima menambah validasi simulasi. Uji lintas hari dan layanan nyata masih terbuka. |
+| 13 | Q1 | — | **92** | Target minimal 90 tercapai. [Ulasan ketiga](catatan_paper12_13.md) mencatat skor berbobot 91,4/100 dan simulasi keputusan *Major Revision*. Revisi dijeda. |
 
 **Dasar penilaian.** Asisten meninjau bagian utama naskah, termasuk hasil dan keterbatasan, tanpa menjalankan ulang eksperimen. Untuk Paper 3 dan 4, versi yang diperiksa adalah [paper3-streaming.tex](../unswnb-15/paper3-streaming.tex) dan [paper4-xai.tex](../unswnb-15/paper4-xai.tex). Skor bersifat sementara dan tidak menyatakan peluang diterima jurnal. Target publikasi mengikuti arahan penulis.
 
-**Riwayat nilai.** Penulis menetapkan nilai 90 untuk Paper 0. Penilaian asisten pada tabel dihitung tersendiri. Nilai promotor untuk Paper 3–9 dan 11 berasal dari bagian 11 ulasan pertama Paper 10. Urutan nilai promotor Paper 10 adalah 78, 87 dan 92. Angka 92 dari promotor dan 93 dari asisten menilai versi sebelum E20–E25. Nilai promotor Paper 9 juga belum mencakup revisi terakhir. Tanda — menunjukkan nilai belum tersedia.
+**Riwayat nilai.** Penulis menetapkan nilai 90 untuk Paper 0. Penilaian asisten pada tabel dihitung tersendiri. Nilai promotor untuk Paper 3–9 dan 11 berasal dari bagian 11 ulasan pertama Paper 10. Urutan nilai promotor Paper 10 adalah 78, 87 dan 92. Angka 92 dari promotor dan 93 dari asisten menilai versi sebelum E20–E25. Nilai promotor Paper 9 juga belum mencakup revisi terakhir. Tanda — menunjukkan nilai belum tersedia. Riwayat skor reviewer Paper 12 adalah 48 → 72 → 84 → 88 → 91. [Revisi kelima](catatan_paper12_13.md) belum dinilai ulang.
 
 ### 1.2 Rincian skor asisten
 

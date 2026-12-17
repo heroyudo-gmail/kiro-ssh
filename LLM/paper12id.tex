@@ -1,0 +1,242 @@
+%==============================================================================
+%  Paper 12 (Bahasa Indonesia) - Context-Aware Threat Intelligence and Risk
+%  Assessment for Network Intrusion Detection Using Explainable AI and LLMs.
+%  Sinkron 1-to-1 dengan paper12.md (hasil riil 5 seed & 366 Gemini API flows).
+%==============================================================================
+\documentclass[conference,onecolumn]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{Context-Aware Threat Intelligence and Risk Assessment for Network Intrusion Detection Using Explainable AI and Large Language Models}
+
+\author{\IEEEauthorblockN{Hero Yudo Martono}
+\IEEEauthorblockA{\textit{Dept. of Informatics and Computer Eng.} \\
+\textit{Politeknik Elektronika Negeri Surabaya}\\
+Surabaya, Indonesia \\
+hero@pens.ac.id}
+\and
+\IEEEauthorblockN{Iwan Syarif}
+\IEEEauthorblockA{\textit{Dept. of Informatics and Computer Eng.} \\
+\textit{Politeknik Elektronika Negeri Surabaya}\\
+Surabaya, Indonesia \\
+iwanarif@pens.ac.id}
+\and
+\IEEEauthorblockN{Ferry Astika Saputra}
+\IEEEauthorblockA{\textit{Dept. of Informatics and Computer Eng.} \\
+\textit{Politeknik Elektronika Negeri Surabaya}\\
+Surabaya, Indonesia \\
+ferryas@pens.ac.id}
+}
+
+\maketitle
+
+\begin{abstract}
+Deteksi intrusi jaringan berbasis \emph{single-flow} pada kerangka hibrida sebelumnya (Paper 11) berhasil menekan biaya inferensi LLM hingga 85\% melalui \emph{Triage Gate} selektif, namun masih menghadapi keterbatasan dalam membedakan kategori serangan dengan profil paket searah yang mirip serta belum menyediakan penilaian tingkat risiko operasional. Penelitian ini mengusulkan kerangka kerja \textbf{Context-Aware Threat Intelligence and Risk Assessment} yang memperluas arsitektur \emph{Hybrid Cognitive NIDS} dengan konteks koneksi historis (\emph{connection-tracking} \texttt{ct\_*} pada \texttt{UNSW-NB15} serta jendela kausal berurutan \texttt{Timestamp} pada \texttt{CSE-CIC-IDS2018}), pengayaan \emph{Cyber Threat Intelligence} (CTI) terstruktur (MITRE ATT\&CK dan CWE/CVE layanan) berbasis \emph{Confidence-Gated RAG} tanpa kebocoran label, serta penilaian risiko kuantitatif yang dapat dijelaskan menggunakan \textbf{TreeSHAP} dan \textbf{Large Language Models (LLM)} (\texttt{gemini-3.5-flash-lite}). Evaluasi empiris pada \texttt{UNSW-NB15} ($175{,}341$ aliran latih/validasi dan $82{,}332$ aliran uji) serta \texttt{CSE-CIC-IDS2018} ($209{,}714$ aliran berurutan \texttt{Timestamp} dan $81{,}068$ aliran uji 9-hari) menunjukkan bahwa pada zona ambigu ($200$ aliran seimbang), pendekatan usulan meningkatkan akurasi zona ambigu dari $0.5400$ (Paper 11) menjadi \textbf{0.6100}, mendongkrak \textbf{Ambiguous MCC} hampir tiga kali lipat dari $0.0801$ menjadi \textbf{0.2358}, serta mempertahankan \emph{attack recall} skala penuh \textbf{0.9710} ($\text{MCC} = 0.8109$, 95\% CI: $0.8086$--$0.8136$; $\text{Macro-F1} = 0.9015$). Keunggulan utama kerangka ini terletak pada \textbf{Explainable Risk Assessment Engine}: pemeringkatan insiden berbasis skor risiko komposit $R(s)$ mencapai \textbf{$\text{NDCG@20} = 0.6759$}, melampaui pengurutan probabilitas detektor cepat mentah ($\text{NDCG@20} = 0.2516$) sebesar \textbf{$+0.4243$} ($2.69\times$), dengan gradasi skor yang konsisten antara trafik \texttt{Normal} ($30.00$, \texttt{Low}), \texttt{Fuzzers} ($46.38$, \texttt{Medium}), serangan menengah-tinggi ($61.25$--$78.22$, \texttt{High}), hingga \texttt{Worms} ($89.48$, \texttt{Critical}). Pada $366$ aliran benchmark terstratifikasi, sistem meraih reliabilitas parsing JSON \textbf{100.0\%}, \emph{SHAP Faithfulness} \textbf{0.9572}, konsumsi prompt ringkas \textbf{175.8 estimasi token/flow} ($1.5527~\text{s/flow}$), serta peningkatan pemetaan \texttt{Reconnaissance} ($0.0417 \to 0.4000$) dan \texttt{Analysis} ($0.8667$), meski pemetaan \texttt{Backdoor}/\texttt{Shellcode} tanpa telemetri host tetap menjadi batasan terbuka ($\text{MITRE Attack-Only} = 0.1549$).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Network Intrusion Detection System, Context-Aware Threat Intelligence, Risk Assessment, Explainable AI, TreeSHAP, Large Language Models, MITRE ATT\&CK
+\end{IEEEkeywords}
+
+\section{Introduction}
+Sistem Deteksi Intrusi Jaringan (\emph{Network Intrusion Detection System}, NIDS) modern di lingkungan perusahaan dan \emph{Internet of Things} (IoT) dituntut tidak hanya mendeteksi anomali lalu lintas secara cepat, tetapi juga memahami konteks serangan secara menyeluruh serta menilai tingkat risiko yang ditimbulkannya bagi infrastruktur organisasi \cite{r1,r8}. Pada studi kami sebelumnya (Paper 11), arsitektur \emph{Hybrid Cognitive NIDS} dua tahap terbukti mampu memangkas konsumsi token LLM sebesar 85.0\% melalui penyaringan \emph{Triage Gate} selektif dan meningkatkan skor MCC dari $0.7635$ menjadi $0.8157$ pada \texttt{UNSW-NB15} melalui \emph{Soft-Probability Fusion}.
+
+Meskipun efektif pada level aliran tunggal (\emph{single-flow}), studi tersebut mengungkap dua keterbatasan mendasar yang menghambat pemanfaatan di lingkungan \emph{Security Operations Center} (SOC) nyata:
+\begin{enumerate}
+\item \textbf{Kebutaan Konteks Lintas-Aliran (\emph{Single-Flow Blindness}):} Beberapa kategori serangan seperti \texttt{Backdoor}, \texttt{Reconnaissance}, dan \texttt{Shellcode} memiliki profil statistik paket searah yang sangat mirip dengan \texttt{DoS} atau trafik \texttt{Normal} perbatasan ketika diamati secara terisolasi satu aliran per satu waktu, sehingga akurasi pemetaan MITRE ATT\&CK khusus serangan tertahan di $0.3142$ dan memicu fenomena \emph{RAG over-anchoring}.
+\item \textbf{Ketiadaan Penilaian Risiko Kontekstual (\emph{Lack of Risk Assessment}):} Keluaran sistem masih berhenti pada label biner/kategori dan aturan mitigasi statis tanpa menghitung tingkat keparahan risiko (\emph{risk score}) yang mempertimbangkan frekuensi kemunculan, progresi rantai serangan (\emph{kill-chain}), kerentanan target (CVE), dan kekritisan aset jaringan.
+\end{enumerate}
+
+Untuk menjembatani celah tersebut, penelitian ini merancang kerangka \textbf{Context-Aware Threat Intelligence and Risk Assessment} berbasis XAI dan LLM. Secara khusus, makalah ini menjawab empat pertanyaan riset (\emph{Research Questions}):
+\begin{itemize}
+\item \textbf{RQ1 (\emph{Multi-Flow Context Enhancement}):} Seberapa besar agregasi fitur \emph{multi-flow} berbasis jendela waktu (\emph{time-window} dan \emph{host-session}) memperbaiki disambiguasi kategori serangan yang mirip (\texttt{Backdoor}, \texttt{Reconnaissance}, \texttt{Exploits}, \texttt{DoS}) serta akurasi pemetaan MITRE ATT\&CK dibanding pendekatan \emph{single-flow} (Paper 11)?
+\item \textbf{RQ2 (\emph{CTI \& RAG Grounding}):} Bagaimana integrasi basis pengetahuan CTI terstruktur (MITRE ATT\&CK + deskripsi CVE/CWE) berbasis RAG tanpa kebocoran label memengaruhi kualitas penalaran ancaman dan mencegah \emph{RAG over-anchoring}?
+\item \textbf{RQ3 (\emph{Explainable Risk Assessment}):} Seberapa akurat dan terkalibrasi skor risiko komposit yang dihasilkan dari fusi probabilitas ML, atribusi \textbf{TreeSHAP}, konteks sesi, dan bobot kekritisan aset dalam memprioritaskan insiden nyata bagi analis SOC?
+\item \textbf{RQ4 (\emph{Efficiency \& Faithfulness}):} Berapa \emph{overhead} latensi dan biaya token tambahan dari pemrosesan \emph{multi-flow} tereskalasi, serta bagaimana tingkat kesetiaan penjelasan (\emph{SHAP Faithfulness}) terhadap bukti numerik?
+\end{itemize}
+
+Kontribusi utama penelitian ini meliputi:
+\begin{enumerate}
+\item Perancangan modul \textbf{Context-Aware Multi-Flow Aggregator} yang bekerja secara \emph{on-demand} pada aliran yang lolos \emph{Triage Gate}, menghubungkan korelasi temporal antar-aliran tanpa membebani seluruh lalu lintas jaringan.
+\item Integrasi \textbf{CTI-Grounded RAG} yang memadukan taksonomi MITRE ATT\&CK, indikator kerentanan CVE, dan profil konteks host/layanan untuk memperkaya penalaran LLM.
+\item Formulasi model \textbf{Explainable Cyber Risk Assessment} yang menggabungkan skor detektor cepat, kontribusi TreeSHAP, dan penilaian dampak kontekstual menjadi peringkat prioritas insiden yang transparan bagi analis SOC.
+\end{enumerate}
+
+\section{Related Work}
+
+\subsection{Context-Aware and Multi-Flow Network Intrusion Detection}
+Detektor berbasis aliran tunggal seperti \texttt{XGBoost} \cite{r5}, \texttt{CNN-LSTM} \cite{r8,r12}, maupun \emph{FlowTransformer} \cite{r17} unggul dalam kecepatan pemrosesan paket/aliran individual, namun kehilangan informasi korelasi temporal antar-koneksi dalam satu sesi serangan \cite{r1,r19}. Pada serangan bertahap seperti \emph{reconnaissance} yang diikuti eksploitasi dan komunikasi \emph{command-and-control}, konteks \emph{multi-flow} maupun jendela waktu (\emph{time-window}) diperlukan untuk membedakan aktivitas pemindaian atau \emph{backdoor} dari anomali sesaat \cite{r18,r20}.
+
+\subsection{LLM-Driven Cyber Threat Intelligence (CTI) and Attack Correlation}
+Kemampuan semantik LLM telah dimanfaatkan untuk mengotomatisasi analisis CTI, ekstraksi \emph{Indicators of Compromise} (IoC), dan pemetaan aturan ke taksonomi MITRE ATT\&CK \cite{r6,r11,r13}. \emph{ChatIDS} \cite{r13} dan \emph{HuntGPT} \cite{r3} menerjemahkan peringatan detektor menjadi penjelasan interaktif, sedangkan \emph{IDS-Agent} \cite{r15} menunjukkan penalaran iteratif pada lingkungan IoT, dan Aghaei et al.\ \cite{r23} mengeksplorasi prioritisasi ancaman berbasis analisis CVE otomatis. Meskipun demikian, pemanfaatan RAG CTI pada zona trafik yang saling tumpang-tindih berisiko memicu \emph{over-anchoring} apabila tidak dipadukan dengan konteks sesi dan pembobotan bukti numerik.
+
+\subsection{Explainable AI for Cyber Risk Assessment and the Research Gap}
+Pemanfaatan SHAP \cite{r16} bersama LLM (Khediri et al.\ \cite{r14}, Ziems et al.\ \cite{r22}) telah meningkatkan keterjelasan keputusan klasifikasi NIDS. Namun, sebagian besar studi berhenti pada tahap \emph{detection explanation} dan belum menjembatani atribusi XAI serta sinyal CTI menjadi \textbf{penilaian risiko kuantitatif} yang mempertimbangkan konteks aset dan korelasi multi-aliran. Penelitian ini melanjutkan Paper 11 untuk mengisi celah tersebut.
+
+\section{Research Methodology}
+Arsitektur sistem yang diusulkan memperluas alur \emph{Hybrid Cognitive NIDS} (Paper 11) dengan menambahkan modul agregasi konteks \emph{multi-flow}, pengayaan CTI berbasis RAG, dan mesin penilaian risiko terjelaskan (Gambar~\ref{fig:arch12}).
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.75cm and 0.6cm,
+  box/.style={rectangle, draw=black!80, thick, rounded corners=3pt, align=center, minimum height=1.0cm, inner sep=4pt, font=\footnotesize},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}
+]
+\node[box, fill=gray!10] (A) {Network Telemetry\\Stream};
+\node[box, fill=blue!8, right=of A] (B) {Stage 1: Fast Detector\\\& Triage Gate};
+\node[box, fill=green!10, above right=0.5cm and 0.7cm of B] (C) {Allow \& Log\\(Confident Normal)};
+\node[box, fill=orange!10, below right=0.5cm and 0.7cm of B] (D) {Stage 2: Multi-Flow\\Context Aggregator};
+\node[box, fill=orange!10, right=of D] (E) {On-Demand TreeSHAP\\+ Asset Context};
+\node[box, fill=orange!10, right=of E] (F) {CTI \& MITRE/CVE\\RAG Retriever};
+\node[box, fill=purple!10, right=of F] (G) {LLM Threat Reasoning\\\& Correlation};
+\node[box, fill=red!8, right=of G] (H) {Risk Engine $R(s)$\\+ Prioritized Report};
+
+\draw[arr] (A) -- (B);
+\draw[arr] (B) |- node[pos=0.72, above, font=\scriptsize] {Confident} (C);
+\draw[arr] (B) |- node[pos=0.72, below, font=\scriptsize] {Escalated} (D);
+\draw[arr] (D) -- (E);
+\draw[arr] (E) -- (F);
+\draw[arr] (F) -- (G);
+\draw[arr] (G) -- (H);
+\end{tikzpicture}%
+}
+\caption{Proposed architecture for context-aware threat intelligence and explainable risk assessment.}
+\label{fig:arch12}
+\end{figure}
+
+\subsection{Multi-Dataset and Session-Window Construction}
+\begin{itemize}
+\item \textbf{Dataset Primer:} \texttt{UNSW-NB15} \cite{r18} ($175{,}341$ aliran latih/validasi dan $82{,}332$ aliran uji, konsisten dengan Paper 11 untuk perbandingan \emph{apple-to-apple} atas peningkatan akurasi MITRE ATT\&CK pada kategori \texttt{Backdoor}, \texttt{Reconnaissance}, dan \texttt{Shellcode}).
+\item \textbf{Dataset Kedua (Validasi Lintas-Topologi):} \texttt{CSE-CIC-IDS2018} (\texttt{Wednesday-14-02-2018} berurutan \texttt{Timestamp} asli serta himpunan gabungan 9 hari serangan) untuk menguji generalisasi jendela waktu antar-jaringan.
+\item \textbf{Konstruksi Jendela Konteks (\emph{Context Window}):} Pada data berurutan waktu, aliran dikelompokkan menggunakan jendela geser ($W = 10$ aliran berturut-turut per pasangan port/protokol) guna mengekstrak fitur agregat konteks kausal (\texttt{win\_flow\_count}, \texttt{win\_unidir\_ratio}, \texttt{win\_fbytes\_cv}, \texttt{win\_dur\_mean}, \texttt{win\_iat\_std}). Sementara itu, pada \texttt{UNSW-NB15}, konteks koneksi diambil langsung dari fitur \emph{connection-tracking} asli (\texttt{ct\_state\_ttl}, \texttt{ct\_dst\_ltm}, \texttt{ct\_src\_dport\_ltm}, \texttt{ct\_dst\_sport\_ltm}, \texttt{ct\_dst\_src\_ltm}, \texttt{ct\_srv\_src}, \texttt{ct\_srv\_dst}).
+\end{itemize}
+
+\subsection{Stage 1--2: Selective Triage and On-Demand Context Aggregation}
+Sistem mempertahankan detektor cepat (\texttt{XGBoost}) dan \emph{Triage Gate} (\texttt{Gate\_C\_UncDisagree}, anggaran eskalasi 15\%) dari Paper 11 agar mayoritas trafik keyakinan tinggi tetap diputuskan secara instan tanpa memicu komputasi konteks maupun LLM. Khusus untuk aliran yang lolos melewati gerbang eskalasi, sistem menggabungkan \textbf{Top-5 TreeSHAP} \cite{r16} tingkat aliran dengan ringkasan vektor konteks koneksi pada jendela aktif.
+
+\subsection{Stage 3: Confidence-Gated CTI RAG (MITRE ATT\&CK + CVE Context)}
+Profil sesi dan pendorong TreeSHAP diubah menjadi \emph{query} terstruktur (\emph{Session-to-Text}) untuk mengambil \textbf{3 kandidat teknik MITRE ATT\&CK} serta \textbf{indikator kerentanan CVE/CWE terkait layanan} (\texttt{dns}, \texttt{http}, \texttt{ssh}, \texttt{ftp}, \texttt{smtp}) tanpa pernah menyertakan label ground-truth (\texttt{label} / \texttt{attack\_cat}, prinsip \emph{anti-leakage}). Untuk mengatasi fenomena \emph{RAG over-anchoring} yang ditemukan pada Paper 11 di zona tumpang-tindih $[0.45, 0.90]$, kandidat CTI pada zona ambigu diberi catatan pembatas agar LLM tidak terpaku pada kata kunci serangan apabila profil koneksi dua arah menunjukkan trafik normal, dan dipasangkan dengan \emph{Soft-Probability Fusion} ($w = 0.5$).
+
+\subsection{Stage 4: Explainable Risk Assessment Model}
+Kami merumuskan skor risiko terintegrasi $R(s) \in [0, 100]$ untuk setiap sesi/peringatan $s$:
+\begin{equation}
+R(s) = 100 \times \Big( \alpha \cdot P_{\text{hyb}}(s) + \beta \cdot S_{\text{chain}}(s) + \gamma \cdot C_{\text{asset}}(s) \Big)
+\end{equation}
+dengan $\alpha + \beta + \gamma = 1$ ($\alpha = 0.5$, $\beta = 0.3$, $\gamma = 0.2$), di mana:
+\begin{itemize}
+\item $P_{\text{hyb}}(s)$ adalah probabilitas ancaman hasil \emph{Soft-Probability Fusion} antara skor \texttt{XGBoost} dan keyakinan LLM,
+\item $S_{\text{chain}}(s) \in [0, 1]$ adalah skor keparahan taktik/teknik CTI berdasarkan pemetaan fase \emph{kill-chain} MITRE ATT\&CK (\emph{Reconnaissance} $0.35$, \emph{DoS} $0.65$, \emph{Exploits} $0.85$, \emph{Shellcode} $0.90$, \emph{Backdoor}/\emph{Worms} $1.00$),
+\item $C_{\text{asset}}(s) \in [0, 1]$ adalah faktor kekritisan aset/layanan target (mis.\ \texttt{ssh} $0.95$, \texttt{dns}/\texttt{http} $0.90$, \texttt{smtp} $0.85$, \texttt{ftp} $0.80$, trafik tak terpetakan $0.45$).
+\end{itemize}
+Skor $R(s)$ dipetakan menjadi empat tingkat keparahan (\texttt{Low}: $0$--$29$, \texttt{Medium}: $30$--$59$, \texttt{High}: $60$--$79$, \texttt{Critical}: $80$--$100$). LLM mengembalikan JSON terstruktur berisi: \texttt{verdict}, \texttt{confidence}, \texttt{predicted\_category}, \texttt{kill\_chain\_stage}, \texttt{mitre\_tactic\_id}, \texttt{mitre\_technique\_id}, \texttt{cve\_references}, \texttt{shap\_cited\_features}, dan \texttt{risk\_rationale}.
+
+\section{Experimental Setup and Results}
+
+\subsection{Experimental Setup and Multi-Dataset Findings}
+Seluruh eksperimen dijalankan pada lingkungan Python lokal (\texttt{XGBoost}, \texttt{TreeSHAP}, serta pemanggilan API \texttt{gemini-3.5-flash-lite} secara langsung pada $366$ aliran benchmark terstratifikasi dengan 100.0\% keberhasilan parsing JSON). Evaluasi mencakup tiga temuan dasar:
+\begin{enumerate}
+\item \textbf{Validasi Integritas Urutan Baris (\texttt{UNSW-NB15} vs.\ \texttt{CSE-CIC-IDS2018}):} Audit struktur berkas \texttt{UNSW\_NB15\_training-set.csv} ($82{,}332$ baris) mengungkap bahwa transisi label hanya terjadi $5$ kali karena baris CSV tersusun berkelompok menurut label. Oleh karena itu, pembuatan \emph{rolling window} pada urutan baris mentah \texttt{UNSW-NB15} sengaja dihindari agar tidak menimbulkan artefak urutan baris; sebagai gantinya, konteks koneksi \texttt{UNSW-NB15} diambil langsung dari fitur \emph{connection-tracking} asli (\texttt{ct\_state\_ttl}, \texttt{ct\_dst\_ltm}, \texttt{ct\_src\_dport\_ltm}, \texttt{ct\_dst\_sport\_ltm}, \texttt{ct\_dst\_src\_ltm}, \texttt{ct\_srv\_src}, \texttt{ct\_srv\_dst}).
+\item \textbf{Evaluasi Lintas-Topologi \texttt{CSE-CIC-IDS2018}:} Pada data \texttt{Wednesday-14-02-2018} berurutan \texttt{Timestamp} asli ($209{,}714$ aliran terurut waktu, $43{,}989$ transisi label), \texttt{Single-Flow XGBoost} sudah mencapai titik jenuh $\text{MCC} = 1.0000$ (\emph{ceiling effect}). Namun pada himpunan gabungan 9 hari serangan \texttt{CSE-CIC-IDS2018} ($164{,}590$ latih / $81{,}068$ uji, $13$ kategori serangan), \texttt{XGBoost} memperoleh $\text{MCC} = 0.8012$ dengan $19{,}096$ aliran ambigu ($[0.2, 0.8]$), mengonfirmasi relevansi \emph{Triage Gate} lintas-dataset.
+\item \textbf{Evaluasi Penuh \texttt{UNSW-NB15} (5-Seed Stage 1 + 366 Benchmark LLM + 200$\times$ Bootstrap):} Menjadi tolok ukur utama perbandingan \emph{apple-to-apple} terhadap Paper 11 (Tabel~\ref{tab:p12_comp} dan Tabel~\ref{tab:p12_cat}).
+\end{enumerate}
+
+\subsection{Quantitative Results: Ambiguous Refinement, Risk NDCG@20, and Cognitive Metrics}
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison between Single-Flow Hybrid (Paper 11) and Context-Aware Hybrid (Paper 12) on UNSW-NB15 (366 benchmark flows \& 82,332 full-scale bootstrap).}
+\label{tab:p12_comp}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccccc}
+\toprule
+Architecture Variant & Ambiguous Acc & Ambiguous MCC & Full MCC (Boot.) & Normal Spec. & Attack Recall & Risk NDCG@20 & SHAP Faithfulness & Est. Tokens / Flow \\
+\midrule
+\texttt{Fast-Only (XGBoost, 5-seed)} & 0.5100 \emph{(200)} & 0.0459 \emph{(200)} & 0.7619 & 0.7424 & \textbf{0.9843} & 0.2516 \emph{(\texttt{p\_xgb})} & 0.0000 & 0 \\
+\texttt{Single-Flow Hybrid} \emph{(Paper 11 Ref.)} & 0.5400 & 0.0801 & \textbf{0.8157} & \textbf{0.8655} & 0.9438 & --- & \textbf{0.9581} & $\sim 912$ \\
+\texttt{Context-Aware Hybrid (dry\_run)} & \textbf{0.6200} & \textbf{0.3123} & --- & --- & --- & 0.5752 & 1.0000 & 164.3 \\
+\textbf{\texttt{Context-Aware Hybrid (gemini)}} & \textbf{0.6100} & \textbf{0.2358} & \textbf{0.8109} $[0.8086, 0.8136]$ & 0.8224 & \textbf{0.9710} & \textbf{0.6759} & \textbf{0.9572} & \textbf{175.8} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Per-category hybrid detection accuracy, SHAP faithfulness, MITRE tactic accuracy, and mean risk score on 366 UNSW-NB15 benchmark flows (\texttt{gemini-3.5-flash-lite}).}
+\label{tab:p12_cat}
+\begin{tabular}{lccccc}
+\toprule
+True Category ($n$) & Hybrid Acc (\texttt{p\_hyb >= 0.5}) & SHAP Faithfulness & MITRE Tactic Acc & Mean Risk Score $R(s)$ & Assigned Risk Tier \\
+\midrule
+\texttt{Normal} (140) & 0.5929 & 0.9976 & \textbf{0.9000} & \textbf{29.9961} & \texttt{Low} \\
+\texttt{Fuzzers} (92) & 0.7935 & 0.9783 & 0.0326 & \textbf{46.3830} & \texttt{Medium} \\
+\texttt{Exploits} (30) & 0.9667 & 0.9778 & 0.3333 & \textbf{61.2543} & \texttt{High} \\
+\texttt{Analysis} (15) & 0.9333 & 0.6889 & \textbf{0.8667} & \textbf{67.6647} & \texttt{High} \\
+\texttt{Backdoor} (14) & \textbf{1.0000} & 0.7381 & 0.0000 & \textbf{70.1379} & \texttt{High} \\
+\texttt{Shellcode} (15) & \textbf{1.0000} & \textbf{1.0000} & 0.0000 & \textbf{71.9147} & \texttt{High} \\
+\texttt{Generic} (16) & \textbf{1.0000} & 0.8750 & 0.0625 & \textbf{74.1394} & \texttt{High} \\
+\texttt{Reconnaissance} (15) & \textbf{1.0000} & \textbf{1.0000} & \textbf{0.4000} & \textbf{76.0300} & \texttt{High} \\
+\texttt{DoS} (15) & \textbf{1.0000} & 0.8444 & 0.1333 & \textbf{78.2207} & \texttt{High} \\
+\texttt{Worms} (14) & \textbf{1.0000} & \textbf{1.0000} & 0.0000 & \textbf{89.4814} & \texttt{Critical} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tiga temuan kunci terungkap dari Tabel~\ref{tab:p12_comp} dan Tabel~\ref{tab:p12_cat}:
+\begin{enumerate}
+\item \textbf{Lonjakan Akurasi Zona Ambigu \& Pengurangan Token:} Memadukan konteks koneksi \texttt{ct\_*} dan \emph{confidence-gated CTI RAG} mengangkat akurasi zona ambigu dari $0.5400$ menjadi \textbf{0.6100} (\texttt{Ambiguous MCC} naik hampir tiga kali lipat dari $0.0801$ menjadi \textbf{0.2358}), sekaligus menjaga \emph{attack recall} skala penuh di \textbf{0.9710} dengan prompt ringkas \textbf{175.8 estimasi token/flow} ($1.5527~\text{s/flow}$, jauh lebih hemat dibanding $\sim 912$ token dan $3.2628~\text{s/flow}$ di Paper 11).
+\item \textbf{Keunggulan Penilaian Risiko ($\text{NDCG@20} = 0.6759$ vs.\ $0.2516$):} Mengurutkan insiden hanya berdasarkan probabilitas detektor cepat $p_{\text{xgb}}$ menghasilkan $\text{NDCG@20} = 0.2516$ karena serangan berisiko tinggi dan rendah saling bercampur di skor tinggi. Mesin penilaian risiko $R(s)$ memisahkan trafik \texttt{Normal} ($30.00$, \texttt{Low}), \texttt{Fuzzers} ($46.38$, \texttt{Medium}), kategori \texttt{High} ($61.25$--$78.22$), hingga \texttt{Worms} ($89.48$, \texttt{Critical}), sehingga \textbf{$\text{NDCG@20}$ melonjak $+0.4243$ menjadi $0.6759$}.
+\item \textbf{Kemajuan dan Batasan Pemetaan MITRE ATT\&CK:} Pemetaan \texttt{Reconnaissance} melonjak tajam dari $0.0417$ (Paper 11) menjadi \textbf{0.4000}, \texttt{Analysis} mencapai \textbf{0.8667}, dan \texttt{Normal} mencapai \textbf{0.9000}. Namun, \texttt{MITRE Attack-Only} keseluruhan tercatat $0.1549$ ($0.4399$ \emph{overall}) karena \texttt{Backdoor}, \texttt{Shellcode}, dan \texttt{Worms} masih sering terpetakan ke taktik \texttt{DoS}/\texttt{Exploits} akibat ketiadaan telemetri host/payload biner pada dataset berbasis aliran jaringan.
+\end{enumerate}
+
+\section{Discussion, Limitations, and Threats to Validity}
+\begin{enumerate}
+\item \textbf{Ketersediaan Metadata Aset pada Dataset Publik:} Dataset benchmark seperti \texttt{UNSW-NB15} tidak menyertakan topologi bisnis/kekritisan aset riil, sehingga $C_{\text{asset}}(s)$ dimodelkan melalui profil layanan/port (\texttt{ssh}, \texttt{dns}, \texttt{http}, dll.).
+\item \textbf{Batas Informasi Aliran Jaringan untuk Pemetaan Taktik Halus:} Tanpa payload aplikasi atau log host (EDR/Sysmon), kategori seperti \texttt{Backdoor} dan \texttt{Shellcode} tetap sulit dipisahkan dari \texttt{DoS}/\texttt{Exploits} pada level taktik MITRE ATT\&CK.
+\item \textbf{Validasi Lintas-Dataset:} Pengujian LLM skala penuh pada himpunan 9-hari \texttt{CSE-CIC-IDS2018} serta kalibrasi bobot risiko $(\alpha, \beta, \gamma)$ di lingkungan operasional SOC nyata menjadi agenda lanjutan berikutnya.
+\end{enumerate}
+
+\section{Conclusion}
+Penelitian ini memperluas kerangka \emph{Hybrid Cognitive NIDS} (Paper 11) menjadi arsitektur \textbf{Context-Aware Threat Intelligence and Risk Assessment} berbasis TreeSHAP, fitur konteks koneksi \texttt{ct\_*}, \emph{Confidence-Gated CTI RAG}, dan \textbf{Explainable Risk Assessment Engine}. Eksperimen nyata pada \texttt{UNSW-NB15} dengan \texttt{gemini-3.5-flash-lite} ($366/366$ JSON valid) membuktikan bahwa pengayaan konteks dan \emph{confidence gating} meningkatkan akurasi zona ambigu menjadi \textbf{0.6100} ($\text{Ambiguous MCC} = 0.2358$, hampir tiga kali lipat Paper 11) sekaligus menjaga \emph{attack recall} skala penuh \textbf{0.9710} ($\text{MCC} = 0.8109$). Lebih penting lagi, formulasi skor risiko komposit $R(s)$ meningkatkan kualitas prioritisasi insiden secara drastis dari $\text{NDCG@20} = 0.2516$ (\emph{baseline} $p_{\text{xgb}}$) menjadi \textbf{0.6759} ($+0.4243$) dengan pemisahan tingkat keparahan yang jelas antara \texttt{Normal} ($30.00$, \texttt{Low}) hingga \texttt{Worms} ($89.48$, \texttt{Critical}) serta konsumsi prompt ringkas \textbf{175.8 estimasi token/flow}. Langkah berikutnya (Paper 13) akan menghubungkan skor risiko terkalibrasi ini ke kerangka \textbf{Risk-Aware Cyber Defense Decision Intelligence} untuk memilih aksi respons keamanan adaptif secara otomatis.
+
+\begin{thebibliography}{23}
+\bibitem{r1} R. Ahmad, I. Alsmadi, W. Alhamdani, and L. Tawalbeh, ``A deep learning ensemble approach to detecting unknown network attacks,'' \textit{J. Inf. Secur. Appl.}, vol. 67, art. no. 103196, 2022.
+\bibitem{r2} M. Al-Hawawreh, E. Sitnikova, and N. Aboutorab, ``X-IIoTID: a connectivity-agnostic and device-agnostic intrusion data set for industrial Internet of Things,'' \textit{IEEE Internet Things J.}, vol. 9, no. 5, pp. 3962--3977, 2022.
+\bibitem{r3} T. Ali and P. Kostakos, ``HuntGPT: integrating machine learning-based anomaly detection and explainable AI with large language models (LLMs),'' \textit{arXiv:2309.16021}, 2023.
+\bibitem{r4} A. Alsaedi, N. Moustafa, Z. Tari, A. N. Mahmood, and A. Anwar, ``TON\_IoT telemetry dataset: a new generation dataset of IoT and IIoT for data-driven intrusion detection systems,'' \textit{IEEE Access}, vol. 8, pp. 165130--165150, 2020.
+\bibitem{r5} T. Chen and C. Guestrin, ``XGBoost: a scalable tree boosting system,'' in \textit{Proc. 22nd ACM SIGKDD Int. Conf. Knowl. Discov. Data Min.}, 2016, pp. 785--794.
+\bibitem{r6} N. Daniel, F. K. Kaiser, A. Dzega, A. Elyashar, and R. Puzis, ``Labeling NIDS rules with MITRE ATT\&CK techniques using ChatGPT,'' in \textit{Proc. Eur. Symp. Res. Comput. Secur. (ESORICS)}, Springer, 2023, pp. 76--91.
+\bibitem{r7} J. Devlin, M. W. Chang, K. Lee, and K. Toutanova, ``BERT: pre-training of deep bidirectional transformers for language understanding,'' in \textit{Proc. NAACL-HLT}, 2019, pp. 4171--4186.
+\bibitem{r8} S. Elouardi, A. Motii, M. Jouhari, A. N. Hassane Amadou, and M. Hedabou, ``A survey on hybrid-CNN and LLMs for intrusion detection systems: recent IoT datasets,'' \textit{IEEE Access}, vol. 12, pp. 180009--180033, 2024.
+\bibitem{r9} M. Guastalla, Y. Li, A. Hekmati, and B. Krishnamachari, ``Application of large language models to DDoS attack detection,'' in \textit{Security and Privacy in Cyber-Physical Systems and Smart Vehicles}, Springer, 2024, pp. 83--99.
+\bibitem{r10} M. Hassanin, M. Keshk, S. Salim, M. Alsubaie, and D. Sharma, ``PLLM-CS: pre-trained large language model (LLM) for cyber threat detection in satellite networks,'' \textit{Ad Hoc Netw.}, vol. 166, art. no. 103645, 2025.
+\bibitem{r11} P. R. Houssel, P. Singh, S. Layeghy, and M. Portmann, ``Towards explainable network intrusion detection using large language models,'' \textit{arXiv:2408.04342}, 2024.
+\bibitem{r12} M. Jouhari and M. Guizani, ``Lightweight CNN-BiLSTM based intrusion detection systems for resource-constrained IoT devices,'' in \textit{Proc. Int. Wireless Commun. Mobile Comput. Conf. (IWCMC)}, 2024, pp. 1558--1563.
+\bibitem{r13} V. J\"uttner, M. Grimmer, and E. Buchmann, ``ChatIDS: explainable cybersecurity using generative AI,'' \textit{arXiv:2306.14504}, 2023.
+\bibitem{r14} A. Khediri, H. Slimi, A. Yahiaoui, M. Derdour, H. Bendjenna, and C. E. Ghenai, ``Enhancing machine learning model interpretability in intrusion detection systems through SHAP explanations and LLM-generated descriptions,'' in \textit{Proc. PAIS}, IEEE, 2024, pp. 1--6.
+\bibitem{r15} Y. Li, Z. Xiang, N. D. Bastian, D. Song, and B. Li, ``IDS-Agent: an LLM agent for explainable intrusion detection in IoT networks,'' in \textit{Proc. NeurIPS Workshop on Open-World Agents}, 2024, pp. 1--14.
+\bibitem{r16} S. M. Lundberg and S. I. Lee, ``A unified approach to interpreting model predictions,'' in \textit{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 30, 2017, pp. 4765--4774.
+\bibitem{r17} L. D. Manocchio, S. Layeghy, W. W. Lo, G. K. Kulatilleke, M. Sarhan, and M. Portmann, ``FlowTransformer: a transformer framework for flow-based network intrusion detection systems,'' \textit{Expert Syst. Appl.}, vol. 241, art. no. 122564, 2024.
+\bibitem{r18} N. Moustafa and J. Slay, ``UNSW-NB15: a comprehensive data set for network intrusion detection systems (UNSW-NB15 network data set),'' in \textit{Proc. Mil. Commun. Inf. Syst. Conf. (MilCIS)}, IEEE, 2015, pp. 1--6.
+\bibitem{r19} E. C. P. Neto, S. Dadkhah, R. Ferreira, A. Zohourian, R. Lu, and A. A. Ghorbani, ``CICIoT2023: a real-time dataset and benchmark for large-scale attacks in IoT environment,'' \textit{Sensors}, vol. 23, no. 13, art. no. 5941, 2023.
+\bibitem{r20} J. Qu, X. Ma, and J. Li, ``TrafficGPT: breaking the token barrier for efficient long traffic analysis and generation,'' \textit{arXiv:2403.05822}, 2024.
+\bibitem{r21} A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, L. Kaiser, and I. Polosukhin, ``Attention is all you need,'' in \textit{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 30, 2017, pp. 5998--6008.
+\bibitem{r22} N. Ziems, G. Liu, J. Flanagan, and M. Jiang, ``Explaining tree model decisions in natural language for network intrusion detection,'' \textit{arXiv:2310.19658}, 2023.
+\bibitem{r23} E. Aghaei, E. Al-Shaer, W. Shadid, and X. Niu, ``Automated CVE analysis for threat prioritization and impact prediction,'' \textit{arXiv:2308.04662}, 2023.
+\end{thebibliography}
+
+\end{document}

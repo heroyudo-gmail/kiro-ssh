@@ -16,7 +16,7 @@ Setelah pilot dan pemetaan notebook 09 selesai, jalankan dari folder ini.
 
 Setiap pengulangan memakai pembagian ML yang sama. Angka rata-rata per pengulangan dan selisih berpasangan dihitung dengan mengambil ulang ID dalam setiap panel. Biaya memakai FP + 5 FN. Latensi permintaan mencakup antrean, tanpa waktu ekstraksi fitur dan pelatihan.
 
-Skrip memakai Windows, Python 3.14, pandas, NumPy, scikit-learn, XGBoost dan llama.cpp Vulkan. Jalankan dari LLM/notebooks. Model dan executable bersifat lokal dan tidak disertakan dalam Git. Tidak diperlukan AWS, kunci API atau pembacaan .env.
+Skrip memakai Windows, Python 3.14, pandas, NumPy, scikit-learn, XGBoost dan llama.cpp Vulkan. Jalankan dari LLM/notebook11. Model dan executable bersifat lokal dan tidak disertakan dalam Git. Tidak diperlukan AWS, kunci API atau pembacaan .env.
 
 | Komponen | Lokasi relatif terhadap LLM | SHA-256 |
 |---|---|---|

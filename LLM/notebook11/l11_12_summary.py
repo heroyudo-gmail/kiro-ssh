@@ -17,7 +17,7 @@ for ax,(ds,g) in zip(axes,bins.groupby('dataset')):
         ax.plot(*vals.T,'o-',label=model,ms=4)
     ax.set(title=ds,xlabel='Mean predicted probability',ylabel='Observed attack fraction',xlim=(0,1),ylim=(0,1))
     ax.legend()
-fig.savefig(HERE.parent/'figure/l11_12_reliability.png',dpi=200)
+fig.savefig(HERE.parent/'figure11/l11_12_reliability.png',dpi=200)
 cases={c['key']:c for c in map(json.loads,(OUT/'inputs.jsonl').read_text().splitlines())}
 rows=[]
 for d in map(json.loads,(OUT/'qwen3b.jsonl').read_text().splitlines()):

@@ -1,6 +1,6 @@
 # Revisi Paper 11 — catatan eksperimen
 
-Jalankan dari folder LLM/notebooks dengan Python, pandas, NumPy, scikit-learn dan XGBoost. Ketiga skrip hanya memakai berkas lokal.
+Jalankan dari folder LLM/notebook11 dengan Python, pandas, NumPy, scikit-learn dan XGBoost. Ketiga skrip hanya memakai berkas lokal.
 
 ```
 python l11_07_audit.py

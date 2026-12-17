@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="100%" height="100%">
+<title>Research Datasets and Experimental Environment</title>
+<style>text{font:26px "Segoe UI",Arial;fill:#122f49}.b{font-weight:700;font-size:31px}.w{fill:white}.label{font-size:24px;font-weight:600}.blue{fill:#165c97}.green{fill:#006d65}</style>
+<defs>
+<g id="disk" stroke="#165c97" stroke-width="4" fill="#e2f1ff"><path d="M0 10v44a32 11 0 0 0 64 0V10"/><ellipse cx="32" cy="10" rx="32" ry="11"/><path d="M0 25a32 11 0 0 0 64 0M0 40a32 11 0 0 0 64 0" fill="none"/></g>
+<g id="pc" stroke="#994819" stroke-width="4" stroke-linejoin="round"><rect width="54" height="34" rx="4" fill="#ffebd9"/><path d="M27 34v9M10 44h34M9 18h9l5-9 8 16 5-7h9" fill="none"/></g>
+<g id="rack"><rect width="122" height="34" rx="6" fill="#155c98"/><circle cx="18" cy="17" r="5" fill="#8ff4d4"/><path d="M50 17h56" stroke="#d5ebff" stroke-width="5"/></g>
+</defs>
+<rect width="1600" height="900" fill="white"/>
+<text x="36" y="63" class="b" style="font-size:43px">Research Datasets and Experimental Environment</text>
+<rect x="34" y="100" width="644" height="76" rx="12" fill="#142f49"/>
+<text class="b w" x="64" y="149">Benchmark Datasets</text>
+<rect x="704" y="100" width="862" height="76" rx="12" fill="#142f49"/>
+<text class="b w" x="734" y="149">Real Cloud Experimental Testbed</text>
+<g transform="translate(34 196)">
+<rect width="644" height="127" rx="13" fill="#f0f6fb"/>
+<use href="#disk" x="28" y="31"/>
+<text class="b blue" x="122" y="54">CIC-IDS2017</text><text x="122" y="94">Deteksi beragam jenis serangan</text></g>
+<g transform="translate(34 337)">
+<rect width="644" height="127" rx="13" fill="#f0f6fb"/>
+<use href="#disk" x="28" y="31"/>
+<text class="b blue" x="122" y="54">CSE-CIC-IDS2018</text><text x="122" y="94">Generalisasi lintas jaringan</text></g>
+<g transform="translate(34 478)">
+<rect width="644" height="127" rx="13" fill="#f0f6fb"/>
+<use href="#disk" x="28" y="31"/>
+<text class="b blue" x="122" y="54">CIC-DDoS2019</text><text x="122" y="94">Ketahanan deteksi terhadap DDoS</text></g>
+<g transform="translate(34 619)">
+<rect width="644" height="127" rx="13" fill="#f0f6fb"/>
+<use href="#disk" x="28" y="31"/>
+<text class="b blue" x="122" y="54">UNSW-NB15</text><text x="122" y="94">Validasi lintas domain</text></g>
+<rect x="706" y="197" width="858" height="548" rx="19" stroke="#5f9299" stroke-width="3" stroke-dasharray="10 7" fill="#f4fbfa"/>
+<path d="M752 262a15 15 0 0 1 1-30 21 21 0 0 1 41 2 14 14 0 0 1 0 28Z" fill="#d5f2ed" stroke="#006d65" stroke-width="4"/>
+<text x="831" y="258" class="b green">AWS EC2</text><text x="1530" y="257" text-anchor="end">Skenario 6 mesin dalam VPC terisolasi</text>
+<path d="M734 286H1535" stroke="#c4dfe0" stroke-width="2"/>
+<g transform="translate(739 316)"><rect width="211" height="76" rx="12" fill="#fff" stroke="#e2c6ae" stroke-width="2"/><use href="#pc" x="15" y="16"/><text x="83" y="47" class="label">Attacker 1</text></g><path d="M950 354H1001" stroke="#ad5523" stroke-width="4"/>
+<g transform="translate(739 422)"><rect width="211" height="76" rx="12" fill="#fff" stroke="#e2c6ae" stroke-width="2"/><use href="#pc" x="15" y="16"/><text x="83" y="47" class="label">Attacker 2</text></g><path d="M950 460H1001" stroke="#ad5523" stroke-width="4"/>
+<g transform="translate(739 528)"><rect width="211" height="76" rx="12" fill="#fff" stroke="#e2c6ae" stroke-width="2"/><use href="#pc" x="15" y="16"/><text x="83" y="47" class="label">Attacker 3</text></g><path d="M950 566H1001" stroke="#ad5523" stroke-width="4"/>
+<g transform="translate(739 634)"><rect width="211" height="76" rx="12" fill="#fff" stroke="#e2c6ae" stroke-width="2"/><use href="#pc" x="15" y="16"/><text x="83" y="47" class="label">Attacker 4</text></g><path d="M950 672H1001" stroke="#ad5523" stroke-width="4"/>
+<path d="M1001 354V672M1001 513H1080" fill="none" stroke="#ad5523" stroke-width="4"/>
+<path d="M1073 503l19 10-19 10Z" fill="#ad5523"/>
+<text class="label" x="1044" y="488" text-anchor="middle" style="fill:#994819">Trafik</text>
+<g transform="translate(1102 456)"><use href="#rack"/><use href="#rack" y="40"/><use href="#rack" y="80"/></g>
+<text class="label blue" x="1163" y="615" text-anchor="middle">Target Server</text>
+<path d="M1236 513H1357" stroke="#006d65" stroke-width="4" stroke-dasharray="9 6"/><path d="M1351 503l19 10-19 10Z" fill="#006d65"/>
+<text x="1298" y="463" class="label green" text-anchor="middle">Rekaman<tspan x="1298" dy="28">trafik</tspan></text>
+<g transform="translate(1378 456)"><rect width="138" height="93" rx="9" fill="white" stroke="#006d65" stroke-width="7"/><path d="M69 95v18M33 114h72" stroke="#006d65" stroke-width="8"/><path d="M13 50H35L47 28 64 70 84 17 97 50H125" fill="none" stroke="#008d82" stroke-width="6"/></g>
+<text x="1447" y="615" class="label green" text-anchor="middle">Analyzer Node</text>
+<rect x="34" y="774" width="1532" height="98" rx="13" fill="#006d65"/>
+<text class="b w" x="66" y="834">Tujuan evaluasi</text><path d="M335 795v56" stroke="#74c4bc" stroke-width="2"/>
+<text class="w" x="368" y="817">Menguji apakah detektor tetap andal saat distribusi trafik berubah, baik antar-dataset<tspan x="368" dy="33">maupun saat diuji pada trafik dari eksperimen cloud terkontrol.</tspan></text>
+</svg>

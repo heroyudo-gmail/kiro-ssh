@@ -169,7 +169,7 @@ Audit rincian *recall* per kategori serangan pada **Table 3** dan **Figure 2** m
 | `Shellcode` *(Minority)* | 0.9931 | 0.9947 | 0.9847 |
 | `Worms` *(Minority)* | 1.0000 | 1.0000 | 0.9773 |
 
-![Per-category recall comparison and top-12 global TreeSHAP feature importance on UNSW-NB15](figure/l11_01_diagnostics.png)
+![Per-category recall comparison and top-12 global TreeSHAP feature importance on UNSW-NB15](figure11/l11_01_diagnostics.png)
 
 *Figure 2. Baseline per-category recall across fast detectors and top-12 global TreeSHAP drivers on UNSW-NB15.*
 
@@ -208,7 +208,7 @@ Perbandingan tiga strategi *Triage Gate* pada anggaran eskalasi `5%` hingga `25%
 | `Gate_C_UncDisagree` | 20 | `[0.345, 0.999]` | 92.03 | 95.97 | 35.35 | **0.9196** | 0.9801 |
 | `Gate_C_UncDisagree` | 25 | `[0.288, 1.000]` | 96.24 | 99.24 | 53.02 | 0.9146 | 0.9906 |
 
-![Error capture rate and projected MCC trade-off curves across Triage Gate strategies](figure/l11_02_triage_tradeoff.png)
+![Error capture rate and projected MCC trade-off curves across Triage Gate strategies](figure11/l11_02_triage_tradeoff.png)
 
 *Figure 3. Trade-off curves of error capture rate and projected MCC versus LLM escalation budget.*
 
@@ -386,7 +386,7 @@ Format pertama meminta kelas, skor dan alasan singkat. Dari 150 permintaan, 142 
 | U | 4/25 | 9 / 2 | 17 / 0 | 19 | 17 |
 | K | 14/25 | 0 / 14 | 2 / 8 | 70 | 42 |
 
-Pada U, dua serangan tambahan terdeteksi dengan delapan alarm palsu tambahan. Pada K, enam serangan tambahan terdeteksi dengan dua alarm palsu tambahan. Hasil ini sensitif terhadap bobot biaya dan komposisi kasus. Karena format kedua dirancang setelah memeriksa format pertama, semua 50 ID merupakan data pengembangan dan perlu dikeluarkan dari evaluasi konfirmatori. Hasil ini tidak digunakan untuk memproyeksikan performa populasi. [Prosedur dan skrip lokal](notebooks/README_lokal.md) memuat rincian replikasi.
+Pada U, dua serangan tambahan terdeteksi dengan delapan alarm palsu tambahan. Pada K, enam serangan tambahan terdeteksi dengan dua alarm palsu tambahan. Hasil ini sensitif terhadap bobot biaya dan komposisi kasus. Karena format kedua dirancang setelah memeriksa format pertama, semua 50 ID merupakan data pengembangan dan perlu dikeluarkan dari evaluasi konfirmatori. Hasil ini tidak digunakan untuk memproyeksikan performa populasi. [Prosedur dan skrip lokal](notebook11/README_lokal.md) memuat rincian replikasi.
 
 **Ablasi pada pilot format kedua.** Semua baris memakai 25 ID yang sama dalam masing-masing panel. B1 memakai ambang validasi, B2 dan B3 mengikuti Bagian 4.6. B7 merata-ratakan skor B6 dan XGB dengan ambang 0,5. Jika respons tidak valid, keputusan kembali ke XGB. Kolom terakhir memuat interval persentil 95% untuk selisih MCC terhadap B0 pada B1–B4, lalu terhadap baris sebelumnya pada B5–B7. Sebanyak 2.000 bootstrap memasangkan metode berdasarkan ID, dengan MCC nol bila penyebut nol. Hanya ada empat serangan pada U sehingga interval bersifat eksploratif.
 
@@ -428,7 +428,7 @@ Pada K, Gate D mengungguli kedua gerbang pembanding tetapi biaya rata-ratanya 2.
 
 Brier adalah rata-rata kuadrat galat probabilitas. ECE menggunakan sepuluh interval probabilitas sama lebar dan selisih absolut antara skor rata-rata dan proporsi serangan, dibobot menurut jumlah aliran. Pada U, rata-rata Brier/ECE XGB dan stacking masing-masing 0,11049/0,12886 dan 0,11228/0,12418. Pada K, nilainya 0,08336/0,01607 dan 0,08330/0,03469. Ketidaksesuaian probabilitas dengan frekuensi aktual membatasi interpretasi ambang 1/6 sebagai optimum empiris.
 
-![Diagram reliabilitas XGB dan stacking pada dua panel](figure/l11_12_reliability.png)
+![Diagram reliabilitas XGB dan stacking pada dua panel](figure11/l11_12_reliability.png)
 
 *Diagram reliabilitas. Titik menggabungkan prediksi lima seed menurut jumlah observasi tiap interval. Garis putus-putus menunjukkan kalibrasi sempurna.*
 
@@ -440,7 +440,7 @@ Pada 226 aliran serangan dalam sampel awal yang mencakup kasus Gate C dan kontro
 
 ### 4.11 Large-Scale Local LLM Evaluation
 
-Panel evaluasi menggunakan posisi 26–525 pada setiap manifest acak Gate D dan mengeluarkan seluruh 50 ID pengembangan. Model ML dibekukan pada seed 42. Tiap ID mendapat tiga pengulangan per konfigurasi B4–B6, dengan seed inferensi 2026 + indeks berbasis nol + 10.000 × indeks pengulangan. B7 memakai ulang B6. Kontrak keluaran mewajibkan persentase serangan bulat dan satu indeks bukti, maksimum 48 token pada suhu 0,2. [Prompt lengkap](notebooks/l11_10_control.py) membedakan nilai observasi, kontribusi SHAP terhadap log-odds dan kandidat teknik yang belum diverifikasi.
+Panel evaluasi menggunakan posisi 26–525 pada setiap manifest acak Gate D dan mengeluarkan seluruh 50 ID pengembangan. Model ML dibekukan pada seed 42. Tiap ID mendapat tiga pengulangan per konfigurasi B4–B6, dengan seed inferensi 2026 + indeks berbasis nol + 10.000 × indeks pengulangan. B7 memakai ulang B6. Kontrak keluaran mewajibkan persentase serangan bulat dan satu indeks bukti, maksimum 48 token pada suhu 0,2. [Prompt lengkap](notebook11/l11_10_control.py) membedakan nilai observasi, kontribusi SHAP terhadap log-odds dan kandidat teknik yang belum diverifikasi.
 
 Pengukuran dirata-ratakan antarulangan. Bootstrap mengambil ulang ID yang sama untuk seluruh metode dan pengulangan dalam satu panel. Pemisahan ID menghindari penggunaan ulang kasus pengembangan prompt. Panel ini tetap berasal dari pemisahan data yang telah dianalisis sebelumnya sehingga validasi eksternal masih diperlukan.
 
@@ -533,11 +533,11 @@ Pada 1.000 aliran terpilih, tidak ada konfigurasi LLM yang menghasilkan biaya ra
 
 ## Reproduksibilitas
 
-Notebook 01–04 menghasilkan eksperimen UNSW awal dan notebook 05 menyiapkan panel CIC. [Audit dan Gate D](notebooks/l11_07_audit.py), [bootstrap berpasangan](notebooks/l11_08_paired.py) dan [audit ATT&CK](notebooks/l11_09_mapping.py) dijalankan secara lokal dari artefak tersebut. Hasil disimpan dalam folder `notebooks/out_l11_07`. Angka pada Tabel 6–7 menggunakan perhitungan baru, menggantikan proyeksi notebook 04. Prosedur tambahan tidak mengirim data ke layanan eksternal.
+Notebook 01–04 menghasilkan eksperimen UNSW awal dan notebook 05 menyiapkan panel CIC. [Audit dan Gate D](notebook11/l11_07_audit.py), [bootstrap berpasangan](notebook11/l11_08_paired.py) dan [audit ATT&CK](notebook11/l11_09_mapping.py) dijalankan secara lokal dari artefak tersebut. Hasil disimpan dalam folder `notebook11/out_l11_07`. Angka pada Tabel 6–7 menggunakan perhitungan baru, menggantikan proyeksi notebook 04. Prosedur tambahan tidak mengirim data ke layanan eksternal.
 
-[Evaluasi biaya](notebooks/l11_12_cost.py) dan [audit penjelasan serta kalibrasi](notebooks/l11_12_summary.py) menghasilkan analisis tambahan. [Inferensi lokal](notebooks/l11_11_final.py) dan [laporan berpasangan](notebooks/l11_11_report.py) memisahkan ID evaluasi dari pilot.
+[Evaluasi biaya](notebook11/l11_12_cost.py) dan [audit penjelasan serta kalibrasi](notebook11/l11_12_summary.py) menghasilkan analisis tambahan. [Inferensi lokal](notebook11/l11_11_final.py) dan [laporan berpasangan](notebook11/l11_11_report.py) memisahkan ID evaluasi dari pilot.
 
-[Pemilihan ambang](notebooks/l11_13_validation.py) merekonstruksi pembagian seed 42 dan memeriksa skor terhadap artefak tersimpan. [Analisis biaya](notebooks/l11_13_cost.py) menghasilkan tabel sensitivitas, interval berpasangan dan 33.000 catatan keputusan per ID untuk sebelas metode dan tiga pengulangan. Prediksi deterministik diulang untuk penyandingan. [Petunjuk reproduksi](notebooks/README_lokal.md) menjelaskan urutan eksekusi.
+[Pemilihan ambang](notebook11/l11_13_validation.py) merekonstruksi pembagian seed 42 dan memeriksa skor terhadap artefak tersimpan. [Analisis biaya](notebook11/l11_13_cost.py) menghasilkan tabel sensitivitas, interval berpasangan dan 33.000 catatan keputusan per ID untuk sebelas metode dan tiga pengulangan. Prediksi deterministik diulang untuk penyandingan. [Petunjuk reproduksi](notebook11/README_lokal.md) menjelaskan urutan eksekusi.
 
 ## References
 
