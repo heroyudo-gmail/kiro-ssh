@@ -1,779 +1,1015 @@
-# Quantifying Collaboration Safety Boundaries in Federated Autonomous Cyber Defense under Heterogeneous Operational Risks
+# Quantifying the Limits of Autonomous Network Intrusion Response under Prediction Uncertainty and Operational Risk
 
-**Mengukur Batas Keamanan Kolaborasi dalam Pertahanan Siber Otonom Federatif dengan Risiko Operasional yang Heterogen**
+**Mengukur Batas Otonomi dalam Respons terhadap Intrusi Jaringan di Tengah Ketidakpastian Prediksi dan Risiko Operasional**
 
 ## Abstract
 
-Kami mengukur batas keamanan kolaborasi sebagai proporsi maksimum keputusan detektor federatif yang boleh berubah karena laporan mitra dengan kendala risiko kerugian tambahan bagi penerima terburuk. Kami membandingkan pelatihan lokal dan federatif dengan serta tanpa bukti historis, menguji gerbang keputusan berbasis manfaat bagi penerima (RACE-Fusion), kemudian memeriksa kebijakan beku pada data terpisah. Eksperimen menggunakan organisasi simulasi dari UNSW-NB15 dan transfer ke CSE-CIC-IDS2018 (CIC).
+Kami mengusulkan kerangka untuk mengestimasi cakupan keputusan respons intrusi tertinggi yang memenuhi batas kerugian, gangguan kumulatif pada aliran sah, dan permintaan tinjauan analis. Kami mengukur peluang bahwa setidaknya satu batas terlampaui. Pada eksperimen utama, kami menggunakan 200 rangkaian simulasi berisi 10.000 aliran per kandidat saat pencarian dan 200 rangkaian dengan benih baru untuk memeriksa setiap kebijakan terpilih.
 
-Pada 100 pembagian tambahan, RACE-Fusion menghemat 29,77 unit per 1.000 aliran terhadap fusi langsung di UNSW dan 15,46 di CIC satu hari. Terhadap detektor federatif tanpa laporan (F1), RACE-Fusion menghemat 14,03 unit di UNSW tetapi menambah 17,34 unit di CIC. Pada toleransi 25 unit dan risiko 5%, 56 dari 100 kebijakan terpilih mengubah tindakan. Sebanyak 48/56 (85,7%) lolos pemeriksaan risiko di UNSW dan 4/56 (7,1%) di CIC satu hari. Dalam audit terpisah atas 20 pembagian awal, delapan kebijakan aktif lolos sertifikasi sumber. Tujuh lolos pemeriksaan akhir UNSW dan tidak satu pun lolos pada kedua korpus transfer.
+Pada data pengembangan UNSW-NB15, penyaringan berdasarkan batas atas risiko menurunkan cakupan kebijakan berbasis ambiguitas dari 91,84% menjadi 90,13% dan mengurangi ulangan yang melanggar batas dari sembilan menjadi nol. Ketika kondisi operasi berubah bersamaan, cakupan kebijakan berbasis antrean naik dari 89,63% menjadi 96,09%, sedangkan rata-rata margin keselamatan turun dari +12,80% menjadi −29,79%. Pada satu hari CSE-CIC-IDS2018, kalibrasi target menurunkan galat kalibrasi dari 0,5919 menjadi 0,0094. Prediksi konstan mencapai galat lebih rendah (0,0036) dengan ROC-AUC 0,5. Pencarian ulang pada tiga keluarga kebijakan dan empat konfigurasi detektor tidak menemukan kandidat layak.
 
-Penolakan penuh membuat risiko ekor tambahan terhadap F1 bernilai nol karena keputusan tetap sama. Pembobotan adaptif mempertahankan sebagian perubahan, tetapi pada CIC satu hari masih menambah kerugian sebesar 1,81 unit per 1.000 aliran terhadap F1. Hasil ini memperlihatkan keterbatasan transfer batas yang diperoleh dari data sumber. Seluruh dampak layanan merupakan simulasi.
+Pada panel 366 aliran terpilih, fusi selektif skor model bahasa besar mengurangi gangguan tetapi menambah tinjauan analis dan kerugian pada kedua aturan pengalihan berambang tetap. Tambahan kerugian sebelum biaya inferensi mencapai 410,62 unit per 1.000 aliran pada aturan ambiguitas dan 29,88 pada aturan antrean. Temuan simulasi ini menunjukkan perlunya menguji konsekuensi keputusan pada lingkungan tujuan sekalipun kalibrasi membaik.
 
-**Keywords** — federated learning, historical evidence sharing, collaboration safety boundary, recipient-level risk, autonomous mitigation.
+**Keywords** — deteksi intrusi jaringan, respons otonom, ketidakpastian prediksi, risiko operasional, pengalihan keputusan, model bahasa besar.
 
 ## 1. Introduction
 
-Dua organisasi mitra melaporkan pola yang sama dengan peringatan lokal. Laporan itu dapat memperkuat alasan untuk bertindak jika keduanya berasal dari pengamatan independen. Namun, jika kedua mitra meneruskan satu laporan yang keliru, keputusan yang didasarkan pada jumlah pengirim dapat mengganggu layanan di beberapa organisasi sekaligus. Penilaian terhadap kolaborasi karena itu perlu menelusuri asal informasi dan perubahan keputusan hingga layanan pulih.
+Sebuah sistem deteksi intrusi jaringan (*network intrusion detection system*, NIDS) memberi skor ancaman yang sama pada dua koneksi. Koneksi pertama menuju perangkat uji, sedangkan koneksi kedua membawa data pencadangan untuk layanan penting. Membatasi koneksi kedua secara keliru dapat menggagalkan pencadangan. Sebaliknya, menunggu konfirmasi analis ketika ancaman benar-benar terjadi dapat memperbesar kerugian. Contoh ini memperlihatkan mengapa probabilitas serangan saja belum cukup untuk menentukan kewenangan sistem.
 
-### 1.1 Collaboration During Model Training
+Dalam studi terhadap satu pusat operasi keamanan, Yang dkk. [[1]](#ref-1) menganalisis sekitar 115 juta peringatan selama empat tahun. Pusat tersebut menerima antara 24.000 dan 134.000 peringatan per hari. Rentang ini berasal dari satu organisasi, tetapi menunjukkan mengapa kapasitas pemeriksaan perlu diperhitungkan saat merancang respons. Ketika sistem meneruskan banyak kasus yang meragukan secara bersamaan, waktu tunggu kasus lain ikut berubah.
 
-Dalam pembelajaran federatif, peserta memperbarui model menggunakan data lokal, kemudian menggabungkan pembaruan tersebut [[1]](#ref-1). Sarhan dkk. [[2]](#ref-2) menerapkan pendekatan ini untuk berbagi pengetahuan tentang ancaman dalam deteksi intrusi lintas jaringan heterogen. Pengaruh kolaborasi sudah tersimpan dalam detektor ketika suatu peringatan muncul, bahkan jika organisasi tidak menerima laporan mitra pada saat itu.
+### 1.1 From Detection Scores to Operational Decisions
 
-Kualitas pembaruan model juga dapat berbeda antarorganisasi. Dalam prapublikasi Tri-LLM, Jamshidi dkk. [[3]](#ref-3) memanfaatkan ketidaksepakatan semantik antarmodel untuk memperkirakan ketidakpastian dan menggunakan keandalan klien untuk membobot pembaruan federatif. Dalam penelitian kami, keandalan juga dinilai pada tahap yang berbeda, yaitu ketika laporan dari mitra dipertimbangkan untuk satu keputusan. Klien yang menyumbang pembaruan model bermanfaat tetap dapat meneruskan laporan lama atau salinan laporan dari sumber lain.
+Lee dkk. [[2]](#ref-2) memasukkan biaya kerusakan serta biaya respons manual dan otomatis ke dalam evaluasi sistem deteksi intrusi. Penerapan prinsip tersebut pada contoh pencadangan memerlukan dua penilaian. Pertama, berapa kerugian jika sistem membiarkan koneksi berbahaya selama analis memeriksa bukti? Kedua, berapa lama layanan yang sah akan terganggu jika sistem keliru membatasi koneksi? Kedua konsekuensi itu sulit dibedakan hanya dengan menghitung kesalahan klasifikasi.
 
-### 1.2 Intelligence Sharing at Decision Time
+Mozannar dan Sontag [[3]](#ref-3) memformulasikan pembelajaran untuk memilih antara membuat prediksi sendiri dan menyerahkan kasus kepada ahli. Dalam penelitian ini, pilihan tersebut diperluas ke keputusan respons yang memiliki konsekuensi sepanjang waktu. Simulasi memperhitungkan keterlambatan tinjauan dan durasi gangguan akibat pembatasan yang keliru. Dengan cara ini, kebijakan yang sering mengalihkan keputusan dapat dinilai juga dari beban yang ditimbulkannya bagi analis.
 
-Trocoso-Pastoriza dkk. [[4]](#ref-4) membahas pengolahan intelijen ancaman dari data yang tersebar ketika organisasi memiliki batas kerahasiaan. Pertimbangan ini mendasari pilihan kami untuk membandingkan beberapa tingkat perincian ringkasan bukti. Informasi yang lebih rinci dapat membantu penerima menilai kesesuaian suatu laporan, tetapi juga menambah biaya komunikasi dan jumlah atribut yang diungkapkan.
+### 1.2 Evidence, Policy, and the Limits of Autonomy
 
-Dalam studi komunitas berbagi intelijen ancaman, Bouwman dkk. [[5]](#ref-5) menemukan bahwa sebagian besar informasi yang dihimpun berasal dari sumber industri yang telah tersedia. Temuan itu memberi alasan untuk memeriksa seberapa banyak informasi baru yang diterima suatu organisasi. Kami menguji pengaruh salinan dengan mempertahankan isi laporan asal dan mengubah banyaknya penghitungan dalam keputusan.
+Model bahasa besar (LLM) dapat menjalankan beberapa peran dalam alur pertahanan. Ziems dkk. [[4]](#ref-4) mengkaji penjelasan berbahasa alami atas keputusan model pohon untuk deteksi intrusi dan mengevaluasi pemahaman pembaca. Karunanayake dkk. [[5]](#ref-5) mengusulkan penggunaan agen LLM untuk menyesuaikan kebijakan deteksi pada perangkat IoT. Alsubait [[6]](#ref-6) menempatkan LLM dalam kerangka yang mencakup deteksi dan respons ancaman. Ketiga jalur penelitian tersebut memunculkan pertanyaan evaluasi yang berbeda. Penjelasan yang mudah dipahami perlu diuji lebih lanjut untuk mengetahui apakah keputusan yang menggunakannya mengurangi kerugian.
+
+Prapublikasi SecODD oleh Kang dkk. [[7]](#ref-7) membahas pengaturan kewenangan agen pertahanan saat tindakan akan dijalankan. Penelitian kami berangkat dari situasi ketika organisasi sudah menentukan tindakan yang diizinkan. Pertanyaan berikutnya ialah seberapa banyak keputusan yang dapat didelegasikan ketika kualitas prediksi berubah dan kapasitas tinjauan terbatas. Untuk menilai konsekuensinya, kami mengikuti prinsip perencanaan pemulihan NIST [[8]](#ref-8) dengan mengaitkan skenario uji pada tingkat kepentingan layanan serta memeriksa kondisi layanan setelah tindakan.
 
 ### 1.3 Research Gap and Objective
 
-Perbandingan antara sistem lokal dan sistem yang sekaligus memakai detektor federatif serta laporan mitra hanya menunjukkan perubahan gabungan. Hasil seperti itu belum menjelaskan apakah informasi eksternal masih membantu setelah detektor belajar dari organisasi lain. Sebagai contoh, laporan mitra dapat membantu mengenali ancaman yang jarang muncul di jaringan lokal. Manfaat tambahan laporan yang sama mungkin berkurang jika detektor federatif sudah mengenali pola tersebut. Untuk menguji kemungkinan ini, kami memisahkan pelatihan bersama [[1]](#ref-1), [[2]](#ref-2) dari pertukaran informasi pada saat pengambilan keputusan [[4]](#ref-4), [[5]](#ref-5) dalam rancangan faktorial.
+Respons berbasis biaya [[2]](#ref-2) menilai konsekuensi tindakan. Prediksi selektif [[37]](#ref-37), [[39]](#ref-39) mengukur kesalahan pada kasus yang tetap diputuskan model. Pengalihan kepada ahli [[3]](#ref-3) menyediakan pilihan ketika sistem memerlukan bantuan. Bagi pengelola jaringan, ketiga ukuran ini menyisakan persoalan yang sama. Pada ambang mana tambahan keputusan otomatis mulai mengganggu layanan, dan apakah mengalihkan lebih banyak kasus masih mungkin dilakukan oleh analis yang tersedia?
 
-Mohri dkk. [[6]](#ref-6) membahas bagaimana model federatif dapat lebih menguntungkan sebagian klien daripada klien lain. Pada tahap mitigasi, perbedaan itu dapat bertambah karena biaya gangguan bergantung pada layanan yang terdampak. Dengan mengacu pada pentingnya kriteria pemulihan layanan [[7]](#ref-7), kami menetapkan horizon pengamatan yang sama dan membedakan biaya gangguan penerima. Kami menguji apakah kerugian rata-rata yang lebih rendah juga berarti gangguan yang lebih singkat bagi setiap penerima.
-
-Pertanyaan utama kami adalah berapa banyak keputusan yang boleh dipengaruhi bukti mitra ketika organisasi sudah memiliki detektor federatif. Pembanding tersebut penting karena organisasi dapat menolak sebuah laporan tanpa meninggalkan federasi. Kami menyebut cakupan perubahan tindakan maksimum yang lolos penyaringan risiko pada ruang kebijakan tertentu sebagai *collaboration safety boundary*. Istilah keamanan di sini terbatas pada model biaya, data dan toleransi yang diuji.
+Kami membedakan cakupan yang teramati dari cakupan yang layak. Ketika waktu tunggu bertambah, sistem dapat memilih lebih banyak keputusan otomatis karena manfaat menunggu analis menurun. Namun, keputusan itu tetap dapat menimbulkan kerugian atau mengganggu aliran yang sah. Pertanyaan utamanya ialah seberapa luas kewenangan yang memenuhi ketiga kendala dan kapan kewenangan tersebut perlu ditinjau kembali.
 
 ### 1.4 Contributions and Scope
 
-1. **Risiko pada penerima.** Kami memisahkan manfaat pelatihan federatif dari manfaat tambahan bukti historis. Kami menguji apakah manfaat rata-rata bertahan saat biaya dipertukarkan dan apakah perbaikan itu juga dialami penerima terburuk.
-2. **Penerimaan bukti berdasarkan konsekuensi lokal.** Kami memperkirakan manfaat perubahan tindakan menurut arah perubahan, kedekatan skor dengan ambang dan biaya penerima. Detektor federatif tetap memegang keputusan ketika dukungan validasi terlalu lemah.
-3. **Batas keamanan kolaborasi.** Kami mengestimasi proporsi keputusan yang dapat berubah akibat bukti eksternal di bawah toleransi kerugian penerima. Kami membedakan kebijakan yang lolos dengan intervensi bukti aktif dari kebijakan yang lolos karena sepenuhnya kembali ke detektor. Seluruh konsekuensi layanan disimulasikan.
+Kontribusi utama kami adalah kerangka simulasi untuk mengukur batas otonomi respons intrusi dengan kendala risiko gabungan. Untuk setiap keluarga kebijakan, kami mengestimasi cakupan tertinggi yang lolos penyaringan, memeriksa kandidat terpilih dengan ulangan baru dan mengukur kembali kelayakannya ketika lingkungan berubah. Kegagalan satu kandidat dan pencarian tanpa kandidat layak dilaporkan terpisah.
+
+Tiga komponen mendukung pengukuran ini. Pertama, kami membandingkan dua cara menyaring kandidat berdasarkan proporsi pelanggaran dan batas kepercayaan atasnya. Kedua, kami mengevaluasi aturan pengalihan yang memperhitungkan biaya tindakan dan waktu tunggu bersama aturan berbasis ambiguitas prediksi. Ketiga, kami memetakan pengaruh toleransi gangguan dan kapasitas tinjauan terhadap cakupan yang lolos pemeriksaan.
+
+Kami menguji tiga pertanyaan empiris yang menyertai pengukuran tersebut. Apakah kenaikan cakupan tetap memenuhi kendala operasional? Apakah kalibrasi ulang memulihkan kelayakan pada jaringan tujuan? Bagaimana skor tambahan dari LLM mengubah keputusan dan antrean pada aturan pengalihan yang sama?
 
 ## 2. Related Work
 
-### 2.1 Collaborative Detection and Model Sharing
+### 2.1 Response Costs and Service Dependencies
 
-Survei deteksi intrusi kolaboratif [[8]](#ref-8) mencakup bentuk kerja sama yang lebih luas daripada pelatihan federatif. Dua tinjauan khusus mengenai deteksi berbasis pembelajaran federatif [[9]](#ref-9), [[10]](#ref-10) dan kajian komparatif sistem deteksi [[11]](#ref-11) menjadi dasar untuk membedakan apa yang dipertukarkan, kapan pertukaran terjadi, dan siapa yang mengambil keputusan. Sebuah model juga dapat dibagikan sebagai indikator ancaman [[12]](#ref-12). Dalam eksperimen ini, kami membatasi faktor pelatihan pada pembaruan detektor sebelum pengujian, sedangkan faktor pertukaran intelijen hanya mencakup ringkasan skor historis yang dicari pada saat keputusan.
+Respons preventif mengharuskan organisasi menilai biaya tindakan sebelum kerusakan dapat diamati sepenuhnya [[9]](#ref-9). Kajian pemilihan respons berbasis biaya [[10]](#ref-10) dan taksonomi penilaian risiko intrusi [[11]](#ref-11) memberi dasar untuk membedakan kerugian akibat ancaman dari kerugian akibat respons. Ketergantungan antarlayanan memperluas unit analisis tersebut [[12]](#ref-12), [[13]](#ref-13). Satu koneksi yang dibatasi dapat memengaruhi beberapa layanan hilir. Kami menguji biaya gangguan melalui bobot layanan sintetis dan durasi pembatasan tiap aliran. Dampak berantai pada layanan hilir belum dimodelkan.
 
-Penerapan federasi di jaringan tepi nirkabel [[13]](#ref-13) dan lingkungan industri heterogen [[14]](#ref-14) memberi konteks bagi perbedaan sumber trafik. FLAD [[15]](#ref-15), FedDB [[16]](#ref-16), dan FedDDoS [[17]](#ref-17) mengkaji deteksi serangan penolakan layanan secara federatif dengan pendekatan berbeda. Keberhasilan mengenali kejadian semacam itu menyisakan pertanyaan operasional. Jika sistem membatasi trafik, berapa lama pengguna sah kehilangan akses dan kapan layanan kembali memenuhi kriteria pemulihan?
+Penelitian mengenai pengetahuan tindakan yang berubah sepanjang waktu [[14]](#ref-14) dan pengukuran respons otomatis [[15]](#ref-15), [[16]](#ref-16) mengangkat dua persoalan evaluasi. Pilihan tindakan dapat berubah ketika informasi baru muncul, sedangkan dampaknya mungkin baru terlihat setelah keputusan dibuat. Upaya standardisasi evaluasi respons intrusi [[17]](#ref-17) dan penelitian tentang metrik ketahanan sistem siber [[18]](#ref-18) mendukung pencatatan kondisi awal, tindakan, dan keadaan akhir layanan secara terpisah. Dalam penelitian ini, berakhirnya peringatan dan pulihnya layanan akan dicatat sebagai dua kejadian berbeda.
 
-### 2.2 Heterogeneity and the Distribution of Benefits
+### 2.2 Alert Triage and Analyst Capacity
 
-Perbedaan distribusi data dapat memengaruhi proses optimasi federatif. FedProx [[18]](#ref-18) dan SCAFFOLD [[19]](#ref-19) menawarkan pendekatan berbeda untuk menangani heterogenitas selama pelatihan. Ketika perbedaan terletak pada distribusi fitur, FedBN [[20]](#ref-20) mempertahankan sebagian komponen model secara lokal. Pendekatan personalisasi lain menggunakan representasi bersama [[21]](#ref-21) atau memungkinkan model akhir yang berbeda bagi setiap peserta [[22]](#ref-22), [[23]](#ref-23). Dalam studi ini, detektor dipilih sebelum laporan mitra ditambahkan agar dampak personalisasi tidak tercampur dengan dampak pertukaran bukti.
+Kajian kualitatif terhadap analis [[19]](#ref-19) dan survei prioritisasi peringatan [[20]](#ref-20) mengarahkan perhatian pada kegunaan informasi bagi pengambil keputusan. Pengelompokan alarm menurut akar masalah [[21]](#ref-21) dan korelasi probabilistik [[22]](#ref-22) menawarkan cara untuk memeriksa apakah beberapa peringatan memerlukan satu tinjauan yang sama. Jika setiap salinan dihitung sebagai kasus mandiri, estimasi beban kerja analis dapat meningkat tanpa perubahan jumlah insiden.
 
-Alokasi sumber daya yang adil [[24]](#ref-24) dan personalisasi untuk ketahanan serta keadilan [[22]](#ref-22) memotivasi pelaporan hasil per organisasi. Kami membedakan organisasi dengan kerugian akhir tertinggi dari organisasi yang paling dirugikan oleh kolaborasi. Organisasi pertama masih dapat memperoleh perbaikan besar dari kondisi awalnya. Organisasi kedua mengalami perubahan paling buruk dibandingkan dengan kinerjanya sendiri ketika bukti eksternal tidak tersedia.
+Metode pemeringkatan triase [[23]](#ref-23), penelusuran asal kejadian pada NoDoze [[24]](#ref-24), analisis konteks pada DEEPCASE [[25]](#ref-25), dan penentuan prioritas pada AlertPro [[26]](#ref-26) menyediakan pendekatan berbeda untuk memilih kasus yang perlu ditinjau dahulu. Kami membedakan urutan pemeriksaan dari kewenangan eksekusi. Insiden berprioritas tinggi dapat tetap memerlukan tinjauan manusia jika tindakan yang diusulkan berisiko menghentikan layanan penting.
 
-Studi efisiensi sumber daya [[25]](#ref-25), deteksi dengan sedikit contoh berlabel [[26]](#ref-26), dan pembelajaran federatif untuk keamanan IoT terdistribusi [[27]](#ref-27) menyoroti keterbatasan yang berbeda pada tiap peserta. Kami menyamakan jumlah langkah pelatihan dan mengubah resolusi skor sambil mempertahankan metadata. Pendekatan federatif yang menekankan ketahanan [[28]](#ref-28), [[29]](#ref-29) juga memberi pembanding konseptual untuk membedakan gangguan selama pelatihan dari laporan bermasalah yang muncul setelah model dibekukan.
+### 2.3 Calibration, Selective Prediction, and Deferral
 
-### 2.3 Source Reliability and Information Value
+Studi mengenai probabilitas keluaran pengklasifikasi [[27]](#ref-27), kalibrasi jaringan saraf [[28]](#ref-28), dan kalibrasi beta [[29]](#ref-29) membahas bagaimana skor model dapat dikaitkan dengan frekuensi kesalahan. Survei Silva Filho dkk. [[30]](#ref-30) memberikan konteks untuk memilih ukuran kalibrasi. Dalam deteksi intrusi, kuantifikasi ketidakpastian [[31]](#ref-31) dan prediksi konformal untuk triase keluarga serangan yang belum dikenal [[32]](#ref-32) memberi dasar untuk menguji kapan satu skor terlalu tidak pasti untuk langsung digunakan.
 
-Kerangka berbagi intelijen ancaman [[30]](#ref-30) dan penelitian mengenai insentif untuk berbagi [[31]](#ref-31) membahas kondisi organisasi yang memengaruhi partisipasi. Penelitian mengenai pertukaran dan korelasi peringatan dengan perlindungan privasi [[32]](#ref-32) memperlihatkan dimensi lain dari desain kolaborasi. Kami membatasi isi laporan dan menghitung kebutuhan bit ideal untuk bidang skor. Pengukuran ini hanya mendeskripsikan paparan atribut pada skenario yang diuji.
+Ketidakpastian dapat diestimasi dari variasi prediksi saat menggunakan *dropout* [[33]](#ref-33) atau dari beberapa model yang dilatih secara terpisah [[34]](#ref-34). Kedua pendekatan itu memberi konteks bagi penggunaan ketidaksetujuan antarmodel sebagai salah satu sinyal tinjauan. Deteksi perubahan distribusi [[35]](#ref-35) menilai perubahan pada populasi data. Karena itu, kami akan membedakan tanda pergeseran pada satu periode dari alasan untuk mengalihkan satu kasus kepada analis.
 
-Evaluasi informasi komersial [[33]](#ref-33), mutu umpan intelijen [[34]](#ref-34), dan kualitas informasi dari sudut pandang pengguna [[35]](#ref-35) memotivasi penggunaan keputusan penerima sebagai unit evaluasi. Penelitian tentang indikator yang andal dan tepat waktu [[36]](#ref-36) juga relevan bagi desain pemutaran ulang kejadian. Katalog hanya memuat bukti yang diasumsikan sudah tersedia ketika keputusan dibuat. Kami menguji peluruhan bobot menurut usia, tanpa menyimulasikan keterlambatan pengiriman paket.
+Klasifikasi selektif memungkinkan model menolak sebagian prediksi [[36]](#ref-36), [[37]](#ref-37). Keandalan pilihan ini perlu dievaluasi kembali ketika distribusi data bergeser [[38]](#ref-38), [[39]](#ref-39). Dalam sistem yang melibatkan manusia, pengalihan kasus juga bergantung pada kemampuan ahli yang menerima kasus tersebut [[40]](#ref-40). Karena itu, kami akan melaporkan kesalahan pada keputusan otomatis, waktu tunggu tinjauan, dan kasus yang tidak sempat ditangani. Ketiga ukuran itu mencegah penurunan kesalahan pada sebagian kecil kasus disalahartikan sebagai penurunan kerugian keseluruhan.
 
-Pengelolaan kepercayaan pada sistem deteksi kolaboratif telah diteliti melalui penilaian mitra [[37]](#ref-37), [[38]](#ref-38), pengelolaan hubungan antarpeserta [[39]](#ref-39), dan pemodelan berbasis distribusi Dirichlet [[40]](#ref-40). Penelitian kami membedakan keandalan pengirim dan independensi laporan. Dua pengirim dengan riwayat baik tetap dapat meneruskan bukti yang sama. Korelasi probabilistik [[41]](#ref-41) dan pengelompokan alarm menurut akar masalah [[42]](#ref-42) menjadi dasar pembandingan antara jumlah laporan yang diterima dan jumlah sumber pengamatan yang berbeda.
+### 2.4 Explanations and Decision Support
 
-### 2.4 From Alerts to Service Recovery
+Random Forests [[41]](#ref-41) dan XGBoost [[42]](#ref-42) merupakan dua contoh model berbasis pohon yang dapat dijelaskan melalui atribusi fitur. SHAP [[43]](#ref-43) dan pengembangannya untuk model pohon [[44]](#ref-44) mengaitkan nilai fitur dengan prediksi model. Penelitian mengenai deskripsi berbasis LLM atas penjelasan SHAP [[45]](#ref-45) dan pelabelan aturan NIDS dengan teknik MITRE ATT&CK [[46]](#ref-46) memperluas bentuk informasi yang dapat diterima analis. Ketepatan atribusi, kesesuaian taktik, dan konsekuensi rekomendasi tetap memerlukan pengukuran masing-masing.
 
-Studi lapangan terhadap peringatan pusat operasi keamanan [[43]](#ref-43), [[44]](#ref-44) serta survei prioritisasi [[45]](#ref-45) memberi konteks bagi keterbatasan kapasitas analis. Pemeringkatan triase [[46]](#ref-46), penelusuran asal kejadian [[47]](#ref-47), dan analisis konteks peristiwa [[48]](#ref-48) membantu merumuskan pertanyaan tentang informasi tambahan yang dapat mengubah prioritas. Untuk memisahkan efek laporan dari perubahan kapasitas analis, eksperimen utama membatasi tindakan pada pemantauan dan intervensi sementara.
+Pengambilan informasi pendukung saat generasi teks [[47]](#ref-47) memungkinkan model menerima konteks tambahan. Agar manfaat konteks ini tidak bercampur dengan manfaat penalaran LLM, pembanding numerik akan menerima fakta terstruktur dari sumber yang sama. Kami juga akan menilai apakah perubahan distribusi penjelasan [[48]](#ref-48) mendahului perubahan keputusan yang merugikan.
 
-Studi pemilihan respons berbasis biaya [[49]](#ref-49) dan pemodelan ketergantungan layanan [[50]](#ref-50) mendasari penggunaan biaya lokal yang berbeda. Penelitian tentang metrik respons [[51]](#ref-51), [[52]](#ref-52) dan ketahanan sistem siber [[53]](#ref-53) menjadi acuan untuk memisahkan waktu keputusan, durasi gangguan, dan waktu pemulihan. Organisasi dapat memilih tindakan berbeda atas bukti yang identik jika layanan yang berisiko dan biaya gangguannya berbeda.
+### 2.5 Validation Beyond the Training Environment
 
-### 2.5 Evaluation Across Networks and Time
+Pembelajaran penguatan untuk pertahanan jaringan [[49]](#ref-49), representasi berbasis entitas [[50]](#ref-50), dan evaluasi agen pertahanan otonom [[51]](#ref-51) menunjukkan pilihan pendekatan untuk meneliti rangkaian keputusan. Fokus kami adalah menguji batas kewenangan yang sama setelah lingkungan berubah. Peringatan tentang evaluasi deteksi dalam lingkungan tertutup [[52]](#ref-52) dan studi generalisasi lintas dataset [[53]](#ref-53) mendasari pemisahan data pemilihan kebijakan dari pengujian transfer.
 
-Evaluasi deteksi di luar lingkungan pelatihan [[54]](#ref-54), [[55]](#ref-55) dan studi kuantifikasi ketidakpastian detektor [[56]](#ref-56) menyoroti pentingnya memeriksa keterbandingan skor yang berasal dari jaringan berbeda. Kami mengkalibrasi setiap detektor dengan sampel lokal terpisah [[57]](#ref-57). Berbeda dari kajian adaptasi terhadap pergeseran data [[58]](#ref-58) dan pembelajaran berkelanjutan lintas domain [[59]](#ref-59), uji transfer kami mempertahankan model dan katalog yang telah dibekukan.
+UNSW-NB15 [[54]](#ref-54) menjadi sumber evaluasi awal. Analisis kesalahan pada dataset CIC [[55]](#ref-55), [[56]](#ref-56) menunjukkan pentingnya memeriksa label dan pemrosesan fitur sebelum membandingkan hasil antarjaringan. Kajian data log yang dapat dipelihara [[57]](#ref-57) dan data peringatan untuk insiden bertahap [[58]](#ref-58) juga memberi dasar bagi audit urutan waktu dan keterkaitan kejadian. Untuk kelas yang tidak seimbang, kami akan melengkapi evaluasi deteksi dengan kurva presisi–perolehan kembali [[59]](#ref-59). Kerugian layanan tetap diukur terpisah melalui simulasi.
 
-Dataset aliran seperti UNSW-NB15 [[60]](#ref-60) dan audit terhadap dataset CIC [[61]](#ref-61), [[62]](#ref-62) memberi dasar untuk memeriksa kualitas fitur dan label tiap domain. Literatur tentang log evaluasi [[63]](#ref-63) dan peringatan serangan bertahap [[64]](#ref-64) membantu merumuskan pemeriksaan keterkaitan waktu dan asal kejadian. Kami menggunakan kelompok fitur untuk mencari riwayat yang serupa. Kesamaan kategori pada dua dataset yang dikumpulkan secara terpisah tidak membuktikan bahwa kedua organisasi menyaksikan insiden yang sama.
+Terakhir, penelitian tentang pemutaran ulang data untuk mengatasi pergeseran trafik [[60]](#ref-60) dan pembelajaran bertahap lintas domain [[61]](#ref-61) menyoroti kemungkinan perubahan model selama penggunaan. Kami membekukan versi model dalam pengujian utama. Dengan demikian, perubahan hasil pada hari baru dapat ditelusuri tanpa mencampurkannya dengan efek pelatihan ulang.
 
-### 2.6 Positioning against Prior Work
+### 2.6 From LLM Benchmarks to Response Authority
 
-| Landasan | Pertanyaan yang dimotivasi | Perbandingan dalam studi ini |
+Pelayo-Benedet dkk. [[62]](#ref-62) mengevaluasi identifikasi domain yang dihasilkan secara algoritmik. Pada unit analisis yang lebih dekat dengan penelitian ini, Mehavilla dkk. [[63]](#ref-63) membandingkan LLM dengan model pembelajaran mesin dan pembelajaran mendalam untuk deteksi berbasis aliran. Kedua studi tersebut memberi alasan untuk mempertahankan detektor konvensional sebagai pembanding. Dalam studi kami, prediksi detektor juga digunakan untuk menentukan kasus yang diteruskan kepada analis. Perubahan skor dapat memengaruhi dua hal sekaligus, yaitu label prediksi dan pemilihan kasus untuk ditinjau.
+
+Pada tingkat operasi keamanan, Rieger dkk. [[64]](#ref-64) membandingkan delapan LLM dan pembanding pembelajaran mesin pada 178 peringatan berlabel manual. Mereka membedakan klasifikasi peringatan dari penetapan prioritas. Jones dkk. [[65]](#ref-65) menelaah peran LLM dalam pengelolaan insiden, sedangkan Maseno dkk. [[66]](#ref-66) mengevaluasi interpretasi peringatan Suricata yang diperkaya informasi kerentanan untuk mendukung analis. Perbedaan tugas ini penting ketika manfaat bantuan LLM diukur melalui dampak keputusan dan beban tinjauan.
+
+### 2.7 Risk Control, Congestion and Response Authority
+
+Luedtke dan Ahmed [[67]](#ref-67) menelaah optimasi dengan kendala probabilistik menggunakan pendekatan sampel. Dalam penelitian ini, satu sampel risiko mencakup satu rangkaian kedatangan beserta antrean dan konsekuensi tindakan. Jika sedikitnya satu batas terlampaui, rangkaian itu dihitung satu kali sebagai pelanggaran. Batas binomial Clopper–Pearson [[68]](#ref-68) mengukur ketidakpastian proporsi tersebut untuk kandidat tetap.
+
+Bates dkk. [[69]](#ref-69) mengaitkan pembentukan himpunan prediksi dengan pengendalian risiko. Kerangka *Learn then Test* [[70]](#ref-70) menghubungkan pemilihan parameter dengan pengujian hipotesis untuk mengendalikan risiko. Dalam studi kami, cakupan label pada himpunan prediksi dan peluang pelanggaran selama satu rangkaian merupakan dua besaran berbeda. Kami memeriksa satu kandidat yang dibekukan per keluarga. Pemeriksaan itu tidak memberikan jaminan serentak untuk seluruh kandidat atau sel peta.
+
+Saketos dkk. [[71]](#ref-71) membahas keputusan untuk menyerahkan pertanyaan kepada ahli ketika kapasitas ahli terbatas. Pada respons intrusi, pilihan otomatis sendiri terdiri atas dua tindakan dengan konsekuensi berbeda. Menunggu tinjauan dapat meningkatkan kerugian serangan, sedangkan pembatasan yang keliru dapat mengganggu aliran sah. Keduanya memengaruhi kelayakan kebijakan.
+
+Optimasi robust terhadap distribusi dapat mempertimbangkan sekumpulan distribusi di sekitar data empiris [[72]](#ref-72). Di sini kami mengukur transfer pada data tujuan yang diamati. Arsitektur *Black-Box Simplex* [[73]](#ref-73) juga membedakan operasi pengendali utama dan pengalihan kewenangan saat sistem berjalan. Evaluasi kami berlangsung secara luring. Pengalihan kewenangan saat operasi masih merupakan usulan pada Bagian 6.5.
+
+**Table 1. Decision units and scope of risk assessment**
+
+| Penelitian | Objek evaluasi | Hubungan dengan batas otonomi respons intrusi |
 |---|---|---|
-| FedAvg [[1]](#ref-1), deteksi federatif lintas jaringan [[2]](#ref-2), FedProx [[18]](#ref-18) | Apa yang diperoleh dari pelatihan bersama? | Mempertahankan katalog yang sama saat mengganti detektor penerima |
-| Pembelajaran federatif agnostik [[6]](#ref-6) dan alokasi adil [[24]](#ref-24) | Siapa yang menerima manfaat? | Mengukur perubahan terhadap acuan masing-masing peserta dan risiko setidaknya satu peserta dirugikan |
-| Informasi berulang [[5]](#ref-5) dan penilaian mitra [[37]](#ref-37), [[38]](#ref-38) | Apakah laporan layak digunakan? | Membandingkan keandalan sumber dengan manfaat perubahan tindakan pada penerima |
-| Respons berbasis biaya [[49]](#ref-49) dan ketergantungan layanan [[50]](#ref-50) | Apa konsekuensi salah intervensi? | Menguji seluruh penempatan biaya pada empat penerima dengan skor yang dipertahankan |
+| Lee dkk. [[2]](#ref-2) | Biaya kerusakan dan respons | Kami menambahkan batas durasi gangguan dan beban puncak yang diperiksa terpisah dari biaya |
+| Luedtke dan Ahmed [[67]](#ref-67) | Optimasi dengan kendala probabilistik | Kami mencari cakupan maksimum pada kisi kebijakan dan memeriksa kandidat terpilih |
+| Bates dkk. [[69]](#ref-69), Angelopoulos dkk. [[70]](#ref-70) | Risiko prediksi dan pemilihan parameter | Risiko operasional dihitung dari seluruh rangkaian keputusan yang berbagi antrean |
+| Mozannar dan Sontag [[3]](#ref-3), Saketos dkk. [[71]](#ref-71) | Pengalihan ke ahli dan keterbatasan kapasitas | Kami membandingkan pemantauan, pembatasan dan tinjauan melalui konsekuensi ketiga keputusan |
+| Liang dkk. [[39]](#ref-39), Mohajerin Esfahani dan Kuhn [[72]](#ref-72) | Pergeseran distribusi dan optimasi robust | Kami memisahkan transfer kebijakan, kalibrasi target dan pemilihan ulang ambang |
+| Rieger dkk. [[64]](#ref-64) | Klasifikasi dan prioritas peringatan | Kami mengukur perubahan beban dan kerugian setelah fusi skor pada panel yang sama |
+| Mehmood dkk. [[73]](#ref-73) | Pengawasan kewenangan saat operasi | Kelayakan dalam simulasi belum membuktikan keamanan mekanisme pengalihan saat operasi |
 
-Tabel ini menunjukkan hubungan dengan penelitian terdahulu. Kontribusi yang kami uji adalah pengendalian pengaruh bukti pada tindakan setelah federasi, dengan acuan biaya dan risiko untuk masing-masing penerima.
+Celah yang kami teliti adalah bagaimana menentukan dan memeriksa batas kewenangan ketika biaya respons, durasi gangguan dan permintaan tinjauan harus memenuhi batas secara bersamaan. Kontribusi metodologis terletak pada integrasi ukuran tersebut dan pemisahan tahap pencarian, pemeriksaan dan transfer.
 
-### 2.7 Risk Control after Policy Selection
+## 3. Proposed Framework
 
-Himpunan prediksi dengan pengendalian risiko [[66]](#ref-66) dan *Learn then Test* [[67]](#ref-67) memotivasi pemisahan antara pencarian parameter dan pemeriksaan risiko. Dalam studi ini, kejadian yang diuji adalah kerugian berlebih pada sedikitnya satu penerima dalam satu rangkaian. Kami menggunakan batas binomial Clopper–Pearson [[65]](#ref-65) setelah satu kebijakan dibekukan. Estimasi pada distribusi empiris berbeda cakupannya dari optimasi robust atas himpunan distribusi [[68]](#ref-68). Kami mengukur kegagalan transfer dan tidak mengasumsikan bahwa setiap jaringan baru berada dalam suatu wilayah distribusi yang telah dijamin.
+### 3.1 Problem Formulation
 
-## 3. Methods
+Untuk kejadian $x_i$, mesin kebijakan $\pi$ memilih $a_i$ dari pemantauan $M$, tindakan sementara $A$, atau tinjauan analis $R$. Masukannya meliputi probabilitas serangan terkalibrasi $p_i$, ketidakpastian $u_i$, bobot dampak serangan $v_i^{\rm attack}$ dan gangguan $v_i^{\rm service}$. Kualitas bukti $e_i$ merupakan masukan yang direncanakan untuk uji penalaran. Label $y_i$ hanya digunakan untuk pelatihan, kalibrasi, dan penilaian hasil, kecuali pada pembanding ideal.
 
-### 3.1 Research Questions and Estimands
+**Table 2. Research questions and estimands**
 
-Unit keputusan adalah satu aliran. Unit pelaporan adalah organisasi simulasi. Setiap organisasi menghadapi aliran, label evaluasi, biaya dan durasi potensial yang sama pada semua kondisi. Kami mengubah detektor dan akses bukti secara terpisah.
-
-**Table 1. Research questions and paired outcomes**
-
-| RQ | Pertanyaan | Ukuran utama |
+| RQ | Pertanyaan | Ukuran |
 |---|---|---|
-| RQ1 | Bagaimana pelatihan federatif berinteraksi dengan pertukaran bukti historis? | Efek utama dan interaksi pada kondisi faktorial |
-| RQ2 | Apakah seleksi berdasarkan manfaat lokal mengurangi kerugian dibandingkan fusi langsung dan detektor saja? | Selisih berpasangan pada dua pembanding, termasuk pemeriksaan atas salinan dan resolusi skor |
-| RQ3 | Seberapa sering bukti boleh mengubah tindakan dalam batas risiko penerima? | Frekuensi perubahan, peluang kerugian terburuk, risiko ekor dan frekuensi kembali ke detektor |
-| RQ4 | Bagaimana kolaborasi mengubah konsekuensi mitigasi dalam simulasi? | Intervensi keliru, serangan terlewat, menit gangguan dan episode belum pulih |
-| RQ5 | Apakah hasil bertahan ketika biaya, model dan domain berubah? | Permutasi biaya, pembanding nonlinear, transfer beku dan federasi dua dataset |
+| RQ1 | Berapa cakupan otomatis maksimum yang memenuhi tiga kendala? | Batas empiris dan cakupan tindakan aktif per keluarga kebijakan |
+| RQ2 | Pada panel terpilih, bagaimana fusi selektif skor LLM mengubah kerugian, gangguan dan jumlah tinjauan pada aturan ambiguitas dan antrean dengan ambang tetap? | Selisih berpasangan B3−B4 dan B10−B9 dalam kerugian per 1.000 aliran, menit-aliran dan permintaan tinjauan per panel |
+| RQ3 | Bagaimana ketidakpastian, mutu bukti dan ketersediaan analis memengaruhi keputusan? | Kesalahan tindakan, waktu tunggu dan selisih kerugian berpasangan |
+| RQ4 | Apakah kebijakan terpilih tetap layak ketika dipindahkan ke jaringan lain dan apakah pencarian ulang menemukan kandidat layak? | Pelanggaran setelah transfer dan jumlah kandidat yang lolos pencarian pada satu hari CIC |
 
-### 3.2 Separating Model Updates from Partner Evidence
+### 3.2 System Architecture
 
-Kami memisahkan dua jalur informasi. Pada jalur pelatihan, empat klien memulai regresi logistik dengan parameter nol. Model lokal menjalani 90 langkah gradien pada seluruh data latih klien. Untuk model federatif, setiap putaran terdiri dari tiga langkah lokal diikuti FedAvg [[1]](#ref-1) berbobot jumlah baris latih. Setelah 30 putaran, masing-masing klien memetakan logit lokal dan logit federatif ke probabilitas melalui dua regresi logistik terpisah pada data kalibrasi lokal dengan kekuatan regularisasi $L_2$ terbalik $\lambda_{\text{cal}}=1$ (menghindari tumpang tindih notasi dengan cakupan $\mathcal{C}(\pi)$). Kedua jalur pelatihan memakai laju belajar 0,6 dan penalti gradien $0{,}001w$ untuk seluruh parameter, termasuk intersep. Perbandingan ini menyamakan jumlah langkah per peserta. Model federatif memperoleh informasi dari lebih banyak peserta.
+Detektor mengirim skor ke kalibrator. Modul bukti menyandingkan fitur aliran dengan informasi aset dan, bila tersedia, atribusi SHAP serta intelijen ancaman. LLM dapat memberikan rekomendasi. Mesin kebijakan memeriksa izin tindakan, memilih respons dan mengirim kasus yang perlu ditinjau ke antrean. Jika LLM tidak tersedia, mesin menggunakan kebijakan numerik. Hanya simulator yang menerapkan konsekuensi tindakan. Pengukuran pemulihan pada layanan nyata memerlukan pengujian terpisah.
 
-Pada jalur bukti, setiap mitra membentuk katalog dari bagian riwayat yang terpisah menggunakan **detektor lokal yang sama pada seluruh kondisi**. Untuk suatu aliran, kunci pencarian terdiri dari kelompok jumlah paket maju dan balik, masing-masing $\min(7,\lfloor\log_2(1+n)\rfloor)$, serta kelompok durasi dengan batas 100, 10.000 dan 1.000.000 mikrodetik. Terdapat 256 kemungkinan kunci. Sumber hanya mengirim ringkasan jika sedikitnya lima aliran riwayat cocok. Penerima tidak menggunakan katalognya sendiri. Kecocokan menunjukkan kemiripan statistik. Dua aliran dengan kunci sama belum tentu terkait dengan insiden yang sama.
+### 3.3 Calibrated Intrusion Detection
 
-**Table 2. Logical contents of a historical partner report**
+Untuk simulasi lintas dataset, kami melatih XGBoost baru dengan tiga fitur yang tersedia pada kedua sumber. Regresi isotonik memetakan skor mentah ke $p_i$ pada sampel kalibrasi terpisah. Kami mengevaluasi skor ini dengan Brier, log-loss dan *expected calibration error* (ECE) menggunakan sepuluh interval sama lebar. Analisis panel menggunakan model terdahulu dengan fitur yang lebih luas dan skor mentah.
 
-| Atribut | Asal dan fungsi |
-|---|---|
-| Sumber dan kunci | Pasangan identitas klien dan kelompok fitur pada satu versi katalog menjadi pengenal asal |
-| Skor $s_j$ | Rerata probabilitas lokal pada riwayat dengan kunci yang sama |
-| Dukungan $n_j$ | Jumlah aliran riwayat yang membentuk skor |
-| Keandalan $r_j$ | Fungsi skor Brier sumber pada seluruh bagian riwayat berlabel |
-| Usia $a_j$ | Usia sintetis seragam 0–48 jam, dibangkitkan per permintaan dan sumber |
+Studi awal menggunakan UNSW-NB15 [[54]](#ref-54). Dalam salinan lokal, berkas bernama *testing-set* berisi 175.341 aliran yang digunakan untuk pelatihan dan validasi internal, sedangkan berkas bernama *training-set* berisi 82.332 aliran evaluasi. Pembagian mengikuti isi berkas tersebut dan perlu dicocokkan dengan distribusi sumber sebelum replikasi eksternal. Kami menggunakan skor XGBoost tersimpan dari satu pelatihan dengan benih acak 42.
 
-Label uji tidak dipakai untuk membentuk laporan atau memilih penerima. Riwayat berlabel diasumsikan tersedia sebelum keputusan. Istilah riwayat mengacu pada peran partisi dalam simulasi. Urutan kalender antarsampel tidak diketahui. Sistem menyimulasikan pertukaran ringkasan di satu komputer dan tidak mengukur lalu lintas jaringan aktual.
+Sidik SHA-256 salinan lokal UNSW_NB15_testing-set.csv adalah `bec7dd5ec88dc2a0ccc7a07879d338395ed7421750f675fd0339e07dfe0648fa` dan UNSW_NB15_training-set.csv adalah `734fe6642edf758f7c94d7d9149426b49d202fe8e7bf0bef47392489c3c0a559`. Nilai ini mengidentifikasi berkas yang digunakan. Kecocokannya dengan arsip penerbit belum diverifikasi.
 
-### 3.3 Evidence Fusion and Local Authority
+Untuk evaluasi LLM, kami mengambil 100 aliran normal dan 100 serangan dengan skor XGBoost antara 0,45 dan 0,90, ditambah 40 aliran normal berskor di bawah 0,10 dan 126 serangan berskor di atas 0,90. Panel ini terdiri atas 366 aliran unik yang dipasangkan dengan data evaluasi melalui indeks baris. Label acuan digunakan dalam pengambilan sampel berstrata dan evaluasi. Proporsi kelas pada panel ini tidak mewakili prevalensi trafik operasional.
 
-Untuk himpunan asal unik $J$ yang tersedia, probabilitas lokal atau federatif $p$ digabungkan dengan ringkasan mitra menjadi $\tilde p$.
+### 3.4 LLM Score Fusion
 
-$$
-r_j=\max(0{,}05,1-4\,\mathrm{Brier}_j),\quad
-w_j=r_j\exp(-a_j/24)\min(1,n_j/50),\quad
-\tilde p=\frac{p+\sum_{j\in J}w_js_j}{1+\sum_{j\in J}w_j}.
-$$
+Untuk kasus terpilih, kami menggunakan rata-rata skor XGBoost dan skor serangan LLM tersimpan. Untuk kasus lain, skor tetap berasal dari XGBoost. Aturan pemilihan dan kalibrasi dijelaskan pada Bagian 4.4. Analisis tambahan tentang pemeringkatan serta penilaian taktik tersedia di Lampiran B.
 
-Bila tidak ada mitra yang cocok, $\tilde p=p$. Konstanta pembobotan merupakan asumsi skenario. Dukungan sampel mengurangi bobot kelompok kecil, tetapi tidak menjamin kecocokan konteks. Keragaman pendapat mitra juga tidak menjamin independensi pengamatan.
+### 3.5 Operational Loss Model
 
-Kebijakan lokal membandingkan dua tindakan sintetis. Untuk probabilitas $z$, biaya harapan pemantauan adalah $5z$ dan biaya intervensi sementara adalah $0{,}5z+2{,}2c_i(1-z)$. Koefisien $c_i$ mengukur biaya relatif gangguan pada organisasi $i$. Sistem mengintervensi hanya jika biaya kedua lebih rendah. Menyamakan kedua biaya harapan memberikan $5z = 0{,}5z + 2{,}2c_i(1-z) \Rightarrow 4{,}5z = 2{,}2c_i(1-z)$, sehingga ambang keputusan dan perubahan skor memenuhi
+Untuk tindakan otomatis yang diizinkan $\mathcal A_i\subseteq\{M,A\}$, kami menghitung
 
 $$
-\tau_i=\frac{2{,}2c_i}{4{,}5+2{,}2c_i},\qquad
-\tilde p-\tau_i=\frac{p-\tau_i+\sum_j w_j(s_j-\tau_i)}{1+\sum_j w_j}.
+EL_i(a)=\sum_{y=0}^1 P(y\mid x_i)\,\ell(a,y,v_i),\qquad
+a_i^{\rm auto}\in\arg\min_{a\in\mathcal A_i} EL_i(a).
 $$
 
-Persamaan ini menunjukkan kapan laporan dapat mengubah tindakan. Bila $p\leq\tau_i$, jumlah dukungan berbobot di atas ambang harus melebihi $\tau_i-p$ untuk memicu intervensi. Menghitung salinan berulang dapat melampaui selisih tersebut tanpa tambahan pengamatan. Penghapusan salinan menghilangkan penggandaan bobot tetapi tidak memperbaiki kesalahan laporan asal.
-
-### 3.4 Loss and Recovery Model
-
-Untuk label serangan $y$ dan keputusan intervensi $u$, keduanya biner, kerugian terealisasi dan durasi gangguan potensial diberikan oleh
+Kami menetapkan $v_i=1$ dan mengizinkan kedua tindakan otomatis. Misalkan $c$ adalah biaya per menit gangguan layanan, dengan nilai dasar 2 unit. Jika sistem membatasi aliran sah, durasi gangguan potensial $d_i$ adalah satu menit dengan probabilitas 0,95 atau tiga menit dengan probabilitas 0,05. Sistem hanya mengetahui rata-rata $\mathbb E[d_i]=1{,}1$ saat memilih tindakan. Simulator menggunakan realisasi $d_i$ saat menghitung biaya. Serangan yang dipantau menimbulkan kerugian 5 unit, sedangkan tindakan terhadap serangan menyisakan 0,5 unit. Pemantauan aliran sah tidak menimbulkan biaya.
 
 $$
-\ell=5y(1-u)+0{,}5yu+2c_i T_R(1-y)u,\qquad
-D=T_R(1-y)u+T_M y(1-u).
+EL_i(M)=5p_i,\qquad EL_i(A)=0{,}5p_i+1{,}1c(1-p_i).
 $$
 
-Pada intervensi keliru, layanan pulih setelah pembatalan dengan $T_R=1$ menit pada probabilitas 0,95 atau 3 menit pada probabilitas 0,05. Nilai harapan $2c_iT_R$ adalah $2{,}2c_i$. Serangan yang terlewat menyebabkan pemulihan $T_M$ selama 5 atau 15 menit dengan probabilitas 0,8 dan 0,2. Intervensi tepat menyisakan kerugian 0,5 tanpa gangguan layanan. Setiap aliran membentuk satu episode terpisah. Kami menjumlahkan $\min(D,10)$ dan menghitung episode $D>10$ per 1.000 aliran. Angka pertama merupakan menit-episode terakumulasi, sehingga tidak dapat dibaca sebagai waktu henti satu layanan bersama.
-
-Model ini mempunyai konsekuensi yang dapat diperiksa. Misalkan $\Delta FP$ dan $\Delta FN$ menyatakan penurunan jumlah intervensi keliru dan serangan terlewat per 1.000 aliran terhadap acuan. Dengan prevalensi yang sama, manfaat biaya harapan adalah $2{,}2c_i\Delta FP+4{,}5\Delta FN$, sedangkan pengurangan menit gangguan harapan adalah $1{,}1\Delta FP+6\Delta FN$. Kedua ukuran dapat berbeda tanda ketika kebijakan menukar satu jenis kesalahan dengan yang lain. Frekuensi episode belum pulih bergantung langsung pada asumsi ekor $T_M$. Karena itu kami juga mengubah durasi dalam analisis sensitivitas.
-
-### 3.5 Recipient-Aware Risk-Constrained Evidence Fusion
-
-F1 menentukan keputusan tanpa laporan setelah federasi. F3 menggabungkan laporan menurut persamaan Bagian 3.3. Kami menyebut aturan penyaringan berikut *RACE-Fusion* sebagai nama kerja. Tujuannya adalah menerima perubahan tindakan hanya bila arah perubahan itu memiliki dukungan empiris pada penerima. Unit penilaiannya adalah kelompok perubahan, sehingga estimasi ini tidak menjamin manfaat untuk satu aliran tertentu.
-
-Misalkan $u_1$ dan $u_3$ menyatakan keputusan biner F1 dan F3. Kami menggunakan label historis penerima untuk menghitung penghematan harapan akibat perubahan tindakan dengan mengintegrasikan durasi pembatalan.
+Tindakan aktif memiliki biaya harapan lebih rendah bila $p_i>\theta(c)$, dengan
 
 $$
-g=(u_3-u_1)\,[4{,}5y-2{,}2c_i(1-y)].
+\theta(c)=\frac{1{,}1c}{4{,}5+1{,}1c}.
 $$
 
-Pada kasus yang mengubah tindakan, kami membentuk empat kelompok dari dua arah perubahan dan dua jarak probabilitas F1 dari ambang penerima, yaitu $|p-\tau_i|\leq 0{,}10$ atau lebih jauh. Untuk satu kelompok berisi $n$ baris dan $G$ klaster sidik aliran (*flow fingerprint*) berbeda yang diindeks oleh $h\in\{1,\dots,G\}$, kami menghitung batas bawah pendekatan normal satu sisi 95% (kuantil $z_{0{,}95}=1{,}645$) dengan galat baku berkelompok (*cluster-robust standard error*).
+Pada tarif dasar, $\theta(2)\approx0{,}328$. Jika biaya harapan sama, sistem memantau. Aturan ini memilih tindakan otomatis dengan kerugian langsung terendah. Pemilihan kebijakan pada Bagian 3.7 memperhitungkan pula dampak keputusan terhadap antrean dan layanan.
+
+### 3.6 Uncertainty-Aware Decision Deferral
+
+Dengan $u_i=1-|2p_i-1|$, ambang $\tau$ mengatur pengalihan keputusan. Kebijakan B4 pada tarif $c$ adalah
 
 $$
-b=\bar g-1{,}645\sqrt{\frac{G}{G-1}\frac{\sum_{h=1}^{G}[\sum_{r\in h}(g_r-\bar g)]^2}{n^2}} .
+\pi_{\tau,c}(x_i)=
+\begin{cases}
+R & u_i>\tau,\\
+A & u_i\le\tau\ \text{dan}\ p_i>\theta(c),\\
+M & u_i\le\tau\ \text{dan}\ p_i\le\theta(c).
+\end{cases}
 $$
 
-Kebijakan $G_m$ mengikuti F3 hanya jika kelompok mempunyai sedikitnya 20 sidik dan $b>m$. Selain itu keputusan mengikuti F1. Pada eksperimen inti kami menggunakan $m=0$ dan $0{,}5$ unit per perubahan, lalu memperluasnya dalam kisi diskret $m\in\{-0{,}25,0,0{,}25,0{,}5,1{,}0,1{,}5,2{,}0\}$ serta penskalaan bobot fusi $\lambda\in\{0,0{,}1,0{,}25,0{,}5,0{,}75,1\}$ dengan $\tilde p_\lambda=(p+\lambda\sum_j w_j s_j)/(1+\lambda\sum_j w_j)$. Untuk menguji perlindungan terhadap pergeseran domain tanpa label uji, kami juga mengevaluasi pelindung pergeseran tanpa label (*label-free OOD guard*, $G_{0,\text{OOD}}$): untuk tiap penerima, kami membangun histogram referensi skor F1 (10 interval) dan kunci katalog (256 kunci) pada paruh pertama riwayat validasi, lalu mengukur divergensi Jensen–Shannon (JSD) lintas-belahan (*cross-split*) serta tingkat cakupan katalog pada 200 sampel paruh kedua berisi 1.000 aliran, dan menetapkan ambang abstensi pada $1{,}25\times$ kuantil ke-99 JSD dan kuantil ke-1 cakupan dikurangi 0,05. Bila suatu gelombang uji melampaui ambang tersebut, $G_{0,\text{OOD}}$ secara otomatis kembali ke F1 tanpa membaca label uji.
+Analis simulasi memproses kasus sesuai urutan kedatangan tanpa kesalahan klasifikasi. Jika kasus tiba pada menit $z_i$ dan analis pertama yang tersedia bebas pada menit $f$, pemeriksaan selesai pada menit $\max(z_i,f)+1$. Waktu hingga selesai adalah $t_i=\max(0,f-z_i)+1$. Waktu ketersediaan analis tersebut diperbarui setelah penugasan. Seluruh analis tersedia pada awal simulasi dan antrean diproses hingga kosong.
 
-**Algorithm 1. Recipient-level evidence decision**
-
-```text
-Fit phase
-  For each historical recipient flow, compare F1 and F3 actions
-  Group changed actions by direction and distance to the cost threshold
-  Estimate b for groups with at least 20 fingerprints
-  Freeze group bounds, source weights and the distribution reference
-Decision phase
-  Estimate the shift multiplier from unlabeled recipient scores
-  For each flow, retrieve distinct eligible source summaries
-  If no summary is available, return the F1 action
-  Fuse scores with the multiplier and compute the candidate action
-  If the action is unchanged, retain the F1 action
-  If the group lacks support or b <= m, retain the F1 action
-  Otherwise return the candidate action
-```
-
-Pada varian adaptif kelompok latih tetap dibentuk dari F3 tanpa pelemahan. Saat pengujian, gerbang menilai arah dan jarak perubahan setelah bobot dilemahkan. Manfaat kelompok historis dapat berubah ketika komposisi kasus yang lolos berubah.
-
-### 3.6 Collaboration Safety Boundary
-
-Pada satu ulangan berisi 1.000 aliran per organisasi, manfaat penerima $B_i(\pi)$ adalah kerugian F1 dikurangi kerugian kebijakan $\pi$ pada aliran dan durasi yang sama. Kami menghitung $\bar B=K^{-1}\sum_i B_i$, $B_{\min}=\min_i B_i$ dan kerugian penerima terburuk $H=-B_{\min}$, dengan $K=4$. Nilai $H$ dapat negatif jika seluruh penerima memperoleh manfaat. Risiko pelampauan adalah $\Pr(H>\epsilon)$. CVaR empiris 95% dihitung sebagai rata-rata sepuluh nilai $H$ tertinggi dari 200 ulangan.
-
-Ukuran pengaruh bukti $\mathcal{C}(\pi)$ adalah rerata antarorganisasi dari proporsi tindakan yang berbeda dari F1. Ukuran ini tidak menghitung laporan yang hanya mengubah probabilitas. Kami mendefinisikan batas empiris pada ruang kebijakan $\Pi$ (himpunan dasar $\{F1,F3,G_0,G_{0{,}5}\}$ dan himpunan perluasan $\Pi_{\text{ext}}$ yang mencakup sapuan $\lambda$ serta margin $m$) sebagai
+Dengan $y_i=1$ untuk serangan dan 0 untuk aliran normal, biaya yang terealisasi adalah
 
 $$
-\widehat{\mathcal{C}}^*(\epsilon,\alpha)=\max_{\pi\in\Pi}\{\widehat{\mathcal{C}}(\pi):
-  \widehat{\bar B}(\pi)\geq 0,\ U_{0{,}95}(k_\pi,200)\leq\alpha\}.
+\ell_i=
+\begin{cases}
+5y_i & a_i=M,\\
+0{,}5y_i+c\,d_i(1-y_i) & a_i=A,\\
+0{,}1+y_i\min(5,\ 0{,}5+0{,}2t_i) & a_i=R.
+\end{cases}
 $$
 
-Di sini $k_\pi$ menghitung ulangan dengan sedikitnya satu penerima melampaui toleransi dan $U$ adalah batas atas Clopper–Pearson satu sisi, kuantil 0,95 dari Beta$(k+1,200-k)$ untuk $k<200$, atau satu untuk $k=200$. Kami memilih cakupan terbesar lalu manfaat rata-rata tertinggi bila seri. Toleransi $\epsilon$ bernilai 0, 10, 25 atau 50 unit per 1.000 aliran dan $\alpha=0{,}05$. Semua nilai adalah asumsi skenario. F1 memberi titik acuan nol. Kebijakan yang tidak pernah mengubah tindakan tidak dihitung sebagai keberhasilan kolaborasi aktif.
+Biaya pemeriksaan adalah 0,1 unit per kasus. Selama tinjauan, kerugian serangan bertambah 0,2 unit per menit hingga total kerugian serangan mencapai 5 unit. Asumsi analis sempurna menguntungkan kebijakan yang sering mengalihkan kasus.
 
-### 3.7 Independent Certification of a Frozen Candidate
+### 3.7 Risk-Constrained Autonomy Optimization
 
-Batas pada Bagian 3.6 adalah hasil pencarian. Untuk memeriksa pengaruh pemilihan beberapa kandidat, kami menambahkan tahap sertifikasi pada sidik yang terpisah. Untuk setiap partisi dan toleransi, kami memilih satu kandidat pada validasi, membekukannya, kemudian menguji kandidat tersebut sekali. Jika gagal, sistem kembali ke F1 tanpa mencoba kandidat berikutnya pada data sertifikasi.
-
-Untuk $N$ rangkaian, kami mensyaratkan $U_{0{,}975}(k,N)\leq\alpha$ dan batas bawah manfaat $L\geq0$. Misalkan $d_i$ adalah penghematan per aliran dalam kumpulan empiris penerima $i$, dengan varians populasi empiris $v_i$. Setiap rangkaian mengambil 1.000 aliran per penerima secara independen dengan pengembalian. Dengan durasi melekat pada baris dan pengacakan antarorganisasi independen, varians rerata manfaat satu rangkaian adalah $V=1000\sum_i v_i/K^2$. Dari ketaksamaan Cantelli satu sisi diperoleh
+Dalam simulasi setiap aliran memerlukan satu keputusan. Pengelompokan beberapa aliran per insiden memerlukan pengenal sesi yang dapat diverifikasi. Semua kebijakan dievaluasi pada penyebut yang sama. Dari $N$ kejadian, $N_M$ berakhir dengan keputusan pemantauan otomatis dan $N_A$ dengan tindakan aktif otomatis. Kasus yang dialihkan atau belum selesai tetap masuk penyebut. Cakupan keputusan otomatis dan cakupan tindakan aktif masing-masing adalah
 
 $$
-L=\frac{1}{N}\sum_{r=1}^N\bar B_r-\sqrt{39V/N},\qquad
-\Pr(L>\mathbb E[\bar B])\leq 1/40.
+C(\pi)=\frac{N_M+N_A}{N}, \qquad C_A(\pi)=\frac{N_A}{N}.
 $$
 
-Dengan membagi galat 5% menjadi 2,5% untuk setiap syarat, batas gabungan peluang salah sertifikasi paling tinggi 5% untuk satu kandidat tetap, bersyarat pada kumpulan empiris dan model simulator. Varians dihitung persis dari frekuensi nilai $d_i$ pada kumpulan tersebut. Batas ini tidak mencakup ketidakpastian pengambilan sampel jaringan, seleksi ulang berdasarkan hasil akhir atau seluruh tabel sensitivitas sekaligus. CVaR melaporkan besarnya kerugian ekor. Kelulusan risiko ditentukan oleh peluang melampaui toleransi, sehingga CVaR di atas toleransi saja tidak membuktikan kegagalan.
+Kedua nilai dilaporkan bersama. Kebijakan yang selalu memantau dapat mencapai cakupan keputusan penuh meskipun tidak pernah melakukan mitigasi. Karena itu, pemantauan tanpa intervensi menjadi pembanding eksplisit. Kerugian dari ancaman yang tidak ditangani tetap diperhitungkan.
 
-## 4. Experimental Design
+Untuk $F=N$ aliran, misalkan $b_i^{R}=1$ jika analis memutuskan pembatasan setelah tinjauan. Indikator $g_i$ mencatat pembatasan aliran sah oleh sistem maupun analis. Kerugian dan durasi dihitung sebagai
 
-### 4.1 Data, Grouped Splits and Transfer
+$$
+\begin{aligned}
+g_i&=(1-y_i)\left(\mathbf 1\{a_i=A\}+\mathbf 1\{a_i=R\}b_i^{R}\right),\\
+D(\pi)&=\sum_{i=1}^{F}g_i d_i,\qquad
+L(\pi)=\frac{1000}{F}\sum_{i=1}^{F}\ell_i.
+\end{aligned}
+$$
 
-Kami menggabungkan kedua berkas lokal UNSW-NB15 [[60]](#ref-60) menjadi 257.673 baris untuk membangun partisi baru. Hasilnya tidak sebanding langsung dengan pengujian pada pembagian resmi. Sidik aliran menggunakan durasi yang dibulatkan ke mikrodetik, jumlah paket maju dan balik, serta byte maju dan balik. Dalam setiap pengulangan, seluruh baris dengan sidik sama mendapat satu peran melalui pengacakan kelompok dengan peluang 55% latih, 15% kalibrasi, 10% riwayat dan 20% uji. Pemisahan ini tidak menjamin independensi sesi.
+$D$ menyatakan *cumulative flow-disruption minutes* (menit-aliran). Seratus aliran yang dibatasi bersamaan selama satu menit menyumbang 100 menit-aliran, meskipun gangguan pada satu layanan mungkin hanya berlangsung satu menit. Untuk menghitung waktu henti layanan, interval ketidaktersediaan yang tumpang tindih perlu digabung per layanan. Jumlah permintaan sah yang gagal memerlukan catatan permintaan dan hasilnya. Kedua ukuran tersebut tidak tersedia dalam data aliran.
 
-Dari lima nilai $x$ tersebut, kami menghitung $z=\log(1+x)$ dibagi berturut-turut dengan 15, 4, 4, 9 dan 9. Masukan model terdiri dari intersep, lima nilai $z$, kuadratnya, lima indikator nilai nol, serta selisih maju–balik bagi paket dan byte. Transformasi tetap tidak memerlukan statistik uji.
+Dalam skenario dasar, biaya gangguan dan pemeriksaan per 1.000 aliran masing-masing adalah $1000cD/F$ dan $1000(0{,}1N_R)/F$, dengan $N_R$ jumlah tinjauan. Untuk layanan dengan bobot berbeda, biaya gangguan menggunakan $\sum_i v_i^{\rm service}g_i d_i$ sebagai pengganti $D$ di dalam kerugian. Kendala durasi tetap menggunakan $D$ tanpa pembobotan.
 
-Untuk menciptakan heterogenitas, kami membagi durasi ternormalisasi pada 0,2, 0,55 dan 0,9. Setiap baris masuk organisasi Org-1, Org-2, Org-3 atau Org-4 sesuai kelompok durasinya dengan peluang 0,6. Selebihnya dialokasikan secara seragam kepada empat organisasi. Kontrol acak memakai alokasi seragam penuh. Profil utama menetapkan $c_i$ sebesar 0,5, 1, 2 dan 4 untuk Org-1 hingga Org-4. Kontrol biaya menyamakan semuanya menjadi 1.
+Untuk setiap keluarga $m$, kami mengevaluasi himpunan kandidat berhingga $\Pi_m$ pada data pemilihan $v$. Kebijakan tetap memiliki satu kandidat. B7 menggunakan label acuan sehingga hanya berfungsi sebagai pembanding ideal. Kami menyatakan $C$ dan $C_A$ sebagai proporsi dalam persamaan dan persen dalam tabel.
 
-Uji transfer utama menggunakan CSE-CIC-IDS2018 satu hari (14 Februari 2018). Setelah mengecualikan durasi negatif dan sidik yang juga terdapat pada UNSW, tersisa 1.048.567 baris. Karena satu hari tersebut didominasi serangan *brute-force*, kami menambahkan korpus **transfer multi-hari CSE-CIC-IDS2018** (`cic2018_test.csv.gz`) berisi 81.067 baris setelah penghapusan tumpang tindih sidik UNSW, yang mencakup trafik jinak (39.600) dan 13 kategori serangan dalam empat famili: *DoS/DDoS* (18.391), *Infiltration/Web* (10.206), *BruteForce* (7.920) dan *Bot* (4.950). Pada kedua korpus transfer, kami mengambil 10.000 baris tanpa pengembalian per penerima dan benih. Sampel antarorganisasi dapat tumpang tindih. Detektor, kalibrator dan katalog tetap berasal dari UNSW. Uji ini menilai kemampuan transfer lintas jaringan dengan skema lima fitur yang diselaraskan, tanpa menganggap pencatat jaringan identik [[61]](#ref-61), [[62]](#ref-62).
+Misalkan $S$ adalah himpunan benih simulasi, $n=|S|$, dan $d$ menyatakan bagian data. Untuk kandidat $\pi$ dan benih $s$, simulator menghasilkan $C_{d,s}$, $C_{A,d,s}$, $L_{d,s}$, $D_{d,s}$ dan $H_{d,s}$. Jika $\mathcal R_{d,s}$ adalah himpunan kasus yang dialihkan dan $z_i$ adalah waktu kedatangan dalam menit, beban puncak dihitung sebagai
 
-Dua salinan lokal UNSW_NB15_testing-set.csv dan UNSW_NB15_training-set.csv memuat masing-masing 175.341 dan 82.332 baris. Berkas Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv menyediakan timestamp. Berkas gabungan cic2018_test.csv.gz merupakan turunan lokal dengan kolom label dan kategori serangan, tanpa tanggal, pengenal sesi atau identitas jaringan. Identitas berkas direkam melalui SHA-256 dalam audit.json. Asal setiap baris gabungan dan irisan antarberkas CIC belum dapat direkonstruksi. Hasil CIC gabungan tidak menjadi replikasi temporal independen.
+$$
+H_{d,s}(\pi)=\max_h\sum_{i\in\mathcal R_{d,s}(\pi)}
+\mathbf 1\{h-60<z_i\le h\}.
+$$
 
-### 4.2 Factorial Design and Controls
+Kami mengevaluasi $h$ pada setiap waktu permintaan dan menetapkan $H=0$ bila tidak ada permintaan. Untuk $n$ ulangan, $b_k$ menyatakan toleransi ukuran $k$. Cakupan rata-rata dan frekuensi pelanggaran gabungan adalah
 
-**Table 3. Frozen policies and evidence controls**
+$$
+\bar C_d(\pi)=\frac{1}{n}\sum_{s\in S} C_{d,s}(\pi),\qquad
+J_d(\pi)=\frac{1}{n}\sum_{s\in S}\mathbf 1\{\exists k\in\{L,D,H\}: k_{d,s}(\pi)>b_k\}.
+$$
 
-| Kode | Detektor | Bukti pada waktu keputusan |
+Untuk sumber trafik tetap $d$ dan pengacakan simulator $\omega$, sasaran penelitian adalah
+
+$$
+\max_{\pi\in\Pi_m}\ \mathbb E_\omega[C_{d,\omega}(\pi)]
+\quad\text{dengan}\quad
+\rho_d(\pi)=P_\omega\!\left(\bigcup_{k\in\{L,D,H\}}\{k_{d,\omega}(\pi)>b_k\}\right)\le 0{,}05.
+$$
+
+Kami membandingkan dua penyaring pada tahap pencarian. Untuk satu kandidat yang dibekukan sebelum pemeriksaan, misalkan $r$ dari $n$ ulangan baru melanggar sedikitnya satu batas. Batas atas binomial Clopper–Pearson satu sisi 95% [[68]](#ref-68) adalah $U=F^{-1}_{\mathrm{Beta}(r+1,n-r)}(0{,}95)$ bila $r<n$ dan $U=1$ bila $r=n$. Kami menyatakan kandidat lolos pemeriksaan jika $U\le0{,}05$. Angka 0,05 pada kendala menunjukkan toleransi risiko. Tingkat kepercayaan 95% mengukur ketidakpastian estimasi risiko tersebut.
+
+Untuk penyaring $g\in\{J,U\}$ dan toleransi risiko $\alpha=0{,}05$, kami mendefinisikan himpunan kandidat yang lolos pencarian dan batas empiris pada data pemilihan $v$ sebagai
+
+$$
+\widehat{\mathcal F}_{m,g}(v;b)=\{\pi\in\Pi_m:g_v(\pi)\le\alpha\},\qquad
+C^*_{m,g}(v;b)=\max_{\pi\in\widehat{\mathcal F}_{m,g}(v;b)}\bar C_v(\pi).
+$$
+
+Jika himpunan kosong, batas tidak terdefinisi. Jika ada beberapa pemaksimum, kami mengutamakan kerugian rata-rata terendah, lalu parameter terkecil. Penyaringan berdasarkan $U$ pada banyak kandidat dapat memengaruhi pilihan. Karena itu, kami selalu menghitung ulang $U$ pada benih baru untuk kandidat terpilih. Cakupan pada pemeriksaan adalah kinerja kandidat yang dibekukan, bukan estimasi ulang maksimum pada data pemeriksaan.
+
+### 3.8 Autonomy Boundary Estimation Algorithm
+
+**Algorithm 1. Selection and pointwise risk assessment**
+
+~~~text
+Untuk setiap pasangan detektor dan keluarga kebijakan
+    Evaluasi 101 kandidat pada 200 rangkaian pencarian yang sama
+    Gunakan batas 10 pelanggaran untuk J atau 4 untuk U dari 200 ulangan
+    Bila tidak ada kandidat, laporkan pencarian tanpa solusi dan lanjutkan
+    Pilih cakupan rata-rata tertinggi, lalu kerugian dan parameter terkecil
+    Bekukan kandidat dan jalankan 200 rangkaian pemeriksaan baru
+    Hitung jumlah pelanggaran, batas atas U dan cakupan pemeriksaan
+    Nyatakan lolos jika U tidak melebihi 0,05
+    Laporkan hasil pemeriksaan tanpa mengganti kandidat yang gagal
+    Uji transfer kandidat sebagai diagnosis terpisah tanpa mengubah parameter
+~~~
+
+Kegagalan kandidat terpilih tidak meniadakan kemungkinan adanya kandidat lain yang layak. Batas kepercayaan berlaku per kandidat atau per sel peta dengan asumsi ulangan simulasi independen bersyarat pada data tetap. Kami tidak mengklaim jaminan simultan atas seluruh peta, maksimum populasi, atau jaringan lain.
+
+### 3.9 Incremental Value of LLM Assistance
+
+Untuk setiap pasangan kebijakan dengan dan tanpa fusi skor, kami mempertahankan ambang, urutan aliran dan kondisi simulasi dalam setiap ulangan. Pasangan $(m_+,m_0)$ adalah (B3, B4) untuk ambiguitas dan (B10, B9) untuk antrean. Untuk ukuran $X$ berupa kerugian per 1.000 aliran, menit-aliran gangguan atau jumlah permintaan tinjauan per panel, kami menghitung selisih rata-rata pada $R$ ulangan.
+
+$$
+\widehat{\Delta X}=\frac{1}{R}\sum_{r=1}^{R}\left[X_r(m_+)-X_r(m_0)\right].
+$$
+
+Nilai positif menunjukkan tambahan biaya, gangguan atau tinjauan akibat penggantian skor pada panel yang sama. Pencarian ulang dengan kalibrasi terpisah merupakan analisis eksploratif tambahan. Selisih batas maksimum hanya terdefinisi bila kedua keluarga memiliki kandidat layak.
+
+### 3.10 Queue-Aware Asymmetric Deferral
+
+B9 membandingkan manfaat tinjauan dengan biaya menunggu. Misalkan $a$ adalah peluang analis mengambil keputusan benar untuk masing-masing kelas, $w_i$ waktu hingga analis pertama tersedia, dan $\hat t_i=w_i+1$ estimasi waktu hingga selesai. Bobot $v_i^{\rm attack}$ mengukur dampak serangan dan $v_i^{\rm service}$ mengukur dampak gangguan pada aliran sah. Bagian 3.5–3.6 merupakan kasus khusus dengan kedua bobot bernilai satu. Dengan tarif $c$, biaya harapan adalah
+
+$$
+\begin{aligned}
+M_i &= 5v_i^{\rm attack} p_i,\\
+A_i &= 0{,}5v_i^{\rm attack}p_i+1{,}1c\,v_i^{\rm service}(1-p_i),\\
+T_i &= 0{,}1+p_iv_i^{\rm attack}\left[a\min(5,0{,}5+0{,}2\hat t_i)+5(1-a)\right]\\
+&\quad +1{,}1c\,v_i^{\rm service}(1-p_i)(1-a).
+\end{aligned}
+$$
+
+Sistem mengalihkan kasus jika $\min(M_i,A_i)-T_i>\lambda$. Jika tidak, sistem memilih biaya otomatis terendah dan memantau jika seri. Parameter $\lambda$ adalah penghematan minimum yang disyaratkan untuk menggunakan waktu analis. Nilainya hanya digunakan dalam keputusan. Kerugian yang direalisasikan tetap dihitung dari hasil simulasi. Dengan analis sempurna, antrean kosong, $c=2$ dan kedua bobot satu dan $\lambda=0{,}31$, tinjauan dipilih saat $0{,}41/4{,}3<p_i<1{,}79/2{,}4$. Wilayah ini berubah saat antrean bertambah. Aturan tersebut menggunakan keadaan antrean saat ini dan tidak mengoptimalkan seluruh kedatangan mendatang.
+
+Kerugian serangan dikalikan $v_i^{\rm attack}$, termasuk ketika analis melewatkan serangan sehingga kerugiannya mencapai $5v_i^{\rm attack}$. Kesalahan pada aliran normal menyebabkan gangguan dengan distribusi durasi yang sama seperti kesalahan otomatis. Ketika penilaian benar, biaya ancaman selama tinjauan menggunakan waktu selesai aktual. Setiap tinjauan tetap dikenai biaya 0,1 unit.
+
+### 3.11 Operational Safety Margin and Transfer
+
+Untuk setiap ulangan dengan ketiga toleransi positif, kami menghitung margin relatif terhadap kendala yang paling dekat dengan batas atau paling jauh melampauinya.
+
+$$
+M^{\rm op}_{d,s}(\pi)=100\min_{k\in\{L,D,H\}}\left(1-\frac{k_{d,s}(\pi)}{b_k}\right).
+$$
+
+Margin positif berarti seluruh ukuran berada di bawah batas. Nilai nol berarti satu atau beberapa ukuran tepat pada batas tanpa pelanggaran lain. Nilai negatif menandai pelanggaran gabungan. Kami merangkum margin per ulangan dengan rata-rata dan persentil kelima. Rata-rata positif masih memungkinkan pelanggaran pada sebagian ulangan. Untuk setiap kelompok, kami menghitung persentil kelima dengan interpolasi linear pada posisi $1+0{,}05(n-1)$ setelah mengurutkan margin dari kecil ke besar.
+
+Kami membedakan tiga hasil evaluasi. Pertama, kandidat memenuhi kriteria pemeriksaan jika $U\le\alpha$. Kedua, kandidat yang sebelumnya lolos dapat gagal ketika dipindahkan tanpa perubahan ke lingkungan lain. Ketiga, pencarian ulang di lingkungan tujuan dapat berakhir tanpa kandidat yang lolos pada keluarga dan kisi yang diuji. Hasil ketiga tidak meniadakan kemungkinan solusi di luar ruang pencarian tersebut.
+
+### 3.12 LLM-Assisted and Capacity-Aware Deferral
+
+B10 menerapkan aturan B9 pada skor fusi selektif yang juga digunakan B3. Pada eksperimen ambang tetap, skor ini merupakan masukan keputusan yang belum dikalibrasi ulang. Selisih B10 dan B9 mengukur efek perubahan skor pada pengalihan berbasis antrean, sedangkan selisih B10 dan B3 mengukur efek perubahan aturan pengalihan dengan skor sama.
+
+B11 memperhitungkan permintaan yang sudah diterima. Untuk kasus sebelum keputusan ke-$i$, $Q_i$ menghitung tinjauan yang belum mulai dan $H_i$ menghitung permintaan dalam 60 menit terakhir. Kami menguji aturan berikut.
+
+$$
+\lambda_i=\lambda_0+I_i\left[0{,}1\min(1,Q_i/20)+0{,}1\min(1,H_i/200)\right].
+$$
+
+Indikator $I_i$ bernilai satu hanya jika pemantauan merupakan pilihan otomatis berbiaya terendah, $M_i<1$, dan kedua bobot dampak paling tinggi satu. Dengan demikian tekanan antrean tidak dapat langsung mengubah tinjauan menjadi pembatasan aktif pada kasus yang sama. Ambang tambahan masih dapat meningkatkan risiko serangan yang dibiarkan. Nilai 20 adalah skala normalisasi eksperimental. B11 belum memprediksi kedatangan mendatang atau mengoptimalkan seluruh antrean.
+
+## 4. Experimental Methodology
+
+### 4.1 Data and Validation Protocol
+
+Untuk simulasi, kami mengacak 175.341 indeks UNSW-NB15 dengan benih 42 dan menggunakan 135.341 baris untuk pelatihan, 20.000 untuk kalibrasi dan 20.000 untuk pemilihan kebijakan. Kami menggunakan 82.332 baris dari berkas lainnya untuk pengujian. XGBoost menggunakan 100 pohon, kedalaman maksimum 5 dan laju pembelajaran 0,1. Fitur yang dipadankan ialah durasi dalam detik dan jumlah paket maju serta balik. Pada CSE-CIC-IDS2018 tanggal 14 Februari 2018, kami membagi durasi dalam mikrodetik dengan satu juta dan mengeluarkan lima baris berdurasi negatif. Tersisa 1.048.570 aliran yang mencakup trafik normal dan dua kategori serangan. Padanan fitur ini masih bergantung pada cara masing-masing pencatat membentuk aliran.
+
+Setiap ulangan utama mengambil 10.000 baris tanpa pengembalian dari satu bagian data. Kami menyimulasikan waktu kedatangan seragam selama 600 menit, empat analis dan durasi gangguan potensial yang sama untuk kebijakan berpasangan. Batas skenario adalah 650 unit kerugian per 1.000 aliran, 500 menit-aliran kumulatif dan 200 permintaan dalam satu jam bergulir. Biaya serta waktu layanan bersifat sintetis. Lampiran A memuat eksperimen awal dengan 20 ulangan dan Lampiran B memuat analisis klasifikasi serta pemeringkatan.
+
+**Detektor dan audit data.** D1 menggunakan tiga fitur Bagian 4.1. D2 menambahkan indikator TCP dan UDP, proporsi paket balik terhadap jumlah paket dengan penyebut minimal satu, dan laju paket dengan durasi minimal satu mikrodetik. Pemetaan ini menggunakan nama protokol UNSW serta nomor 6 dan 17 pada CIC. D2 merupakan perluasan terbatas yang menguji kesetaraan fitur turunan. Kami juga menguji bagian UNSW yang vektor fitur detektornya tidak pernah muncul dalam seluruh berkas pengembangan. Kecocokan fitur tidak membuktikan bahwa dua aliran berasal dari sesi yang sama.
+
+**Transfer dan adaptasi.** D3 mengadaptasi sembilan fitur dari pemetaan semantik penelitian terdahulu. Kami menyelaraskan durasi dalam detik, jumlah paket serta byte untuk tiap arah, lalu menghitung ulang dua ukuran byte per paket dan dua laju bit per detik. Penyebut minimal satu paket atau satu mikrodetik. Kami tidak langsung menyamakan laju gabungan kedua arah dengan laju satu arah. Perbedaan definisi byte dan arah pada pencatat sumber tetap mungkin terjadi. Detektor dan kalibrator D3 dilatih hanya pada UNSW dengan pembagian D1. Kami memilih ambang B9 menggunakan penyaring $U$ di sumber.
+
+### 4.2 Response Policies and Uncertainty
+
+**Table 3. Response policies and evaluation status**
+
+| Kode | Aturan keputusan | Status |
 |---|---|---|
-| F0 / F1 | Lokal / federatif | Tanpa mitra |
-| F2 / F3 | Lokal / federatif | Skor mitra berbobot menurut Bagian 3.3 |
-| F4 | Federatif | Setiap asal berbobot satu |
-| F5 / F6 | Federatif | Skor biner pada 0,5 / skor dibulatkan ke kelipatan 1/15 |
-| F7 / F8 | Federatif | Skor mitra pertama diganti $1-s_j$, dihitung sekali / tiga kali dengan bobot asal |
-| F9 | Federatif | Laporan F8 dengan bobot satu per salinan |
-| F10 | Federatif | Seluruh usia ditambah 72 jam |
-| F11 | Federatif | Laporan F7 dengan bobot satu per asal |
+| B0 | Ambang probabilitas 0,5 | Simulasi |
+| B1 | Minimum kerugian harapan | Simulasi |
+| B2 | B1 dengan fusi skor LLM selektif | Panel tersimpan |
+| B3 | B2 dengan pengalihan ke analis | Panel tersimpan |
+| B4 | B1 dengan pengalihan ke analis | Simulasi |
+| B5 | Ambang probabilitas 0,5 dengan pengalihan berdasarkan keyakinan | Simulasi |
+| B6 | Pengalihan berbasis himpunan prediksi konformal | Simulasi |
+| B7 | Oracle yang mengetahui label dan bertindak hanya pada serangan | Acuan ideal simulasi |
+| B8 | Seluruh kasus ditinjau analis | Simulasi |
+| B9 | Pengalihan berdasarkan manfaat tinjauan dan waktu tunggu | Simulasi |
+| B10 | B9 dengan fusi skor selektif | Panel tersimpan |
+| B11 | B9 dengan ambang adaptif dan pembatasan perubahan tindakan | Simulasi |
+| U2 | B1 dengan pengalihan berdasarkan variasi antarmodel | Simulasi |
 
-Mitra pertama mengikuti urutan siklis Org-1→Org-2→Org-3→Org-4→Org-1. Apabila sumber itu tidak memiliki kelompok yang memenuhi syarat, perubahan skornya tidak berdampak. F7 dan F8 menggunakan laporan asal yang sama. F7 memodelkan pengelompokan salinan yang sempurna dengan pengenal tepercaya. Pembanding tambahan selalu memantau atau selalu mengintervensi. Pada F5 dan F6 hanya nilai skor yang berubah. Representasi ideal skor masing-masing memerlukan satu dan empat bit, di luar identitas, dukungan, usia dan keandalan. Kami tidak menyimpulkan penghematan byte paket atau jaminan privasi.
+**Ketidakpastian.** U1 adalah ambiguitas probabilitas B4. U2 memakai dua kali simpangan baku populasi dari lima skor mentah XGBoost. Satu model dilatih pada seluruh bagian pelatihan dan empat model pada sampel bootstrap berukuran sama dengan benih 43–46. Keputusan otomatis U2 tetap memakai probabilitas terkalibrasi model pertama. B6 menggunakan skor konformal $1-\hat p_y$ dari model mentah pertama pada 20.000 aliran kalibrasi. Untuk parameter kesalahan nominal $\epsilon$, ambil statistik urutan $\lceil(n_{\rm cal}+1)(1-\epsilon)\rceil$, dengan nilai batas $-\infty$ dan $+\infty$ untuk indeks 0 dan $n_{\rm cal}+1$. Sertakan kelas dengan skor tidak melebihi batas. Himpunan kosong atau dua kelas dialihkan. Himpunan tunggal memicu tindakan sesuai kelas. Kami menguji pula $\epsilon=0{,}05$ secara tetap. Cakupan label konformal dan cakupan keputusan otomatis diukur terpisah.
 
-### 4.3 Paired Estimation and Distribution of Benefits
+### 4.3 Selection, Verification and Stress Tests
 
-Untuk setiap penerima dan benih, $L_k$ menyatakan rerata kerugian per 1.000 aliran pada F$k$. Tanda positif berarti perbaikan terhadap kondisi pembanding.
+**Pemilihan dan transfer.** Kisi 0 hingga 1 dengan langkah 0,01 digunakan untuk ambang U1, U2, parameter $\epsilon$ B6 dan $\lambda$ B9 sesuai satuannya masing-masing. Benih 2000–2199 digunakan untuk pencarian dan 3000–3199 untuk pemeriksaan pada 20.000 baris yang sama. Pengujian UNSW, CIC dan bagian UNSW tanpa kecocokan masing-masing menggunakan 4000–4199, 5000–5199 dan 6000–6199. Setiap ulangan mencakup 10.000 baris. Untuk selisih B9 terhadap B4, kami mengambil 10.000 sampel bootstrap pasangan benih pemeriksaan dengan benih 42. Interval ini mengukur variasi Monte Carlo.
 
-**Table 4. Within-organization contrasts**
+**Pemilihan berbasis kepercayaan.** Kami membandingkan penyaringan $J\le0{,}05$ dengan $U\le0{,}05$ pada kisi dan rangkaian pencarian yang sama. Pada 200 ulangan, kriteria kedua menerima paling banyak empat pelanggaran. Urutan pemecah seri mengikuti Algoritma 1. Kami memeriksa kedua pilihan pada benih berpasangan 9000–9199 tanpa memilih ulang. Batas pada pencarian berfungsi sebagai penyaring, karena pencarian menguji banyak kandidat. Pemeriksaan baru tetap diperlukan.
 
-| Besaran | Kontras |
-|---|---|
-| Pelatihan federatif | $[(L_0-L_1)+(L_2-L_3)]/2$ |
-| Pertukaran bukti | $[(L_0-L_2)+(L_1-L_3)]/2$ |
-| Interaksi | $(L_1-L_3)-(L_0-L_2)$ |
-| Manfaat gabungan | $L_0-L_3$ |
+**Kondisi operasional.** Dengan empat analis, kami mengubah satu kelompok asumsi per skenario. Pada skenario variasi dampak serangan, bobot serangan dipilih seragam dari 0,5, 1, 2 dan 4. Bobot gangguan layanan tetap satu pada seluruh skenario Tabel 10. Pada skenario analis, akurasi menjadi 95% dan waktu layanan 0,5, 1 atau 2 menit dengan peluang 0,4, 0,4 dan 0,2. Pada skenario lonjakan, 30% kedatangan secara harapan terjadi dalam satu jam pertama dari sepuluh jam. Skenario gabungan menerapkan ketiganya. Ambang dibekukan. B9 menggunakan nilai aset dan akurasi sesuai skenario serta waktu layanan harapan satu menit.
 
-Interaksi positif berarti manfaat pertukaran lebih besar pada detektor federatif. Nilai itu dapat positif meskipun kedua manfaat negatif. Jumlah dua efek utama harus sama dengan manfaat gabungan. Kami memeriksa identitas ini juga untuk ukuran gangguan.
+Untuk setiap kondisi, kami menghitung frekuensi pelanggaran per kendala dan jumlah ulangan yang melanggar sedikitnya satu kendala. Untuk membandingkan skenario gabungan dengan kondisi dasar pada D1–B9, kami menghitung selisih cakupan dalam setiap pasangan benih 3000–3199. Interval persentil 95% menggunakan 10.000 sampel ulang pasangan benih dengan benih bootstrap 42. Perbandingan tambahan ini bersifat eksploratif dan hanya mencakup variasi Monte Carlo.
 
-Kami menggunakan 20 benih (1300–1319). Untuk tiap benih, kami merata-ratakan kontras berpasangan dengan bobot sama bagi empat organisasi. Interval Monte Carlo 95% dihitung dari 20 nilai rata-rata menggunakan kuantil $t$ dengan 19 derajat bebas. Interval bersifat eksploratif per kontras, bersyarat pada dataset dan simulator. Kami tidak menganggap 80 pasangan organisasi–benih sebagai 80 organisasi independen. Untuk menilai distribusi manfaat, kami mengambil minimum di antara empat organisasi terlebih dahulu, lalu merata-ratakan minimum tersebut antarbenih. Kami juga menghitung berapa kali rata-rata positif terjadi bersama manfaat minimum negatif.
+**Peta kelayakan.** Untuk D1, kami memvariasikan batas gangguan dari 350 hingga 650 menit-aliran dengan langkah 50 dan batas permintaan dari 100 hingga 250 dengan langkah 25. Setiap sel menggunakan hasil pencarian yang sama, empat analis, batas kerugian 650 dan benih pemeriksaan 8000–8199. Kami tidak menyesuaikan kembali ambang setelah pemeriksaan.
 
-### 4.4 Validation and Frozen Policy Checks
+**Tekanan kapasitas.** Pada D1, B9 dan B11 menggunakan ambang dasar 0,31 serta benih yang sama dengan pemeriksaan tambahan. Kami memvariasikan bobot serangan saja, bobot layanan saja, lalu keduanya secara independen dari himpunan 0,5, 1, 2 dan 4 dengan peluang sama. Bobot yang tidak divariasikan tetap satu. Skenario lonjakan dan analis mengikuti pengaturan pada Tabel 10.
 
-Untuk tiap penerima, kami mengacak sidik dalam bagian riwayat UNSW menjadi dua kelompok dengan peluang sama. Kelompok pertama menetapkan $b$ dan kelompok kedua memilih kebijakan untuk keempat peserta sebagai satu kesatuan. Setiap penerima hanya berkonsultasi dengan katalog peserta lain. Katalog dan penilaian keandalan sumber tetap memakai seluruh riwayat sumber. Dengan demikian, pemisahan ini berlaku bagi fungsi lokal tiap penerima, sementara riwayat tetap dapat terhubung melalui katalog. Semua baris uji terpisah dari seluruh riwayat.
+### 4.4 Paired LLM Evaluation
 
-Untuk setiap partisi dan setiap $\epsilon$, kami mengukur pengaruh tindakan dan rata-rata manfaat dari seluruh baris seleksi dengan bobot sama per organisasi. Untuk mengukur risiko gabungan, kami mengambil 200 sampel berpasangan dengan pengembalian, masing-masing 1.000 baris per penerima. Durasi potensial melekat pada baris. Setelah seleksi, kami membekukan kebijakan dan mengulangi pemeriksaan pada sampel uji UNSW dan CIC dengan pengacakan baru. Hasil lolos pada pengujian merujuk pada $U\leq 0{,}05$. Manfaat rata-rata pengujian dilaporkan terpisah. Interval binomial berlaku per kandidat tetap dan kumpulan empiris, tanpa jaminan simultan saat memilih kandidat atau mentransfer kebijakan.
+Pada panel 366 aliran, B2 dan B3 memakai rata-rata skor mentah XGBoost dan LLM hanya untuk 200 aliran dengan skor XGBoost antara 0,45 dan 0,90. Aliran lainnya tetap memakai XGBoost. B1 dan B4 memakai XGBoost pada seluruh panel. B3 dan B4 menggunakan ambang pengalihan 0,55 dengan skor masing-masing. Kami menjalankan 200 permutasi panel yang sama dengan benih 7000–7199 selama 21,96 menit per ulangan agar laju kedatangan rata-rata setara dengan 10.000 aliran per 600 menit. B9 dan B10 menggunakan ambang manfaat 0,31 dengan skor XGBoost dan fusi selektif. Keenam kebijakan memakai simulator, durasi potensial, urutan, tarif dan empat analis yang sama. Biaya dilaporkan per 1.000 aliran. Kami tidak mengekstrapolasi batas gangguan atau beban satu jam dari panel pendek ini.
 
-Kami menambahkan 100 pembagian (benih 1500–1599) untuk replikasi internal model logistik dengan $\epsilon=25$. Nilai itu adalah skenario menengah yang ditetapkan setelah eksplorasi awal. Untuk setiap seri pembagian, kami menggunakan koreksi Holm atas enam uji $t$ dua sisi pada kontras berpasangan per benih. Ketiga kontras di tiap domain adalah interaksi, manfaat $G_0$ terhadap F3 dan manfaat $G_0$ terhadap F1. Analisis lain bersifat eksploratif.
+Eksperimen ini mengukur efek penggantian skor pada kebijakan tetap. Input historis LLM memuat konteks tambahan. Waktu inferensi dan biaya API tidak masuk dalam kerugian dasar. Jika biaya per konsultasi adalah $g$ unit, tambahkan $1000(200/366)g$ pada kerugian B2, B3 dan B10. Perbandingan batas teroptimasi pada Bagian 3.9 masih memerlukan bukti setara dan keluaran yang tersedia untuk data pemilihan serta pengujian terpisah.
 
-### 4.5 Detector, Cost and Domain Controls
+**Pencarian pada panel LLM.** Kami memisahkan 366 aliran menjadi tiga bagian berisi masing-masing 122 baris berdasarkan strata kelas dan status konsultasi dengan benih 151. Dua regresi logistik satu skor dikalibrasi pada bagian pertama untuk XGBoost dan fusi selektif. Pada bagian kedua kami mengambil ulang 10.000 aliran dengan pengembalian untuk setiap benih 12000–12199 dan menguji 101 ambang bagi masing-masing B3, B4, B9 dan B10. Hanya kandidat yang memenuhi penyaring $U$ dapat diteruskan ke bagian ketiga. Eksperimen ini merupakan uji tekanan sintetis. Pengambilan ulang tidak menambah kejadian unik dan tidak menghilangkan bias pemilihan panel atau menyetarakan akses bukti.
 
-Pada 20 pembagian awal, regresi logistik terpusat menggunakan gabungan seluruh baris latih selama 90 langkah dengan laju dan penalti yang sama. Kalibrasi tetap dilakukan per penerima. Untuk mengisolasi pengaruh penempatan biaya, kami menghitung ulang seluruh 24 permutasi empat biaya pada F0–F3. Skor, penerima dan durasi tidak berubah. Ambang dan biaya terealisasi dihitung ulang bersama. Permutasi tidak menambah jumlah replikasi independen.
+Untuk setiap benih, kami menghitung selisih kerugian fusi terhadap pembanding numerik pada kedua aturan pengalihan dan interaksinya, $(L_{B10}-L_{B9})-(L_{B3}-L_{B4})$. Kami mengambil 10.000 sampel bootstrap dari 200 pasangan benih menggunakan benih 42 dengan keempat hasil kebijakan dipertahankan bersama. Interval persentil 95% menggambarkan ketidakpastian pengacakan simulator pada panel tetap. Kami tidak mengambil sampel ulang model, aliran unik atau keluaran LLM dalam analisis ini.
 
-Sebagai pembanding nonlinear, kami menggunakan MLP dengan delapan neuron tersembunyi tanh, keluaran logistik dan kalibrasi logit lokal. Ketiga metode memakai inisialisasi yang sama, 30 putaran, tiga langkah per putaran, minibatch berukuran 256 dengan pengembalian dan laju 0,25. Model lokal tidak diagregasi. FedAvg dan FedProx [[18]](#ref-18) memberi bobot sama kepada tiap peserta. FedProx memakai koefisien proksimal 0,1. Katalog dibentuk dengan MLP lokal dan dipertahankan bagi semua pembanding dalam satu skenario. Selain kontras faktorial F0–F3, kami juga menjalankan evaluasi penuh RACE-Fusion ($G_0, G_{0{,}5}$) dan pemeriksaan batas keamanan kolaborasi ($\epsilon=25, \alpha=0{,}05$) bagi MLP-FedAvg dan MLP-FedProx pada UNSW dan transfer multi-hari CIC.
+### 4.5 Target Calibration and Boundary Re-estimation
 
-Untuk menguji dampak keterkaitan struktural antara fitur durasi, alokasi klien dan kunci katalog, kami menambahkan **kontrol dekopel non-durasi** (*non-duration decoupling control*) pada 20 benih (1300–1319). Aliran serangan UNSW-NB15 dikelompokkan berdasarkan atribut `attack_cat` ke empat profil ancaman (Org-1: *Generic/Fuzzers*; Org-2: *Exploits/Shellcode*; Org-3: *DoS/Worms*; Org-4: *Reconnaissance/Analysis/Backdoor*) dengan afinitas 0,6, sedangkan seluruh aliran jinak dialokasikan secara seragam tanpa bergantung pada durasi. Dengan demikian, heterogenitas klien murni berasal dari komposisi ancaman dan terpisah dari kunci katalog berbasis durasi.
+Untuk D4, kami mempertahankan detektor dan ambang D3, lalu mengganti kalibrator isotonik menggunakan 10.486 baris CIC yang dipilih acak dengan benih 145. Keempat detektor dievaluasi pada 1.038.084 baris CIC lainnya dengan benih 11000–11199. Perbandingan merupakan analisis tambahan pada hari yang sudah digunakan dalam evaluasi terdahulu. Pemisahan baris menghindari penggunaan label evaluasi untuk kalibrasi D4 tetapi tidak menjamin independensi sesi. Uji D3 pada UNSW menggunakan benih 10000–10199.
 
-Kami membandingkan empat peserta UNSW dengan federasi campuran Org-1–Org-2 dari UNSW dan Org-3–Org-4 dari CIC. Pada federasi campuran, CIC dibagi menurut sidik dengan peluang tahap yang sama dan dialokasikan seragam ke dua peserta. Data CIC ikut melatih model dan membentuk katalog hanya pada eksperimen campuran. Dalam uji transfer utama maupun multi-hari, tidak ada data CIC dalam pelatihan. Kami tidak menyamakan gabungan dua dataset ini dengan empat jaringan operasional independen.
+Kami membandingkan D3 dan D4 dengan prediksi konstan sebesar proporsi serangan pada 10.486 baris kalibrasi CIC. Kami menghitung ROC-AUC, *average precision* (AP), skor Brier dan ECE pada baris evaluasi yang sama. Diagram reliabilitas menampilkan frekuensi serangan dan rerata skor pada setiap interval probabilitas yang terisi.
 
-### 4.6 Certification, Adaptive Fusion and Benchmarks
+Untuk pencarian ulang, kami mengacak 1.038.084 indeks CIC di luar kalibrasi dengan benih 20261. Sebanyak 20.000 baris dialokasikan untuk pencarian, 20.000 untuk pemeriksaan dan 998.084 untuk pengujian akhir. Kami menguji 101 nilai dari 0 hingga 1 dengan langkah 0,01 untuk ambang ambiguitas B4, tingkat kesalahan nominal B6 dan ambang manfaat B9. Setiap kandidat menerima 200 rangkaian pencarian yang sama (benih 14000–14199). Hanya kandidat yang lolos penyaring batas atas dapat diteruskan ke pemeriksaan lalu pengujian. Penggunaan kembali hari yang sudah dianalisis membatasi hasil ini pada eksplorasi.
 
-Audit menggunakan 20 pembagian awal. Kami membagi ulang bagian uji UNSW menurut paritas hash sidik lima fitur, genap untuk sertifikasi dan ganjil untuk uji akhir. Aturan sama berlaku pada semua penerima. Ini merupakan pemisahan retrospektif pada data yang pernah dianalisis. Pemilihan kandidat tetap mengikuti hasil validasi tersimpan, tanpa label sertifikasi atau uji akhir. Tahapan lengkapnya adalah pelatihan dan kalibrasi, pembelajaran gerbang, seleksi kandidat, sertifikasi terpisah lalu evaluasi beku. Kondisi utama menggunakan $N=2000$, $\epsilon=25$ dan $\alpha=0{,}05$. Kami memeriksa $N=200,1000,2000$ pada awalan rangkaian yang sama serta $\alpha=0{,}01,0{,}05,0{,}10$ tanpa memilih ulang kandidat saat $\alpha$ berubah.
+B4 dan B9 menggunakan probabilitas masing-masing konfigurasi. B6 memakai skor mentah dan membentuk kuantil konformal pada 10.486 baris kalibrasi CIC yang terpisah dari pencarian. Dengan demikian, B6 memperoleh kalibrasi target pada semua detektor. D3 dan D4 memiliki skor mentah identik sehingga satu perhitungan B6 berlaku bagi keduanya. Sebagai acuan kami juga mensimulasikan pemantauan tanpa intervensi dan aturan ideal dengan akses label (*oracle*) yang hanya mengintervensi serangan. Keduanya tidak meminta tinjauan.
 
-Untuk mengisolasi pengaruh pelemahan laporan, kami membandingkan dua pengendali dengan masukan pergeseran identik. Divergensi Jensen–Shannon $D$ diukur antara histogram sepuluh interval skor F1 pada paruh pertama riwayat dan kumpulan evaluasi penerima tanpa label. Ambang $T$ adalah 1,25 kali kuantil 99% atas 200 sampel berukuran 1.000 dari paruh kedua riwayat, dengan minimum $10^{-6}$. Pengendali keras memakai $\lambda=\mathbf{1}(D\leq T)$. Varian adaptif memakai $\lambda=\min(1,\sqrt{T/\max(D,10^{-12})})$. Keduanya menerapkan gerbang bermargin nol. Berbeda dari pengendali awal pada Bagian 3.5, perbandingan ini hanya memakai distribusi skor. Faktor dihitung sekali per penerima dan kumpulan sebelum resampling sehingga analisis mengasumsikan keputusan per kelompok, bukan respons seketika.
+## 5. Experimental Results
 
-Pembanding median mengambil median skor F1 dan seluruh skor mitra yang tersedia. Stacking logistik memprediksi label dari skor F1, skor F3, jumlah skor mitra berbobot dan total bobot. Gerbang belajar menggunakan empat masukan yang sama untuk memprediksi apakah perubahan tindakan F3 menguntungkan, dengan bobot kelas kejadian sebesar nilai absolut perubahan biaya harapan. Pembelajaran memakai paruh riwayat yang sama dengan RACE-Fusion. Bila target gerbang hanya memiliki satu kelas, gerbang kembali ke F1. Oracle memakai label evaluasi untuk menerima perubahan F3 yang menguntungkan saja. Kami membandingkan metode pada kriteria risiko sama dan melaporkan cakupan aktual karena jumlah perubahan berbeda. Pembanding ini tidak ikut dipilih ulang dalam sertifikasi.
+### 5.1 Detection and Calibration Performance
 
-### 4.7 Mechanism, Feature Mapping and Scale
+**Table 4. Three-feature detector and calibration metrics**
 
-Kami memisahkan perubahan menuju intervensi dan menuju pemantauan, lalu menghitung penghematan setiap arah. Pada baris dengan laporan, kami mengelompokkan skor detektor dan skor mitra rata-rata berbobot ke sepuluh interval sama lebar. Estimasi informasi timbal balik bersyarat dalam bit dikurangi rerata 20 permutasi skor mitra dalam setiap kelompok skor detektor. Ukuran ini bersifat diagnostik untuk variabel yang didiskretkan. Pengelompokan dapat menyisakan informasi skor asli di dalam interval.
+| Data | Precision | Recall | F1 | MCC | AP | Brier | ECE | NLL |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Pemilihan UNSW | 0,908 | 0,993 | 0,949 | 0,834 | 0,968 | 0,057 | 0,004 | 0,199 |
+| Uji UNSW | 0,728 | 0,991 | 0,839 | 0,617 | 0,853 | 0,147 | 0,114 | 0,488 |
+| Uji CIC | 0,462 | 0,809 | 0,588 | 0,272 | 0,799 | 0,271 | 0,308 | 0,844 |
 
-Pemetaan semantik tambahan (SFM) memakai byte per paket dan bit per detik untuk masing-masing arah, laju paket gabungan, proporsi paket balik dan proporsi byte balik. Lima besaran laju dan rata-rata ditransformasi dengan logaritma satu ditambah nilai, lalu dibagi 8 untuk byte per paket, 20 untuk bit per detik dan 15 untuk paket per detik. Penyebut minimum adalah satu paket, satu byte atau satu mikrodetik. Kami melatih ulang FedAvg dan model lokal serta membandingkan XGBoost lokal dengan 100 pohon, kedalaman lima dan laju 0,1. Parameter merupakan pilihan skenario tetap untuk perbandingan terkontrol, tanpa optimasi pada hasil CIC. Uji SFM mengukur interaksi dan diskriminasi, tanpa sertifikasi ulang batas SFM.
+AP merangkum kurva presisi dan recall dengan pembobotan menurut perubahan recall. Ukuran klasifikasi menggunakan ambang 0,5. Tabel 4 mencakup seluruh baris yang layak.
 
-Uji skala terpisah memakai sepuluh benih 1800–1809. Kami membagi setiap kelompok durasi menjadi satu, dua atau empat penerima secara acak dengan biaya kelompok tetap, melatih ulang model dan membentuk katalog baru. Jumlah baris UNSW tetap. Gerbang memakai seluruh riwayat penerima dan risiko diuji pada bagian uji UNSW dengan 2.000 rangkaian. Variasi jumlah peserta juga mengubah ukuran sampel lokal dan jumlah sumber yang dapat diakses.
+Pada seluruh aliran CIC yang memenuhi syarat pada 14 Februari, penambahan indikator protokol saja pada D1 menghasilkan F1 sebesar 0,0011. Penambahan proporsi paket dan laju saja menghasilkan F1 sebesar 0,1441. Dari 380.949 aliran berlabel serangan, semuanya tercatat menggunakan TCP. Model D1 dan D2 yang dilatih ulang mereproduksi probabilitas tersimpan. Pemeriksaan tersebut belum dapat memastikan kesetaraan cara pencatat mendefinisikan fitur. Sebagai contoh, median byte maju sebesar 430 pada UNSW dan 36 pada CIC. Perbedaan distribusi trafik dan cara penghitungan byte masih dapat memengaruhi hasil.
 
-## 5. Results
+### 5.2 Risk-Constrained Autonomy Boundary
 
-### 5.1 Factorial Effects and Transfer
+Kami terlebih dahulu menyaring kandidat berdasarkan proporsi pelanggaran pada pencarian. Tabel 5 membedakan cakupan maksimum yang lolos penyaringan pada tahap pencarian dari cakupan kandidat yang dibekukan pada 200 ulangan pemeriksaan baru. Kerugian, pelanggaran dan batas atas risiko dihitung pada pemeriksaan.
 
-**Table 5. Mean outcomes per 1,000 flows with heterogeneous clients and costs**
+**Table 5. Maximum screened coverage and independent simulation checks on the same UNSW traffic pool**
 
-| Domain | Kondisi | Kerugian | Intervensi keliru | Serangan terlewat | Menit gangguan terbatas | Belum pulih pada menit ke-10 |
-|---|---|---:|---:|---:|---:|---:|
-| UNSW | F0 | 1.356,78 | 113,87 | 157,14 | 1.068,00 | 31,40 |
-| UNSW | F1 | 1.398,68 | 98,80 | 178,54 | 1.179,41 | 35,61 |
-| UNSW | F2 | 1.347,35 | 111,42 | 159,75 | 1.081,28 | 31,98 |
-| UNSW | F3 | 1.405,80 | 112,11 | 176,51 | 1.182,35 | 35,28 |
-| CIC | F0 | 1.925,87 | 410,13 | 98,07 | 1.039,39 | 19,58 |
-| CIC | F1 | 1.714,72 | 362,54 | 93,38 | 959,00 | 18,64 |
-| CIC | F2 | 1.848,80 | 400,80 | 96,31 | 1.018,68 | 19,24 |
-| CIC | F3 | 1.740,61 | 384,19 | 93,39 | 982,88 | 18,64 |
+| Detektor | Metode | Parameter | Maksimum pencarian (%) | Cakupan pemeriksaan (%) | Aktif saat pemeriksaan (%) | Kerugian rata-rata | Pelanggaran per 200 | Batas atas risiko (%) |
+|---|---|---:| ---: |---:| ---: |---:|---:|---:|
+| D1 | B4 dan B5 | 0,52 | 91,83 | 91,83 | 66,73 | 459,39 | 17 | 12,48 |
+| D1 | B6 | 0,14 | 91,10 | 91,09 | 66,66 | 457,19 | 14 | 10,73 |
+| D1 | B9 | 0,31 | 89,63 | 89,63 | 65,25 | 454,20 | 0 | 1,49 |
+| D2 | B4 dan B5 | 0,50 | 91,19 | 91,18 | 65,56 | 445,87 | 0 | 1,49 |
+| D2 | B6 | 0,12 | 92,09 | 92,08 | 66,76 | 448,86 | 0 | 1,49 |
+| D2 | B9 | 0,35 | 91,03 | 91,02 | 65,76 | 443,05 | 0 | 1,49 |
+| D2 | U2 | 0,03 | 88,93 | 88,92 | 64,72 | 459,74 | 10 | 8,33 |
 
-Pada UNSW, selalu memantau dan selalu mengintervensi menghasilkan kerugian masing-masing 3.008,27 dan 2.046,13. Pada CIC kedua acuan menghasilkan 1.818,50 dan 2.804,93. Di domain tujuan, F0 dan F2 bahkan lebih mahal daripada pemantauan tanpa intervensi. F1 memiliki kerugian terendah di antara empat kondisi faktorial CIC.
+Pada D1, U2 gagal pada tahap pencarian dengan sedikitnya 191 pelanggaran dari 200 ulangan. B4 mencatat 9 pelanggaran saat pencarian dan 17 saat pemeriksaan. Dengan penyaring proporsi, hanya B9 yang lolos pemeriksaan pada D1. Pada D2, cakupan pemeriksaan tertinggi di antara kandidat yang lolos dicapai B6. Parameter 0,12 pada B6 adalah tingkat kesalahan nominal untuk pembentukan himpunan kelas. Angka ini berbeda dari toleransi pelanggaran operasional 5%.
 
-**Table 6. Paired reductions in loss with pointwise 95% Monte Carlo intervals**
+### 5.3 Confidence-Aware Policy Selection
 
-| Kontras | UNSW | CIC |
-|---|---:|---:|
-| Pelatihan federatif | −50,17 [−68,29 hingga −32,06] | +159,67 [125,45 hingga 193,88] |
-| Pertukaran bukti | +1,15 [−13,46 hingga 15,76] | +25,59 [11,42 hingga 39,76] |
-| Interaksi | −16,55 [−31,04 hingga −2,05] | −102,96 [−135,42 hingga −70,51] |
-| Gabungan F0−F3 | −49,02 [−78,08 hingga −19,96] | +185,26 [149,32 hingga 221,19] |
-| Bukti pada model lokal F0−F2 | +9,42 [−0,21 hingga 19,06] | +77,07 [52,32 hingga 101,83] |
-| Bukti setelah federasi F1−F3 | −7,12 [−28,07 hingga 13,83] | −25,89 [−43,65 hingga −8,13] |
+**Table 6. Screening criteria and paired checks on seeds 9000–9199, D1**
 
-![Efek pelatihan, bukti, interaksi dan gabungan menurut domain](figure13/l13_effects.png)
+| Kebijakan | Penyaring | Ambang | Maksimum pencarian (%) | Cakupan pemeriksaan (%) | Ulangan melanggar | Batas atas risiko (%) |
+|---|---|---:| ---: |---:|---:|---:|
+| B4 | Proporsi | 0,52 | 91,83 | 91,84 | 9/200 | 7,72 |
+| B4 | Batas atas | 0,46 | 90,13 | 90,13 | 0/200 | 1,49 |
+| B6 | Proporsi | 0,14 | 91,10 | 91,10 | 6/200 | 5,83 |
+| B6 | Batas atas | 0,04 | 89,77 | 89,77 | 1/200 | 2,35 |
+| B9 | Keduanya | 0,31 | 89,63 | 89,62 | 1/200 | 2,35 |
 
-**Figure 1. Paired loss reductions across domains.** Titik di kanan nol menunjukkan penurunan kerugian. Rentang sumbu berbeda antarpanel. Garis mendatar menggambarkan variasi rerata akibat pengulangan simulasi pada data tetap.
+B5 mengikuti hasil B4. Pada D2, kedua penyaring memilih kandidat sama untuk B4, B5, B6 dan B9. U2 pada D2 kehilangan seluruh kandidat ketika penyaring diperketat. Perbandingan berpasangan pada Tabel 6 menggunakan kelompok benih berbeda dari Tabel 5. Dengan penyaringan sejak awal, B4 lolos pemeriksaan D1 dengan cakupan lebih tinggi daripada B9. Peringkat kebijakan karena itu bergantung pada prosedur pemilihan.
 
-Pada CIC, penggunaan federasi saja menghemat 211,15 unit dibandingkan F0. Penambahan laporan mitra mengurangi penghematan itu menjadi 185,26 unit. Pada F3, intervensi keliru meningkat sekitar 21,65 per 1.000 aliran terhadap F1, sedangkan jumlah serangan terlewat hampir sama. Skor Brier justru membaik dari 0,3028 menjadi 0,2994. Perubahan mutu skor rata-rata dan konsekuensi tindakan di dekat ambang lokal dapat berbeda arah.
+Pada kelompok pemeriksaan yang sama, B4 yang disaring dengan batas atas memiliki cakupan 0,50 poin persentase lebih tinggi daripada B9. Sebaliknya, kerugian rata-rata B9 sedikit lebih rendah, yaitu 454,60 dibandingkan 456,32 unit per 1.000 aliran. Perubahan prosedur pemilihan dapat mengubah kesimpulan pada D1 tanpa menambah kerumitan kebijakan.
 
-### 5.2 Who Benefits from Collaboration?
+Pada 200 ulangan Tabel 6, margin rata-rata setelah penyaringan batas atas mencapai +13,36% untuk B4 dan +12,15% untuk B9. Persentil kelima masing-masing +8,39% dan +6,80%. B4 mempertahankan jarak rata-rata lebih besar terhadap kendala terdekat meskipun kerugiannya sedikit lebih tinggi.
 
-**Table 7. Mean reduction in loss by recipient and cost profile**
+### 5.4 Queue-Aware Decision Reliability
 
-| Penerima | Biaya relatif | Serangan UNSW (%) | F0−F3 UNSW | F1−F3 UNSW | F0−F3 CIC |
-|---|---:|---:|---:|---:|---:|
-| Org-1 | 0,5 | 82,29 | +4,10 | +0,74 | −0,93 |
-| Org-2 | 1 | 49,96 | −74,12 | +1,67 | −247,32 |
-| Org-3 | 2 | 46,26 | −102,85 | −46,68 | +962,03 |
-| Org-4 | 4 | 62,16 | −23,22 | +15,79 | +27,25 |
+Pada pemeriksaan dengan penyaring proporsi di Tabel 5, B9 pada D1 menurunkan cakupan sebesar 2,20 poin persentase dibandingkan B4 (interval bootstrap Monte Carlo 95% sebesar −2,22 hingga −2,19 untuk B9 dikurangi B4). Gangguan turun rata-rata 34,11 menit-aliran (−34,87 hingga −33,35) dan kerugian turun 5,20 unit per 1.000 aliran (−5,38 hingga −5,01). Beban puncak naik 22,88 permintaan per jam (22,35 hingga 23,42). Dengan demikian, pengurangan gangguan membutuhkan tambahan kapasitas tinjauan.
 
-![Sebaran manfaat pada setiap organisasi UNSW](figure13/l13_clients.png)
+**Table 7. Separate impact weights and adaptive review thresholds on D1**
 
-**Figure 2. Within-client effects on UNSW-NB15.** Legenda di bagian atas membedakan setiap partisi tunggal (titik berwarna) dari rata-rata penerima (berlian gelap). Panel kiri membandingkan F3 dengan F0, sedangkan panel kanan mengisolasi penambahan bukti setelah federasi.
-
-Pada CIC, rata-rata manfaat gabungan positif dalam 19 pengulangan. Seluruh 19 pengulangan tersebut memuat sedikitnya satu penerima yang dirugikan. Sebanyak 40 dari 80 pasangan penerima–benih mengalami peningkatan kerugian. Rerata manfaat terendah per pengulangan adalah −275,94 unit. Ukuran ini berbeda dari rerata Org-2 sebesar −247,32 karena identitas penerima terburuk dapat berubah antarbenih.
-
-Dalam pemeriksaan tambahan, kami menghitung ulang rata-rata tanpa satu penerima secara bergiliran. Mengeluarkan Org-3 mengubah manfaat gabungan CIC menjadi −73,67 unit dan hanya tiga pengulangan tetap positif. Mengeluarkan Org-1, Org-2 atau Org-4 menghasilkan +247,32, +329,45 dan +237,93. Pemeriksaan ini mengubah agregasi hasil. Semua peserta tetap menyumbang pada pelatihan dan katalog.
-
-### 5.3 Provenance, Conflicting Scores and Resolution
-
-**Table 8. Paired effects of report handling and score resolution, in loss units saved per 1,000 flows**
-
-| Perubahan | Kontras | UNSW | CIC |
-|---|---|---:|---:|
-| Pembobotan pada laporan asli | F4−F3 | +75,95 | +21,15 |
-| Pembobotan saat satu skor dibalik | F11−F7 | +142,00 | −45,63 |
-| Menghitung satu asal sekali alih-alih tiga kali | F8−F7 | +114,65 | −62,65 |
-| Pembobotan dan penghapusan salinan | F9−F7 | +256,62 | −209,43 |
-| Skor biner terhadap tanpa mitra | F1−F5 | −25,29 | −7,17 |
-| Skor 16 tingkat terhadap tanpa mitra | F1−F6 | −4,50 | −21,88 |
-| Laporan lebih tua 72 jam terhadap tanpa mitra | F1−F10 | +1,42 | +0,12 |
-
-Penghapusan salinan pada laporan yang dibalik menurunkan kerugian UNSW sebesar 114,65 [88,43 hingga 140,88], tetapi meningkatkan kerugian CIC sebesar 62,65 [35,00 hingga 90,30]. Pembalikan mengubah isi pesan tanpa melihat label. Oleh karena itu, skor yang dibalik dapat lebih sesuai dengan domain tujuan secara kebetulan. Pada CIC, F7 bahkan menghasilkan Brier 0,2932 dibandingkan 0,2994 pada F3. Hasil ini tidak mendukung pemberian bobot tambahan pada salinan dan tidak membuktikan keandalan sumber di domain baru.
-
-Sedikitnya satu laporan tersedia untuk sekitar 99,0% aliran UNSW dan 64,9% aliran CIC. Pada UNSW, manfaat minimum rata-rata relatif terhadap F1 mencapai −102,16 untuk skor biner, −73,47 untuk 16 tingkat dan −80,41 untuk skor penuh. Hanya satu dari 20 pengulangan biner memperbaiki seluruh penerima. Tidak satu pun pengulangan 16 tingkat atau skor penuh melakukannya. Pada CIC tidak ada pengulangan dengan manfaat positif bagi semua penerima untuk ketiga resolusi. Dengan demikian, eksperimen belum menemukan resolusi yang membantu seluruh peserta secara konsisten.
-
-### 5.4 Recovery and Sensitivity
-
-Pada UNSW, F3 terhadap F0 mengurangi intervensi keliru sebesar 1,76 tetapi menambah 19,37 serangan terlewat per 1.000 aliran. Gangguan bertambah 114,35 menit-episode [82,59 hingga 146,11] dan jumlah episode belum pulih bertambah 3,88 [2,89 hingga 4,88]. Pada F2 dibandingkan F0, rata-rata kerugian turun 9,42 unit tetapi menit gangguan bertambah 13,28. Interval manfaat biaya pada perbandingan terakhir mencakup nol.
-
-**Table 9. Joint loss reduction under alternative UNSW allocations and costs**
-
-| Alokasi | Biaya | F0−F3 | Interval Monte Carlo 95% |
-|---|---|---:|---|
-| Heterogen | Berbeda | −49,02 | −78,08 hingga −19,96 |
-| Heterogen | Sama | −4,44 | −19,61 hingga 10,72 |
-| Acak | Berbeda | +0,38 | −2,56 hingga 3,33 |
-| Acak | Sama | +4,52 | −0,63 hingga 9,67 |
-
-Kerugian tambahan terbesar muncul pada kombinasi alokasi heterogen dan biaya berbeda. Menyamakan biaya mengubah ambang serta konsekuensi intervensi sehingga perbandingan ini mengukur perubahan kebijakan dan biaya sekaligus.
-
-Kami menilai ulang keputusan UNSW yang sama pada sembilan kombinasi durasi rata-rata terbatas. Waktu pembatalan ditetapkan 1, 1,1 atau 3 menit dan waktu pemulihan serangan terlewat 3, 6 atau 10 menit. Berdasarkan frekuensi kesalahan, F3 menambah 52,84 hingga 191,96 menit per 1.000 aliran terhadap F0 di seluruh kombinasi. Dibandingkan F1, efek F3 berkisar dari tambahan 33,84 hingga pengurangan 7,02 menit. Evaluasi ini mengubah konsekuensi setelah keputusan, tanpa melatih ulang atau menyesuaikan ambang.
-
-### 5.5 Centralized Detection and Nonlinear Controls
-
-**Table 10. Detector performance before evidence fusion and loss without partner reports**
-
-| Domain | Logistik | F1 | MCC | ROC-AUC | AP | ECE | Brier | MCC minimum rata-rata | Kerugian |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| UNSW | Lokal | 0,768 | 0,420 | 0,797 | 0,823 | 0,100 | 0,166 | 0,234 | 1.356,78 |
-| UNSW | FedAvg | 0,752 | 0,420 | 0,783 | 0,815 | 0,105 | 0,170 | 0,245 | 1.398,68 |
-| UNSW | Terpusat | 0,754 | 0,426 | 0,786 | 0,816 | 0,107 | 0,169 | 0,263 | 1.390,52 |
-| CIC | Lokal | 0,503 | 0,122 | 0,535 | 0,388 | 0,376 | 0,310 | −0,220 | 1.925,87 |
-| CIC | FedAvg | 0,537 | 0,202 | 0,519 | 0,385 | 0,354 | 0,303 | −0,024 | 1.714,72 |
-| CIC | Terpusat | 0,531 | 0,198 | 0,521 | 0,385 | 0,347 | 0,304 | −0,028 | 1.730,81 |
-
-F1 dan MCC memakai ambang 0,5. AP adalah *average precision*, ECE memakai sepuluh interval sama lebar dan MCC minimum dihitung di antara penerima sebelum dirata-ratakan antarbenih. Keputusan mitigasi tetap memakai ambang biaya. Pada CIC, baik pembelajaran terpusat maupun federasi mengurangi kerugian terhadap model lokal. Karena itu, seluruh penghematan FedAvg terhadap F0 tidak dapat diatribusikan pada prosedur agregasi federatif.
-
-**Table 11. MLP loss with and without partner reports, averaged across the four recipients**
-
-| Peserta | Model | Tanpa laporan | Dengan laporan | Interaksi terhadap model lokal [IK 95%] |
-|---|---|---:|---:|---|
-| UNSW | Lokal | 1.386,72 | 1.369,53 | — |
-| UNSW | FedAvg | 1.405,52 | 1.425,69 | −37,36 [−60,89 hingga −13,82] |
-| UNSW | FedProx | 1.408,39 | 1.430,18 | −38,97 [−63,08 hingga −14,85] |
-| Campuran | Lokal | 753,88 | 810,67 | — |
-| Campuran | FedAvg | 1.286,30 | 1.200,81 | +142,27 [87,46 hingga 197,09] |
-| Campuran | FedProx | 1.282,84 | 1.202,35 | +136,77 [85,31 hingga 188,23] |
-
-Pada peserta UNSW, interaksi negatif juga terlihat untuk kedua model federatif nonlinear. Pada federasi campuran, interaksi menjadi positif. Meski demikian, kedua model federatif dengan laporan masih lebih mahal daripada sistem lokal tanpa laporan. Contohnya, pada peserta CIC dalam federasi campuran, laporan menurunkan kerugian FedAvg dari 1.652,37 menjadi 1.467,68, sedangkan model lokal tanpa laporan hanya mencapai 764,53. Interaksi positif mengukur perubahan manfaat tambahan, bukan keunggulan sistem secara keseluruhan.
-
-### 5.6 Cost Permutations
-
-**Table 12. Mean joint benefit on CIC at each recipient cost**
-
-| Penerima | 0,5 | 1 | 2 | 4 |
-|---|---:|---:|---:|---:|
-| Org-1 | −0,93 | −41,46 | +11,09 | −208,05 |
-| Org-2 | −179,04 | −247,32 | +138,84 | +330,25 |
-| Org-3 | −1,32 | +275,69 | +962,03 | +462,91 |
-| Org-4 | +0,01 | +0,37 | −31,77 | +27,25 |
-
-Pada CIC, manfaat gabungan positif pada 20 dari 24 susunan dengan rentang −122,11 hingga +322,93. Pada UNSW, hanya 11 susunan yang positif dengan rentang −86,37 hingga +38,10. Interaksi negatif terjadi pada 18 susunan CIC dan delapan susunan UNSW. Manfaat besar Org-3 pada Tabel 7 bergantung pada penempatan biaya 2. Pada biaya 0,5, arah manfaat Org-3 berubah meskipun skor dan trafik tetap.
-
-### 5.7 Recipient Gate and Collaboration Safety Boundary
-
-**Table 13. Effect of evidence relative to F1 across 20 initial partitions**
-
-| Domain | Kebijakan | Tindakan berubah per 1.000 | Manfaat terhadap F1 | Menit gangguan |
-|---|---|---:|---:|---:|
-| UNSW | F3 | 37,01 | −7,12 | 1.182,35 |
-| UNSW | G₀ | 9,51 | +16,97 | 1.161,49 |
-| UNSW | G₀,₅ | 9,04 | +16,31 | 1.162,75 |
-| CIC | F3 | 31,81 | −25,89 | 982,88 |
-| CIC | G₀ | 9,43 | −11,92 | 967,58 |
-| CIC | G₀,₅ | 7,92 | −8,53 | 965,89 |
-
-Pada UNSW, G₀ menghemat 24,09 unit terhadap F3 dan 16,97 terhadap F1 (nilai p Holm 0,0059 dan 0,0152). Pada CIC, selisih terhadap kedua acuan belum meyakinkan pada 20 pembagian (keduanya 0,2854). Untuk interaksi pada Tabel 6, nilai p terkoreksi sebesar 0,0822 pada UNSW dan kurang dari 0,001 pada CIC. Interval per kontras dalam Tabel 6 tidak dikoreksi untuk perbandingan berganda.
-
-![Kebijakan aktif yang lolos dan gagal serta keputusan yang kembali ke detektor](figure13/l13_boundary.png)
-
-**Figure 3. Frozen policy checks by recipient loss tolerance.** Hijau menunjukkan kebijakan aktif yang lolos pemeriksaan risiko. Jingga menunjukkan kebijakan aktif yang gagal. Abu-abu menunjukkan keputusan detektor tanpa pengaruh laporan. Setiap kolom mencakup 20 pembagian yang sama.
-
-Pada toleransi 25, seleksi memilih F1 pada 11 pembagian, F3 pada enam dan G₀ pada tiga. Rata-rata batas pengaruh pada seleksi mencapai 8,66 perubahan per 1.000 keputusan. Pada uji UNSW, delapan dari sembilan kebijakan aktif lolos pemeriksaan, sedangkan pada CIC hanya satu. Menghitung 11 kebijakan F1 sebagai kolaborasi aktif akan melebihkan keberhasilan. Rata-rata CVaR empiris antarpembagian meningkat dari 3,83 pada UNSW menjadi 88,37 pada CIC. Pada toleransi nol, tidak ada kebijakan aktif yang lolos di CIC.
-
-### 5.8 Replication on 100 Additional Partitions
-
-**Table 14. Paired loss reductions per 1,000 flows across 100 additional partitions**
-
-| Kontras | UNSW [IK 95%] | CIC [IK 95%] |
-|---|---:|---:|
-| Interaksi | −19,81 [−28,59 hingga −11,04] | −112,92 [−126,06 hingga −99,79] |
-| G₀ terhadap F3 | +29,77 [21,81 hingga 37,73] | +15,46 [6,56 hingga 24,35] |
-| G₀ terhadap F1 | +14,03 [10,60 hingga 17,46] | −17,34 [−23,99 hingga −10,70] |
-
-Keenam nilai p terkoreksi Holm berada di bawah 0,001. Interval pada tabel merupakan interval per kontras. Replikasi menambah presisi terhadap variasi partisi dan simulator. Seluruh pengulangan tetap berasal dari dua sumber trafik yang sama. G₀ mengurangi efek merugikan fusi langsung pada CIC, tetapi mempertahankan F1 lebih murah daripada menggunakan G₀.
-
-**Table 15. Frozen selection at a tolerance of 25 units per 1,000 flows**
-
-| Ukuran | Seleksi UNSW | Uji UNSW | Transfer CIC |
+| Kondisi | Cakupan B9 / B11 (%) | Kerugian B9 / B11 | Pelanggaran B9 / B11 dari 200 |
 |---|---:|---:|---:|
-| Perubahan tindakan per 1.000 | 8,64 | 8,05 | 10,86 |
-| Manfaat relatif terhadap F1 | +15,80 | +13,06 | −15,65 |
-| Rata-rata CVaR 95% | 3,18 | 6,26 | 107,42 |
-| Aktif dan lolos risiko | 56 | 48 | 4 |
-| Aktif dan gagal | 0 | 8 | 52 |
-| Detektor saja | 44 | 44 | 44 |
+| Dasar | 89,62 / 90,09 | 454,60 / 455,92 | 1 / 0 |
+| Lonjakan | 90,41 / 90,64 | 457,77 / 458,29 | 200 / 200 |
+| Analis tidak sempurna | 95,44 / 95,48 | 480,87 / 480,79 | 200 / 200 |
+| Bobot serangan bervariasi | 91,80 / 91,87 | 764,94 / 765,16 | 200 / 200 |
+| Bobot layanan bervariasi | 86,07 / 86,31 | 478,64 / 479,19 | 0 / 0 |
+| Kedua bobot bervariasi | 87,73 / 87,79 | 796,89 / 797,05 | 200 / 200 |
 
-Seleksi memilih F1 sebanyak 44 kali, F3 sebanyak 19 kali, G₀ sebanyak 36 kali dan gerbang bermargin 0,5 sebanyak satu kali. Tiga baris pertama Tabel 15 merata-ratakan seluruh pembagian termasuk F1. Bila hanya 56 kebijakan aktif dihitung, manfaat rata-rata berubah dari +23,33 di UNSW menjadi −27,94 di CIC. CVaR rata-rata pada kelompok aktif meningkat dari 11,19 menjadi 191,82. Kebijakan dibekukan, tetapi frekuensi aktual perpindahan tindakan dapat berubah karena distribusi skor berubah.
+Pada lonjakan kedatangan, B11 menurunkan rata-rata beban puncak dari 225,70 menjadi 222,05 permintaan per jam. Nilai ini masih melampaui batas 200. Pada B9, variasi bobot layanan saja menurunkan rata-rata gangguan dari 439,28 menjadi 401,20 menit-aliran, sementara rata-rata beban puncak naik dari 125,37 menjadi 164,54. Hasil ini membedakan dampak menghindari intervensi keliru dari dampak membiarkan serangan.
 
-Pada seluruh 100 pembagian UNSW, seleksi menurunkan gangguan dari 1.151,96 menjadi 1.132,34 menit-episode per 1.000 aliran terhadap F1. Jumlah episode yang belum pulih pada menit ke-10 turun dari 34,49 menjadi 33,71. Pada CIC, gangguan justru meningkat dari 936,66 menjadi 947,45 menit-episode dan jumlah episode belum pulih bergerak dari 17,58 menjadi 17,61.
+### 5.5 Incremental Effect of LLM Score Fusion
 
-### 5.9 Cross-Network Transfer by Attack Family
+**Table 8. Paired replay on 366 selected flows before inference charges**
 
-Untuk menguji apakah pola kegagalan transfer disebabkan oleh dominasi serangan *brute-force* pada satu hari CIC (ROC-AUC 0,519–0,535), keterbatasan empat kandidat kebijakan, arsitektur linear, atau keterkaitan antara durasi dan alokasi klien, kami menjalankan empat rangkaian validasi tambahan pada 20 partisi (benih 1300–1319).
-
-Pada korpus **transfer multi-hari CSE-CIC-IDS2018** (81.067 aliran lintas 13 kategori serangan), detektor FedAvg mencapai kinerja jauh lebih kuat daripada transfer satu hari: F1 = 0,653, MCC = 0,215, ROC-AUC = 0,653, AP = 0,636, ECE = 0,173 dan Brier = 0,251 (dibandingkan model lokal: ROC-AUC = 0,648, AP = 0,624, ECE = 0,183). Meskipun detektor lebih baik dan interaksi agregat tetap negatif secara konsisten (−9,67 [IK 95%: −16,10 hingga −3,24]), pemecahan per famili serangan pada Tabel 16 memperlihatkan bahwa interaksi negatif muncul di seluruh empat famili serangan—bahkan pada *DoS/DDoS* yang memiliki ROC-AUC 0,78.
-
-**Table 16. Multi-day CSE-CIC-IDS2018 transfer breakdown by attack family (paired with Benign)**
-
-| Famili | Serangan (%) | AUC F1 | F0 | F1 | F2 | F3 | G₀ | Interaksi [IK 95%] |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
-| BruteForce | 16,66 | 0,55 | 1.877,61 | 1.674,19 | 1.802,73 | 1.706,62 | 1.689,01 | −107,32 [−139,31 hingga −75,32] |
-| DoS/DDoS | 31,71 | 0,78 | 1.644,06 | 1.481,83 | 1.584,91 | 1.505,47 | 1.492,81 | −82,79 [−107,72 hingga −57,86] |
-| Bot | 11,08 | 0,61 | 1.898,16 | 1.731,08 | 1.831,33 | 1.732,68 | 1.736,65 | −68,43 [−89,27 hingga −47,59] |
-| Infiltration/Web | 20,47 | 0,53 | 1.915,50 | 1.790,79 | 1.876,91 | 1.805,06 | 1.798,21 | −52,85 [−69,84 hingga −35,87] |
-
-Setiap famili dipasangkan dengan baris jinak dalam sampel uji masing-masing penerima. Prevalensi adalah rerata proporsi serangan pada sampel tersebut. AUC F1 merujuk pada ROC-AUC detektor federatif. Kolom F0 hingga G₀ melaporkan kerugian per 1.000 aliran. Interval interaksi memakai 20 kontras rata-rata antarorganisasi, satu per benih. Pemakaian ulang trafik jinak menghubungkan hasil antarfamili. Interaksi agregat tidak dapat diperoleh dengan merata-ratakan empat baris tersebut.
-
-### 5.10 Empirical Risk–Coverage Frontier
-
-Pada UNSW, CVaR rata-rata meningkat dari 30,01 pada bobot 0,10 menjadi 131,70 pada bobot 1,00. Pada kisi margin RACE-Fusion, CVaR berkisar dari 0,00 pada margin 2,0 hingga 7,05 pada margin −0,25. Rentang cakupan metode berbeda. Kurva yang menghubungkan titik pengamatan tidak membuktikan dominasi pada semua cakupan.
-
-Pada uji awal, pengendali keras berbasis skor, kunci dan ketersediaan laporan mempertahankan 14,40 dari 16,97 unit manfaat G₀ pada UNSW. Pada CIC satu hari dan gabungan, seluruh gelombang menolak bukti sehingga CVaR tambahan terhadap F1 turun dari 93,44 dan 35,71 menjadi nol. Keberhasilan ini terjadi tanpa perubahan tindakan pada gelombang tersebut.
-
-![Batas risiko-cakupan empiris dan perbandingan batas keamanan lintas rezim](figure13/l13_frontier.png)
-
-**Figure 4. Empirical risk–coverage frontier and cross-regime safety boundary checks.** Panel A membandingkan kurva penskalaan bobot $\lambda$ (garis putus-putus), sapuan margin RACE-Fusion $G_m$ (garis utuh) dan pelindung OOD tanpa label (bintang) pada UNSW dan CIC multi-hari. Panel B merangkum proporsi partisi yang aktif-lolos, aktif-gagal dan tanpa perubahan tindakan pada toleransi $\epsilon=25$ lintas empat rezim uji.
-
-**Table 17. Cross-regime safety boundary checks at $\epsilon=25$ across 20 partitions**
-
-| Rezim / Model | Domain | Perubahan per 1.000 | Manfaat vs. F1 | CVaR 95% | Non-F1 lolos | Non-F1 gagal | Detektor saja |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Frontier perluasan ($\Pi_{\text{ext}}$) | UNSW | 9,11 | +16,29 | 6,67 | 12 | 1 | 7 |
-| Frontier perluasan ($\Pi_{\text{ext}}$) | CIC-1d | 11,69 | −13,34 | 114,11 | 3 | 10 | 7 |
-| Frontier perluasan ($\Pi_{\text{ext}}$) | CIC-Multi | 12,05 | +3,24 | 43,81 | 4 | 9 | 7 |
-| MLP-FedAvg (nonlinear) | UNSW | 4,31 | +9,44 | 2,74 | 9 | 0 | 11 |
-| MLP-FedAvg (nonlinear) | CIC-Multi | 3,96 | +0,40 | 20,33 | 4 | 5 | 11 |
-| MLP-FedProx (nonlinear) | UNSW | 5,39 | +11,09 | 6,01 | 11 | 0 | 9 |
-| MLP-FedProx (nonlinear) | CIC-Multi | 5,72 | +0,76 | 26,13 | 3 | 7 | 10 |
-| Kontrol dekopel (`attack_cat`) | UNSW | 4,74 | +6,19 | 5,81 | 14 | 1 | 5 |
-| Kontrol dekopel (`attack_cat`) | CIC-Multi | 0,59 | +1,16 | 7,69 | 12 | 2 | 6 |
-
-Tabel 17 dan Gambar 4B memakai definisi aktif yang sama, yaitu sedikitnya satu tindakan berubah terhadap F1. Saat transfer, gerbang terpilih pada MLP-FedProx benih 1304 dan kontrol kategori benih 1309 tidak mengubah tindakan. Keduanya masuk kolom terakhir. Tingkat kelulusan di antara kebijakan aktif di CIC gabungan mencapai 4/9 untuk MLP-FedAvg, 3/10 untuk MLP-FedProx dan 12/14 untuk kontrol kategori.
-
-Pada kontrol kategori serangan, interaksi mencapai +0,82 [−5,05 hingga +6,68] di UNSW dan +0,88 [−3,11 hingga +4,87] di CIC multi-hari. Kontrol ini menunjukkan sensitivitas terhadap pembentukan peserta. Perubahan komposisi data dan hubungannya dengan kunci katalog terjadi bersamaan sehingga kontribusi kausal masing-masing belum terisolasi.
-
-### 5.11 Post-Selection Certification
-
-Dari 20 pembagian, seleksi awal pada toleransi 25 unit mengusulkan sembilan kandidat selain F1. Delapan lolos kedua syarat sertifikasi. Satu kandidat yang gagal diganti F1 sehingga 12 pembagian tidak menggunakan laporan. Tabel 18 membedakan delapan kandidat aktif dari seluruh pembagian yang menentukan rata-rata hasil.
-
-**Table 18. Frozen policies after certification at 5% risk and 25 loss units**
-
-| Tahap | Aktif lolos kedua syarat | Perubahan per 1.000 | Manfaat vs. F1 | Pelampauan (%) | CVaR 95% |
+| Kebijakan | Otomatis (%) | Tindakan aktif (%) | Rata-rata tinjauan per panel | Tunggu per tinjauan (menit) | Kerugian per 1.000 aliran |
 |---|---:|---:|---:|---:|---:|
-| Sertifikasi UNSW | 8/8 | 7,89 | +15,60 | 0,19 | 2,41 |
-| Uji akhir UNSW | 7/8 | 7,64 | +14,71 | 0,35 | 3,58 |
-| CIC satu hari | 0/8 | 9,13 | −10,26 | 39,65 | 88,86 |
-| CIC gabungan | 0/8 | 8,91 | +1,11 | 22,15 | 34,05 |
+| B1 | 100,00 | 89,07 | 0 | — | 910,77 |
+| B2 | 100,00 | 88,52 | 0 | — | 898,52 |
+| B3 | 49,73 | 38,80 | 184 | 11,89 | 1.011,73 |
+| B4 | 73,77 | 62,84 | 96 | 1,43 | 601,11 |
+| B9 | 75,97 | 65,04 | 87,95 | 0,59 | 620,65 |
+| B10 | 70,65 | 59,72 | 107,43 | 3,72 | 650,52 |
 
-Empat kolom numerik terakhir merata-ratakan semua 20 pembagian termasuk nilai nol setelah kembali ke F1. Pada CIC gabungan, manfaat positif menyertai seringnya pelampauan. Angka sertifikasi dihitung setelah keputusan penerimaan dan tidak memberikan estimasi kinerja pengujian yang bebas seleksi. Tabel 18 mengukur kandidat terpilih dalam audit retrospektif, sedangkan Tabel 15 memakai 100 pembagian lain tanpa tahap sertifikasi tambahan.
+Tanpa pengalihan, selisih kerugian B2 terhadap B1 sebesar −12,24 unit per 1.000 aliran (interval bootstrap Monte Carlo 95% sebesar −12,79 hingga −11,75). Keuntungan tersebut habis pada biaya sekitar 0,0224 unit per konsultasi. Pada ambang pengalihan identik, B3 mengurangi rata-rata gangguan dari 40,69 menjadi 5,65 menit-aliran per panel dibandingkan B4, tetapi menambah 88 permintaan tinjauan. Selisih kerugian B3 terhadap B4 mencapai +410,62 unit (+406,26 hingga +414,97), dan terhadap B2 sebesar +113,20 unit (+107,86 hingga +118,47).
 
-Pada toleransi 25 dan risiko 5%, jumlah aktif yang lolos pada empat tahap tetap 8, 7, 0 dan 0 saat jumlah rangkaian berubah dari 200 ke 1.000 dan 2.000. Pada 2.000 rangkaian, pengetatan risiko menjadi 1% menyisakan tujuh kandidat aktif pada sertifikasi. Pada risiko 10% jumlahnya delapan. Pada risiko 5% dan toleransi 0, 10, 25 dan 50 unit, masing-masing enam, tujuh, delapan dan sembilan kandidat aktif lolos sertifikasi.
+B9 menambah 19,54 unit kerugian dibandingkan B4 (17,73 hingga 21,38). Ketika skor fusi digunakan, B10 menurunkan kerugian sebesar 361,20 unit dibandingkan B3 (selisih −366,82 hingga −355,56), tetapi menambah 29,88 unit dibandingkan B9 (27,00 hingga 32,83). Karena itu, penurunan kerugian B10 terhadap B3 menunjukkan manfaat perubahan aturan pengalihan pada panel ini. Selisih tersebut tidak mengukur manfaat penambahan LLM pada B9. Pada pasangan B10 dan B9, rata-rata gangguan turun dari 47,75 menjadi 38,02 menit-aliran per panel, sedangkan rata-rata jumlah tinjauan meningkat dari 87,945 menjadi 107,430.
 
-### 5.12 Distribution-Aware Collaboration
+Dibandingkan dengan kebijakan numerik masing-masing, kerugian meningkat 68,31% pada pengalihan berbasis ambiguitas dan 4,81% pada pengalihan berbasis antrean. Selisih kedua efek pada skala biaya adalah −380,74 unit per 1.000 aliran (interval Monte Carlo 95% sebesar −386,09 hingga −375,33). Dengan skor fusi yang sama, perubahan dari B3 ke B10 mengurangi kerugian 35,70%. Ketiga perbandingan ini menggunakan panel terpilih dan belum memasukkan biaya inferensi. Analisis pemeringkatan pada Lampiran B menunjukkan bahwa pada K=20 fusi skor tidak mengubah NDCG ketika kedua proksi dipertahankan.
 
-**Table 19. Mean gain relative to F1 and active risk checks across 20 partitions**
+Pada pencarian terpisah dengan kalibrasi per skor, semua 404 kandidat melanggar sedikitnya satu kendala dalam setiap ulangan pencarian. Tidak ada kandidat yang dapat diteruskan ke bagian pengujian. Batas keempat keluarga serta selisih batas B3–B4 dan B10–B9 tidak terdefinisi pada skenario ini.
 
-| Metode | UNSW | CIC satu hari | CIC gabungan | Aktif lolos / aktif di CIC gabungan |
+**Table 9. Lowest mean disruption among candidates with mean peak demand at most 200**
+
+| Kebijakan | Minimum rata-rata gangguan (menit-aliran) | Kandidat lolos penyaringan |
+|---|---:|---:|
+| B3 | 2.164,26 | 0/101 |
+| B4 | 1.982,15 | 0/101 |
+| B9 | 1.573,66 | 0/101 |
+| B10 | 1.756,57 | 0/101 |
+
+Rata-rata gangguan terendah pada Tabel 9 masih lebih dari tiga kali batas 500 menit-aliran. Ringkasan rata-rata ini membantu menjelaskan pertentangan antara beban tinjauan dan gangguan. Keputusan tentang kelayakan tetap menggunakan pelanggaran per ulangan. Kegagalan juga terjadi pada kebijakan tanpa LLM. Sampel yang diperkaya dengan aliran ambigu membatasi interpretasi penyebab kegagalan.
+
+Persentil ke-95 latensi yang tersimpan untuk 200 konsultasi sebesar 3,38 detik. Semua nama fitur yang dikutip dalam bidang atribusi terstruktur termasuk dalam lima fitur SHAP yang diberikan. Pemeriksaan nama fitur ini tidak menguji kebenaran penalaran atau kesesuaian taktik. Interval berasal dari pengacakan waktu, urutan dan dampak pada panel tetap. Panel ini tidak memberikan estimasi perubahan batas maksimum pada trafik operasional.
+
+Pada seluruh panel, 195 dari 1.827 nama fitur unik per aliran yang dikutip di bidang SHAP tidak terdapat pada lima atribusi yang disediakan. Seluruh 997 kutipan dalam 200 konsultasi selektif sesuai daftar. Sebanyak 59 pengenal CVE yang dikutip pada 56 aliran ditemukan dalam petunjuk yang diberikan, termasuk satu kutipan pada kelompok selektif. Pencocokan ini hanya memeriksa keanggotaan pengenal per aliran. Fitur di luar daftar SHAP dapat muncul pada telemetri dan pengenal yang cocok tidak membuktikan bahwa suatu kerentanan benar-benar relevan.
+
+### 5.6 Operational Stress, Feasibility Map and Safety Margin
+
+![Peta kelayakan B4 dan B9 pada data pengembangan UNSW](figure12/l12_12_map.png)
+
+**Figure 1. Pointwise feasibility of frozen candidates under alternative operating limits.** Angka menunjukkan persentase keputusan otomatis pada pemeriksaan baru. Tanda × berarti kandidat terpilih melampaui batas kepercayaan risiko yang disyaratkan. Tanda — berarti tidak ada kandidat yang lolos pencarian.
+
+Dari 49 kombinasi batas, B4 menghasilkan kandidat pada 35 sel dan lolos pemeriksaan pada 25 sel. B9 menghasilkan kandidat pada 34 sel dan lolos pada seluruh 34 sel tersebut. Sel memakai rangkaian yang sama sehingga hitungan ini bersifat deskriptif. Pada batas gangguan 500 menit dan 200 permintaan, B4 mengalami 12 pelanggaran dan B9 tidak mengalami pelanggaran pada 200 benih khusus peta.
+
+**Table 10. D1–B9 under changes in operating conditions, fixed review threshold 0.31**
+
+| Kondisi | Cakupan (%) | Kerugian rata-rata | Gangguan rata-rata (menit-aliran) | Rata-rata beban puncak | Ulangan melanggar dari 200 |
+|---|---:|---:|---:|---:|---:|
+| Dasar | 89,63 | 454,20 | 436,01 | 125,37 | 0 |
+| Dampak serangan bervariasi | 91,78 | 764,74 | 496,06 | 102,29 | 200 |
+| Analis dengan kesalahan dan durasi bervariasi | 95,42 | 480,67 | 598,62 | 61,72 | 200 |
+| Lonjakan kedatangan | 90,40 | 457,31 | 458,00 | 226,50 | 200 |
+| Gabungan | 96,09 | 785,47 | 648,84 | 116,91 | 200 |
+
+Pada skenario gabungan, cakupan otomatis meningkat pada seluruh 200 pasangan ulangan. Kenaikan rata-rata mencapai 6,46 poin persentase (interval Monte Carlo 95% sebesar 6,44 hingga 6,49). Cakupan tindakan aktif naik dari 65,25% menjadi 71,45%. Meskipun rata-rata beban puncak turun dari 125,37 menjadi 116,91 permintaan per jam, kerugian dan gangguan melampaui batas dalam setiap ulangan.
+
+![Cakupan otomatis dan frekuensi pelanggaran setiap kendala pada lima kondisi D1–B9](figure12/l12_19_feasibility.png)
+
+**Figure 2. Automatic coverage and operational feasibility under stress.** Panel kiri menunjukkan cakupan rata-rata. Panel kanan menghitung ulangan yang melampaui batas kerugian, gangguan, atau permintaan tinjauan. Kolom terakhir menghitung setiap ulangan paling banyak satu kali, meskipun beberapa batas terlampaui.
+
+Keempat kondisi di luar kondisi dasar sama-sama mencatat 200 ulangan dengan pelanggaran, tetapi kendala yang terlampaui berbeda. Ketika dampak serangan bervariasi, kerugian melampaui batas dalam 200 ulangan dan gangguan dalam 85 ulangan. Ketika akurasi dan durasi pemeriksaan analis berubah, hanya gangguan yang melampaui batas. Saat kedatangan melonjak, permintaan tinjauan melampaui batas dalam seluruh ulangan dan gangguan dalam lima ulangan.
+
+Untuk memisahkan pengaruh rata-rata bobot aset dari variasinya, kami mengulang D1–B9 pada benih 3000–3199. Kami membandingkan bobot seragam dengan bobot acak yang diskalakan secara proporsional agar rata-rata setiap ulangan tepat 1 atau 1,875. Pada rata-rata 1, kerugian untuk bobot seragam dan bervariasi masing-masing 454,20 dan 449,40 tanpa pelanggaran. Pada rata-rata 1,875, kerugian masing-masing 775,76 dan 764,49 dengan 200/200 pelanggaran pada keduanya. Dalam perbandingan ini, kenaikan rata-rata bobot sudah cukup untuk menggagalkan kebijakan. Variasi pada rata-rata tetap 1 tidak menghasilkan kegagalan.
+
+**Table 11. Operational safety margin on D1 with the proportion filter, seeds 3000–3199**
+
+| Kebijakan dan kondisi | Rata-rata margin (%) | Persentil kelima (%) | Ulangan dengan margin negatif |
+|---|---:|---:|---:|
+| B4, dasar | +5,98 | −0,80 | 17/200 |
+| B9, dasar | +12,80 | +6,00 | 0/200 |
+| B9, variasi dampak serangan | −17,65 | −19,81 | 200/200 |
+| B9, variasi kinerja analis | −19,72 | −27,40 | 200/200 |
+| B9, lonjakan | −13,25 | −16,50 | 200/200 |
+| B9, gabungan | −29,79 | −37,81 | 200/200 |
+
+Pada kondisi dasar, rata-rata margin positif untuk B4 dan B9. Namun, untuk B4 persentil kelima sudah negatif. Pada skenario gabungan, B9 mencapai cakupan tertinggi di Tabel 10 sekaligus memiliki margin rata-rata terendah di Tabel 11. Frekuensi dan besar pelampauan memberikan informasi yang berbeda.
+
+**Table 11a. Sensitivity of fixed D1 policies to hypothetical operating limits**
+
+| Skenario | Batas kerugian / gangguan / tinjauan puncak | Toleransi risiko | Margin rata-rata B4 / B9 (%) | Pelanggaran B4 / B9 | Batas atas risiko masing-masing |
+|---|---|---:|---:|---:|---:|
+| Restriktif | 500 / 350 / 150 | 1% | −23,46 / −25,15 | 500 / 500 | 100% |
+| Moderat | 650 / 500 / 200 | 5% | +13,57 / +12,40 | 0 / 0 | 0,597% |
+| Permisif | 800 / 650 / 250 | 10% | +33,52 / +32,61 | 0 / 0 | 0,597% |
+
+Kami membekukan B4 pada 0,46 dan B9 pada 0,31 dari Tabel 6. Tiap skenario memakai 500 ulangan berpasangan yang sama (benih 23000–23499) pada kumpulan pemeriksaan UNSW. Batas berturut-turut dinyatakan dalam unit per 1.000 aliran, menit-aliran per simulasi dan permintaan per jam. Untuk nol pelanggaran, batas atas satu sisi 95% sebesar $1-0{,}05^{1/500}$ memungkinkan pemeriksaan toleransi 1% per kandidat. Kedua kebijakan lolos pada skenario moderat dan permisif. Kegagalan keduanya pada skenario restriktif berlaku untuk ambang beku. Karena batas berubah bersama, hasil ini tidak mengisolasi dampak setiap batas.
+
+### 5.7 Cross-Domain Robustness and Target Re-estimation
+
+#### 5.7.1 Frozen Policies
+
+**Table 12. Transfer performance and automatic coverage of B9**
+
+| Detektor dan data | F1 | MCC | ECE | Cakupan B9 (%) | Pelanggaran per 200 |
+|---|---:|---:|---:|---:|---:|
+| D1, uji UNSW | 0,839 | 0,617 | 0,114 | 86,19 | 200 |
+| D2, uji UNSW | 0,851 | 0,647 | 0,098 | 86,08 | 200 |
+| D1, uji CIC | 0,588 | 0,272 | 0,308 | 75,97 | 200 |
+| D2, uji CIC | 0,118 | −0,270 | 0,465 | 81,89 | 200 |
+
+D2 meningkatkan F1 pada uji UNSW, tetapi mengalami penurunan tajam pada CIC. Semua kandidat terpilih di kedua konfigurasi melanggar sedikitnya satu batas pada setiap ulangan pengujian UNSW dan CIC. Untuk B6 dengan $\epsilon=0{,}05$ tetap pada D1, proporsi label benar yang masuk himpunan prediksi turun dari 95,2% saat pemeriksaan menjadi 85,2% pada uji UNSW dan 68,8% pada CIC. Jaminan nominal pada sumber tidak dapat diasumsikan berlaku pada domain tujuan.
+
+Dari 82.332 aliran uji UNSW, sebanyak 39.765 memiliki kombinasi tiga fitur yang sama dengan baris pengembangan. Untuk seluruh 42 fitur tanpa pengenal dan label, jumlah kecocokan adalah 8.541. Setelah mengecualikan pola masukan yang pernah muncul, tersisa 42.567 aliran untuk D1 dan 42.736 untuk D2. F1 masing-masing menjadi 0,715 dan 0,722. Semua kandidat terpilih tetap melanggar batas dalam 200 dari 200 ulangan pada kedua bagian tersebut. Komposisi trafik ikut berubah saat penyaringan sehingga perbedaan F1 tidak dapat diatribusikan sepenuhnya pada duplikasi.
+
+Pada data pengembangan, D3–B9 memilih $\lambda=0{,}94$, mencapai cakupan pemeriksaan 95,62% dan melanggar kendala pada 2 dari 200 ulangan. Pada uji UNSW, F1 mencapai 0,885 dan cakupan mencapai 92,02%, tetapi seluruh 200 ulangan melanggar kendala.
+
+#### 5.7.2 Target Calibration and Discrimination
+
+**Table 13. Frozen B9 on the common CIC evaluation subset, with adaptation only for D4**
+
+| Detektor | F1 | MCC | ECE | Cakupan otomatis (%) | Kerugian per 1.000 aliran | Pelanggaran |
+|---|---:|---:|---:|---:|---:|---:|
+| D1 | 0,5883 | 0,2719 | 0,3083 | 75,98 | 944,76 | 200/200 |
+| D2 | 0,1182 | −0,2697 | 0,4646 | 81,93 | 1.830,60 | 200/200 |
+| D3 | 0,000032 | −0,4269 | 0,5919 | 97,06 | 2.350,67 | 200/200 |
+| D4 | 0 | 0 | 0,0094 | 75,79 | 1.248,47 | 200/200 |
+
+**Table 14. Discrimination and calibration on the same 1,038,084 CIC evaluation flows**
+
+| Skor | ROC-AUC | AP | Brier | ECE | Skor unik | Pasangan seri (%) |
+|---|---:|---:|---:|---:|---:|---:|
+| XGBoost mentah D3/D4 | 0,3616 | 0,3981 | 0,53518 | 0,57820 | 20.189 | 0,67 |
+| D3 | 0,3927 | 0,3975 | 0,57294 | 0,59187 | 637 | 17,75 |
+| D4 | 0,5746 | 0,4030 | 0,22595 | 0,00942 | 30 | 48,17 |
+| Logistik target | 0,6384 | 0,5005 | 0,17869 | 0,23443 | 20.189 | 0,67 |
+| Konstan | 0,5000 | 0,3633 | 0,23132 | 0,00360 | 1 | 100,00 |
+
+Median skor mentah untuk serangan sebesar 0,0574, sedangkan untuk trafik normal sebesar 0,1322. Pada D3, persentil ke-95 skor serangan hanya 0,0035 dan kuartil atas trafik normal mencapai 0,9458. Kedua kalibrator isotonik memetakan vektor skor mentah yang sama secara terpisah. Kami memeriksa seluruh 249.257.634.164 pasangan serangan–normal dengan penghitungan frekuensi per skor. Tidak ada pasangan yang terbalik relatif terhadap skor mentah.
+
+Dalam ROC-AUC, pasangan seri memperoleh kredit setengah. Terhadap seluruh pasangan, D4 mengubah 45,05% dari salah urut menjadi seri dan 2,45% dari benar menjadi seri. Pada D3, proporsinya 11,66% dan 5,42%. Setengah selisih kedua proporsi pada setiap kalibrator menghasilkan kenaikan AUC terhadap skor mentah sebesar 0,213017 untuk D4 dan 0,031164 untuk D3. Perbedaan pengelompokan skor menjelaskan seluruh selisih AUC 0,181853 antara keduanya.
+
+Sebagai pembanding diagnostik, regresi logistik satu prediktor pada probabilitas mentah menggunakan sampel kalibrasi D4 dan regularisasi L2 dengan C = 1. Koefisien −7,4623 dan intersep 0,4091 menghasilkan fungsi menurun. Pembalikan seluruh pasangan dengan skor berbeda memberi AUC sebesar satu dikurangi AUC mentah. Kami belum menguji kelayakan operasional pembanding ini.
+
+![Diagram reliabilitas D3, D4 dan prediksi konstan](figure12/l12_21_reliability.png)
+
+**Figure 3. Reliability of D3, D4 and the calibration-set prevalence baseline.** Setiap titik mewakili satu interval skor yang terisi. Titik lebih besar menunjukkan lebih banyak aliran. Garis putus-putus menunjukkan kesesuaian sempurna antara skor rata-rata dan proporsi serangan.
+
+Prediksi konstan 0,36687 menghasilkan ECE terendah meskipun tidak membedakan kelas. D4 memberikan skor Brier lebih rendah serta ROC-AUC dan AP lebih tinggi daripada konstanta. Skor maksimum D4 hanya 0,41025 sehingga tidak ada aliran yang mencapai ambang klasifikasi 0,5. Keputusan B9 tetap mengikuti perhitungan biaya. Dibandingkan D3, D4 menurunkan ECE 98,41% dan kerugian rata-rata 46,89%. Kedua konfigurasi tetap melanggar kendala dalam setiap ulangan.
+
+#### 5.7.3 Target-Domain Boundary Re-estimation
+
+**Table 15. Minimum mean loss per 1,000 flows and screening outcomes on the CIC search split**
+
+| Detektor | B4 | B6 | B9 | Kandidat lolos B4 / B6 / B9 |
 |---|---:|---:|---:|---:|
-| F1 | 0 | 0 | 0 | — |
-| F3 | −9,67 | −26,40 | +11,40 | 3/20 |
-| Median | −87,70 | −112,25 | +24,38 | 0/20 |
-| Stacking logistik | −23,57 | −43,39 | −25,36 | 1/20 |
-| Gerbang belajar berbobot biaya | +24,21 | −20,82 | +6,74 | 6/19 |
-| RACE-Fusion G₀ | +17,61 | −12,23 | +2,40 | 2/10 |
-| G₀ dengan penolakan keras | +15,75 | 0,00 | 0,00 | — |
-| G₀ adaptif | +16,12 | −1,81 | +1,85 | 5/10 |
-| Oracle berakses label | +62,64 | +34,34 | +64,81 | 20/20 |
+| D1 | 770,39 | 708,30 | 834,38 | 0 / 0 / 0 |
+| D2 | 1.800,43 | 1.783,96 | 1.793,98 | 0 / 0 / 0 |
+| D3 | 1.882,59 | 1.922,04 | 2.258,02 | 0 / 0 / 0 |
+| D4 | 1.489,06 | 1.922,04 | 1.226,43 | 0 / 0 / 0 |
 
-Tabel 19 menguji setiap metode langsung pada data akhir yang sama tanpa memilih pemenang dari data tersebut. Kolom terakhir menggunakan batas atas risiko satu sisi 97,5% pada 2.000 rangkaian dengan toleransi 25 unit dan risiko 5%. Ini adalah diagnostik risiko per metode, bukan sertifikasi gabungan pada Tabel 18. Gerbang belajar memberi manfaat tertinggi di UNSW di antara metode tanpa label uji. Median menghasilkan manfaat tertinggi di CIC gabungan tetapi gagal memenuhi kendala risiko pada seluruh pembagian. Oracle hanya memberikan acuan bagi perubahan yang tersedia dari F3.
+Setiap sel kebijakan merangkum 101 parameter. Dari 1.212 kombinasi nominal, 101 hasil B6 digunakan bersama oleh D3 dan D4. Setiap kandidat melanggar sedikitnya satu kendala pada seluruh 200 ulangan pencarian. Kerugian rata-rata terendah, 708,30 pada D1–B6, masih melampaui batas 650. Pada B9, minimum rata-rata gangguan untuk D1 hingga D4 berturut-turut 3.086,30, 1.365,58, 2.052,79 dan 4.409,83 menit-aliran. Minimum antarukuran dapat terjadi pada ambang berbeda. Penyaringan tetap menggunakan kejadian pelanggaran gabungan per ulangan.
 
-![Manfaat dan risiko ekor tiga pengendali](figure13/l13_adaptive.png)
-
-**Figure 5. Average benefit and tail risk relative to the federated detector.** Kedua pengendali pergeseran pada gambar ini memakai histogram skor yang sama. Penolakan keras menghasilkan nol pada kedua ukuran CIC karena keputusan F1 dipertahankan.
-
-Pada CIC satu hari, CVaR rata-rata turun dari 94,65 [30,98 hingga 158,31] untuk G₀ menjadi 39,95 [5,27 hingga 74,62] pada varian adaptif. Pada CIC gabungan, nilainya turun dari 34,97 [11,12 hingga 58,82] menjadi 24,18 [4,25 hingga 44,11]. Interval 95% ini mengukur variasi rata-rata CVaR antarpartisi. Hasil tidak menjamin bahwa setiap penerima memperoleh manfaat. Di CIC satu hari, hanya tiga dari sepuluh kebijakan adaptif aktif lolos pemeriksaan risiko.
-
-Pada CIC satu hari, laporan tersedia untuk 64,95% aliran. Gerbang adaptif menerima skor fusi pada sekitar 2,1% seluruh aliran. Hanya 4,01 keputusan per 1.000 yang berubah, terdiri atas 0,64 perubahan menguntungkan dan 3,37 merugikan. Rasio total manfaat terhadap total perubahan mencapai −45,21 unit per 100 perubahan, dibandingkan −128,99 untuk G₀. Pada CIC gabungan, varian adaptif menghasilkan +36,87 unit per 100 perubahan. Menerima skor tidak selalu mengubah tindakan.
-
-### 5.13 Interaction Mechanisms and Semantic Mapping
-
-Pada CIC satu hari, bukti pada model lokal menghasilkan −12,62 unit dari perubahan menuju intervensi dan +91,22 dari perubahan menuju pemantauan. Setelah federasi, kontribusi masing-masing menjadi −60,68 dan +34,28. Keduanya menjelaskan secara aritmetis interaksi sekitar −105,01 unit pada sampel audit. Brier F1 membaik dari 0,3027 menjadi 0,2993 setelah fusi, sedangkan ECE naik dari 0,3538 menjadi 0,3571. Informasi bersyarat terkoreksi pada baris dengan laporan mencapai 0,157 bit untuk model lokal dan 0,149 bit setelah federasi. Penurunan kecil ini tidak cukup untuk menyimpulkan bahwa redundansi adalah penyebab tunggal. Perubahan keputusan di sekitar ambang menghasilkan kontribusi biaya yang berbeda meskipun informasi tambahan masih terukur.
-
-**Table 20. Detector sensitivity on the same final rows**
-
-| Domain | AUC FedAvg awal | AUC SFM-FedAvg | AUC XGBoost lokal dengan SFM | Interaksi SFM [IK 95%] |
-|---|---:|---:|---:|---:|
-| UNSW | 0,773 | 0,785 | 0,970 | +11,26 [−2,26 hingga 24,77] |
-| CIC satu hari | 0,519 | 0,570 | 0,422 | −16,23 [−31,79 hingga −0,67] |
-| CIC gabungan | 0,653 | 0,662 | 0,488 | −0,20 [−10,44 hingga 10,04] |
-
-SFM memperbaiki pemeringkatan FedAvg pada ketiga kumpulan. Pada CIC satu hari, interaksi negatif melemah tetapi masih terlihat. Pada CIC gabungan, interval mencakup nol. XGBoost lokal memiliki AUC tertinggi di UNSW dan kurang dari 0,5 di kedua korpus CIC. Hasil ini memperlihatkan bahwa kekuatan detektor di sumber tidak cukup untuk menyingkirkan pergeseran distribusi sebagai penjelasan atas hasil transfer.
-
-### 5.14 Time Blocks, Scale and Communication
-
-Pada 14 Februari 2018, kami mengelompokkan hasil uji menurut sepuluh nilai jam yang tersimpan dan mengambil ulang blok jam sebanyak 5.000 kali dengan pengembalian. Seluruh baris dan pengulangan dalam jam yang sama mengikuti bloknya. Manfaat adaptif terhadap F1 negatif di semua kelompok jam. Rerata berbobot aliran mencapai −1,81 unit [persentil 2,5–97,5% sebesar −2,77 hingga −1,24]. Nilai G₀ mencapai −12,23 [−16,88 hingga −9,14]. Ini adalah pemeriksaan deskriptif pada satu tanggal. Format jam tanpa penanda pagi atau sore, keterkaitan sesi dan jumlah blok yang kecil membatasi inferensi temporal.
-
-**Table 21. Scale sensitivity on UNSW, ten partitions per setting**
-
-| Organisasi | Manfaat F3 | Pelampauan F3 | Manfaat G₀ | Pelampauan G₀ | Perubahan G₀ per 1.000 |
-|---:|---:|---:|---:|---:|---:|
-| 4 | −18,19 | 70,87% | +14,28 | 0,38% | 6,92 |
-| 8 | −20,43 | 76,62% | +19,53 | 0,12% | 10,13 |
-| 16 | +9,31 | 90,10% | +36,45 | 0,44% | 18,12 |
-
-Pada 16 peserta, fusi langsung menghemat rata-rata 9,31 unit tetapi sedikitnya satu penerima mengalami kerugian tambahan di atas toleransi pada 90,10% rangkaian. Perubahan ukuran kelompok, dukungan katalog, dan jumlah sumber terjadi bersamaan. Perbandingan ini tidak mengisolasi pengaruh jumlah peserta saja.
-
-Pada 1.000 aliran uji pertama per penerima dan 20 pembagian awal, kami mengodekan sumber, kunci, skor, dukungan, keandalan dan usia. Format biner memakai dua bilangan 8 bit, tiga bilangan pecahan 32 bit dan satu bilangan bulat 32 bit. Ukuran rata-rata per laporan adalah 18 byte untuk format biner dan 66,09 byte untuk larik JSON ringkas. Setelah satu pemanasan dan lima pengulangan, median waktu pengodean dan pembacaan kembali per pesan pada mesin lokal adalah 0,20 dan 4,51 mikrodetik. Angka ini tidak menyertakan autentikasi, transportasi jaringan, inferensi atau pelaksanaan mitigasi.
+Pemantauan tanpa intervensi menghasilkan kerugian 1.834,74 dengan 200 pelanggaran. Aturan ideal berakses label menghasilkan 183,47 tanpa pelanggaran. Keduanya mencatat nol gangguan dan nol tinjauan. Sebagai acuan teoretis, aturan ideal memperlihatkan bahwa batas dapat dipenuhi dengan informasi sempurna. Tidak ada kandidat B4, B6 atau B9 yang dapat diteruskan ke pemeriksaan dan pengujian akhir. Batas empiris pada kisi ini tidak terdefinisi. Pencarian ini terpisah dari uji panel LLM pada Tabel 9.
 
 ## 6. Discussion
 
-### 6.1 Attribution and Local Authority
+### 6.1 Automatic Coverage and Operational Feasibility
 
-Tiga pembanding menjawab pertanyaan yang berbeda. F0 mengukur nilai beralih dari sistem lokal, F1 mengukur nilai laporan setelah bergabung dalam federasi, dan F3 mengukur nilai seleksi dibandingkan penerimaan laporan secara langsung. Dalam replikasi CIC satu hari, seleksi memperbaiki F3 tetapi tetap kalah terhadap F1. Bahkan pada transfer CIC multi-hari—ketika manfaat rata-rata $G_0$ maupun batas perluasan $\Pi_{\text{ext}}$ sedikit positif (+1,89 dan +3,24 unit)—CVaR 95% penerima terburuk tetap mencapai 35,71 hingga 43,81 unit. Penolakan sebagian laporan berdasarkan riwayat domain asal saja belum cukup untuk mempertahankan risiko ekor pada tingkat yang terukur di sumber.
+Cakupan 96,09% pada skenario gabungan mengukur seberapa sering B9 mengambil keputusan sendiri. Kebijakan tersebut gagal memenuhi kendala pada seluruh ulangan. Karena ambang B9 dipertahankan, hasil ini menunjukkan kegagalan transfer kebijakan terpilih. Penentuan apakah ada kebijakan lain yang layak pada skenario gabungan membutuhkan pencarian tersendiri.
 
-Kegagalan transfer juga terlihat pada ukuran ekor lintas arsitektur. Pada pengujian UNSW 100 partisi, 92 pembagian memenuhi batas risiko jika kebijakan tanpa pengaruh laporan ikut dihitung, tetapi hanya 48 pembagian benar-benar mengubah tindakan dan lolos. Pada CIC satu hari, hitungan yang sama berubah menjadi 48 dan empat.
+Gambar 2 menunjukkan mengapa penyebab pelanggaran perlu diperiksa sebelum mengubah kapasitas analis. Saat kedatangan melonjak, evaluasi perlu meninjau kemampuan melayani permintaan pada jam sibuk. Pada skenario gabungan, beban puncak selalu berada di bawah batas, sedangkan kerugian dan gangguan selalu melampauinya. Dalam kondisi itu, perubahan aturan tindakan dan dampak kesalahan perlu diuji bersama penambahan analis.
 
-Hasil CIC juga memberikan dua jawaban berbeda untuk dua posisi awal organisasi. Organisasi yang memulai dari detektor lokal memperoleh manfaat agregat ketika beralih ke F3. Organisasi yang sudah menggunakan F1 mengalami kenaikan kerugian rata-rata atau lonjakan risiko ekor ketika mengaktifkan bukti yang sama. Bahkan di antara peserta sistem lengkap, manfaat Org-3 cukup besar untuk membalik arah rata-rata. Evaluasi kolaborasi perlu melaporkan pembanding yang tersedia bagi masing-masing penerima sebelum menyatakan nilai tambahan pertukaran.
+Perubahan skor LLM juga dapat mengubah jumlah kasus yang masuk antrean. Pada panel terpilih, B10 mengurangi waktu tunggu dibandingkan B3. Namun, pembanding yang mengisolasi penambahan skor pada aturan antrean yang sama adalah B9. Dibandingkan B9, B10 justru menambah rata-rata 19,49 tinjauan per panel dan meningkatkan kerugian. Pembedaan pasangan ini penting untuk menilai kontribusi LLM.
 
-Pada CIC, F3 meningkatkan intervensi keliru meskipun Brier membaik. Kecocokan kelompok paket dan durasi belum menjamin kesesuaian konteks. Pelindung pergeseran distribusi menghasilkan CVaR nol terhadap F1 di CIC melalui abstensi penuh. Angka itu hanya berlaku bagi gerbang yang dilindungi secara langsung. Memasukkan gerbang tersebut ke dalam daftar kandidat tidak menjamin bahwa prosedur seleksi memilihnya, dan kerugian dasar F1 tetap ada.
+Kualitas pemeringkatan dan kesesuaian taktik mengukur dua hal yang berbeda. Sebuah aliran dapat berada di urutan atas karena probabilitas serangan dan kepentingan layanannya tinggi meskipun dugaan taktiknya keliru. Jika pilihan tindakan bergantung pada taktik tersebut, prioritas yang tepat masih dapat menghasilkan tindakan yang merugikan. Perbandingan kebijakan pada Tabel 3 diperlukan untuk menilai konsekuensi itu.
 
-### 6.2 Threats to Validity
+### 6.2 Classification Coverage and Operational Authority
 
-Empat organisasi berasal dari partisi buatan. Pada skenario utama, durasi turut menentukan alokasi peserta dan kunci laporan, sedangkan profil biaya utama terkait dengan identitas peserta. Kontrol acak, biaya seragam, 24 permutasi biaya, serta kontrol dekopel non-durasi berbasis `attack_cat` memperlihatkan sensitivitas langsung terhadap rancangan tersebut. Pengulangan pada berkas yang sama tidak mewakili jaringan atau hari operasional yang sepenuhnya independen. Pemisahan sidik lima fitur mengurangi tumpang tindih persis antarperan tetapi belum memisahkan sesi, kampanye atau seluruh korelasi dalam trafik.
+Cakupan klasifikasi sekitar 80% pada Tabel B2 berarti 65.866 aliran tetap menerima prediksi. Pada saat yang sama, 16.466 aliran disisihkan tanpa diketahui berapa banyak insiden unik yang diwakilinya. Tanpa waktu kedatangan, pengelompokan peringatan, dan durasi pemeriksaan, angka tersebut belum dapat diterjemahkan menjadi kebutuhan analis per jam. Demikian pula, satu alarm palsu tidak selalu memicu satu tindakan yang mengganggu layanan. Tabel B4 menunjukkan perubahan biaya akibat variasi bobot dua jenis kesalahan prediksi, sedangkan batas otonomi pada Bagian 3.7 berlaku untuk keputusan yang konsekuensinya telah dihitung.
 
-Meskipun pengujian batas keamanan kolaborasi kini mencakup regresi logistik, perluasan frontier empiris, MLP-FedAvg, MLP-FedProx dan transfer multi-hari CSE-CIC-IDS2018 (13 kategori serangan), fitur turunan SFM tetap berpangkal pada lima atribut aliran yang diselaraskan agar kompatibel lintas dataset tanpa pemetaan protokol spesifik. Kinerja pada representasi fitur yang lebih kaya (misalnya NetFlow terstandarisasi lengkap atau model pohon gradien federatif) perlu diuji pada riset lanjutan. Pada federasi campuran, domain dan biaya penerima masih terkait. Usia, identitas asal dan keandalan tersedia secara sintetis atau melalui riwayat berlabel. Kemampuan mendeteksi pemalsuan asal, biaya transportasi jaringan dan privasi formal belum diuji, dan tidak ada klaim bahwa skor historis setara dengan laporan insiden terverifikasi.
+### 6.3 Failure Analysis
 
-Durasi pemulihan merupakan asumsi skenario pada episode terpisah. Simulator tidak mengukur kegagalan pembatalan pada infrastruktur nyata, ketergantungan antarlayanan, kapasitas tinjauan analis atau ketersediaan aplikasi. Model dua tindakan (pemantauan vs. intervensi sementara) menyederhanakan spektrum respons operasional nyata tanpa memodelkan antrean analis atau kebijakan eskalasi bertingkat.
+Pada D1, prosedur pemilihan memengaruhi apakah B4 lolos pemeriksaan. Perbandingan B4 dan B9 pada satu ambang saja tidak cukup untuk menilai keluarga kebijakan. Pada CIC, pencarian ulang untuk B4, B6 dan B9 juga tidak memulihkan kelayakan. Kegagalan ini tidak mengesampingkan keluarga lain, pelatihan ulang detektor atau perubahan kapasitas.
 
-### 6.3 Reproducibility
+D4 memperlihatkan keterbatasan penggunaan ECE sebagai dasar keputusan. Skor konstan dapat mendekati frekuensi serangan agregat tanpa memberikan urutan prioritas. Pada D4, sebanyak 70 aliran dalam interval skor 0,2 hingga kurang dari 0,3 memiliki proporsi serangan 90%. Kelompok kecil ini hanya menyumbang sedikit pada ECE berbobot frekuensi (Gambar 3).
 
-Rangkaian analisis tersedia dalam direktori `notebook13/`. Skrip `l13_04_factorial.py` mencatat sidik SHA-256 berkas masukan, versi perangkat lunak, ukuran partisi dan hasil setiap kondisi. Skrip `l13_05_summary.py` menghasilkan kontras berpasangan serta Gambar 1 dan 2, sedangkan `l13_06_checks.py` memverifikasi kembali kerugian dari frekuensi kesalahan dan menit gangguan, sensitivitas durasi, serta uji *leave-one-out* penerima. Skrip `l13_07_models.py` hingga `l13_11_replication.py` merekonstruksi model, menjalankan seleksi penerima, membandingkan MLP, menghasilkan Gambar 3 dan mengulangi analisis pada 100 pembagian tambahan. Skrip `l13_12_frontier_multiday.py`, `l13_13_decouple_mlp_boundary.py` dan `l13_14_q1_figures.py` menjalankan perluasan frontier kebijakan empiris, pelindung OOD tanpa label, transfer multi-hari CSE-CIC-IDS2018, kontrol dekopel `attack_cat`, pemeriksaan batas MLP-FedAvg/FedProx serta menghasilkan Gambar 4. Kami memastikan seluruh kerugian F0–F3 pada 20 pembagian heterogen awal terekam identik sebelum membandingkan kebijakan baru. Skrip l13_15 hingga l13_20 mencakup sertifikasi, gerbang adaptif, SFM, skala, pemeriksaan agregat dan pengukuran serialisasi. Waktu pengukuran dapat berbeda antarperangkat.
+Dalam simulasi, gangguan hanya terjadi ketika sistem membatasi aliran normal. Penurunan presisi dan kenaikan ECE pada pengujian beriringan dengan meningkatnya gangguan. Menambah analis memperpendek antrean, tetapi tidak memperbaiki keputusan otomatis yang keliru karena aturan pengalihan tetap sama.
+
+Pada panel LLM, 191 dari 226 dugaan taktik berbeda dari pemetaan kategori. Data aliran mungkin tidak cukup untuk mengenali tujuan pelaku, konteks aset dapat hilang, pemetaan kategori dapat ambigu, atau model dapat keliru menafsirkan bukti. Angka 191 tidak dapat digunakan sebagai jumlah halusinasi. Pemisahan penyebab memerlukan pemeriksaan bukti per kasus dan opsi abstensi.
+
+### 6.4 Threats to Validity
+
+Panel LLM dipilih menurut label dan skor awal. Sebanyak 286 dari 366 aliran tidak memiliki identitas layanan yang spesifik. Kedua proksi pada E4 dan E5 bergantung pada layanan yang sama. LLM historis juga menerima konteks dan atribusi tambahan. Perbandingan ini mengisolasi penggantian skor dalam rumus, tetapi belum menyamakan seluruh informasi yang diproses kedua model.
+
+Pemisahan acak berdasarkan baris tidak menjamin sesi independen. Semua pengembangan lanjutan menggunakan data yang hasil awalnya sudah diketahui sehingga eksperimen ini bersifat eksploratif. Hanya satu hari CIC yang diuji dan waktu kedatangan dibuat sintetis. Satu aliran dianggap satu keputusan, pada skenario dasar semua aset dianggap setara dan durasi gangguan dijumlahkan meskipun dapat tumpang tindih. Parameter kerugian, batas organisasi, akurasi analis dan durasi pemulihan merupakan asumsi skenario. Dalam Lampiran A, dua puluh ulangan memberi estimasi persentil ekor yang terbatas, terutama ketika P95 gangguan hanya 3,30 menit di bawah batas pada tahap pemilihan. Validasi temporal, pengulangan lintas hari dan pengukuran layanan nyata masih diperlukan.
+
+Hitungan pada peta, pemeriksaan utama dan analisis sensitivitas berasal dari kelompok benih berbeda. Pada data pemeriksaan D1, ambang 0,52 dan 0,55 menghasilkan ukuran agregat yang sama. Pemeriksaan dengan benih baru menggunakan kembali populasi trafik yang sama. Ketergantungan antaraliran, variasi pelatihan dan perbedaan organisasi berada di luar cakupan interval tersebut. Skenario aset awal mengubah rata-rata dan variasi sekaligus. Uji terkontrol pada Bagian 5.6 memisahkan keduanya untuk dua rata-rata dan satu pola variasi. Skenario analis mengubah dua parameter bersamaan. Kegagalan D2 pada CIC juga memerlukan audit semantik protokol, arah paket dan pencatatan durasi sebelum menafsirkan dampak masing-masing fitur. Kami belum memvalidasi dampak tindakan pada layanan nyata, kebenaran seluruh bukti LLM atau stabilitas antarmodel bahasa.
+
+### 6.5 Autonomy Safety Governor
+
+Penelitian berikutnya dapat menguji pengendali yang membatasi intervensi berdasarkan antrean, latensi dan kesehatan layanan yang teramati. Margin berbasis label aktual dalam studi ini hanya tersedia setelah kejadian.
+
+### 6.6 Controlled Operational Validation
+
+Validasi pada layanan terisolasi memerlukan beban berpasangan, pengenal permintaan dan pencatatan waktu tersinkronisasi. Prioritas pengukuran meliputi kondisi dasar, respons sementara, kesalahan intervensi dan pemulihan. Durasi gangguan per layanan perlu menggabungkan interval yang bertumpang tindih.
+
+**Table 16. Planned operational measurements**
+
+| ID | Skenario | Parameter yang akan diperiksa |
+|---|---|---|
+| CLOUD-01 | Layanan normal | Latensi, ketersediaan dan kegagalan dasar per kelas layanan |
+| CLOUD-02 | Respons sementara atas kejadian uji terkendali | Waktu keputusan hingga tindakan dan perubahan dampak residual |
+| CLOUD-03 | Pembatasan keliru pada layanan sah | Waktu tidak tersedia serta jumlah permintaan sah yang gagal |
+| CLOUD-04 | Antrean dan keterlambatan | Distribusi waktu tunggu dan durasi pemeriksaan saat beban berubah |
+| CLOUD-05 | Pembatalan tindakan | Proporsi pemulihan berhasil dan waktu hingga layanan sehat kembali |
+| CLOUD-06 | Perbandingan B4, B9 dan B10 | Latensi menyeluruh termasuk inferensi, konsumsi sumber daya dan dampak layanan |
+
+Tabel 16 memuat rancangan pengukuran. Durasi gangguan dan efektivitas respons masih berupa asumsi simulasi.
+
+### 6.7 Evidence Validation and Independent Traffic
+
+Penilaian kontribusi LLM di luar panel memerlukan trafik representatif, akses bukti yang setara bagi kedua pembanding dan pemeriksaan independen atas dukungan tiap klaim. Kalibrasi, pemilihan ambang dan evaluasi perlu menggunakan data terpisah.
+
+Ulangan baru mengubah sampel dan urutan dari kumpulan trafik yang sama. Pemisahan sesi memerlukan pengenal atau jejak kejadian yang sesuai. Uji lintas hari memerlukan setidaknya dua hari CIC tambahan yang dipertahankan sebagai pengujian setelah parameter dibekukan. Kalibrasi D4 menggunakan bagian lain dari hari yang sama sehingga tidak menguji ketahanan temporal.
 
 ## 7. Conclusion
 
-**RQ1 — Collaboration interaction.** Interaksi negatif berulang pada eksperimen utama. Pada kontrol kategori serangan, interval mencakup nol. Hubungan ini sensitif terhadap pembentukan peserta.
+Cakupan otomatis yang tinggi dapat disertai hilangnya kelayakan operasional. Pada D1–B9, cakupan naik dari 89,63% menjadi 96,09% ketika tiga kondisi berubah bersamaan. Dalam kelompok pemeriksaan yang sama, jumlah ulangan yang melampaui batas meningkat dari nol menjadi 200.
 
-**RQ2 — Recipient-aware fusion.** Gerbang G₀ memperbaiki fusi langsung tetapi tidak selalu mengungguli gerbang belajar berbobot biaya atau F1. Penolakan penuh menghilangkan risiko tambahan dengan menghentikan pengaruh bukti. Pelemahan adaptif mempertahankan perubahan tindakan, namun rata-rata manfaat terhadap F1 tetap negatif di CIC satu hari.
+**RQ1 — Autonomy boundary.** Pada D1, penyaringan berdasarkan batas atas risiko menghasilkan kandidat B4 dengan cakupan pemeriksaan 90,13% dan nol pelanggaran dalam 200 ulangan. Penggunaan proporsi saja menghasilkan cakupan 91,84% dengan sembilan pelanggaran. Angka ini menunjukkan konsekuensi pilihan prosedur pada kandidat yang diuji.
 
-**RQ3 — Collaboration safety boundary.** Pada toleransi 25 unit, seleksi 100 partisi menghasilkan rerata batas 8,64 perubahan per 1.000 keputusan. Di antara 56 kebijakan yang mengubah tindakan, 48 lolos di UNSW dan empat di CIC satu hari. Pada CIC multi-hari, hanya 4 dari 9 kebijakan aktif MLP-FedAvg dan 3 dari 10 kebijakan aktif MLP-FedProx yang lolos. Dalam audit sertifikasi terpisah, tujuh dari delapan kandidat aktif lolos kedua syarat pada uji akhir UNSW dan tidak ada yang lolos pada dua korpus CIC. Pemeriksaan sumber tidak menjamin keamanan transfer.
+**RQ2 — LLM contribution.** Pada panel terpilih, fusi skor mengurangi gangguan rata-rata sebesar 35,04 menit-aliran untuk B3 terhadap B4 dan 9,73 untuk B10 terhadap B9. Jumlah tinjauan bertambah masing-masing 88 dan 19,49 per panel. Kerugian meningkat 410,62 dan 29,88 unit per 1.000 aliran sebelum biaya inferensi. Hasil pada ambang tetap ini belum mengukur perubahan batas maksimum pada trafik representatif.
 
-**RQ4 — Simulated consequences.** Seleksi menurunkan menit gangguan relatif terhadap F1 di UNSW dan menaikkannya pada transfer CIC satu hari. Waktu pemulihan layanan nyata belum diukur dan memerlukan validasi pada lingkungan uji layanan terintegrasi.
+**RQ3 — Decision reliability.** Pemisahan dampak serangan dan layanan mengubah pola pengalihan. B11 mengurangi beban puncak saat lonjakan tetapi tetap gagal memenuhi batas. Pemeriksaan nama fitur dan pengenal bukti belum menguji kebenaran rekomendasi.
 
-**RQ5 — Generalization.** Permutasi biaya mengubah arah manfaat. Pada CIC multi-hari, 12 dari 14 kebijakan yang mengubah tindakan lolos dalam kontrol kategori serangan. Hasil bergantung pada komposisi peserta. Pengukuran layanan nyata dan validasi pada jaringan independen masih diperlukan.
+**RQ4 — Cross-domain robustness.** Pada hari CIC yang diuji, kebijakan dari UNSW kehilangan kelayakan. Kalibrasi target menurunkan kerugian tetapi tidak memulihkan kelayakan. Pencarian ulang tidak menemukan parameter B4, B6 atau B9 yang lolos untuk D1–D4. Generalisasi terhadap hari, jaringan dan keluarga kebijakan lain masih memerlukan validasi terpisah.
+
+## Appendix A. Preliminary Simulation and Cost Sensitivity
+
+### A.1 Marginal Quantile Protocol
+
+Setiap ulangan mengambil 10.000 baris tanpa pengembalian dari satu bagian data. Benih 42 hingga 61 menentukan urutan acak, waktu kedatangan seragam selama 600 menit dan durasi gangguan potensial. Setiap kebijakan menerima rangkaian yang sama. Kami menggunakan empat analis, kemudian mengulang pengujian UNSW dengan dua analis. Batas ilustratif adalah 650 unit kerugian per 1.000 aliran, 500 menit-aliran kumulatif per rangkaian dan 200 permintaan dalam satu jam bergulir. Batas permintaan berlaku terpisah dari jumlah analis. Kami memilih $\tau$ dari 0 sampai 1 dengan langkah 0,05 sebelum mengevaluasi transfer.
+
+Kami melaporkan cakupan otomatis dan aktif, kerugian per 1.000 aliran, beban puncak, menit gangguan dan pelampauan kendala. Untuk perubahan jumlah analis, kami menghitung selisih kerugian pada benih yang sama dan melakukan bootstrap atas 20 pasangan benih sebanyak 10.000 kali dengan benih 42. Interval persentil 95% ini hanya mengukur variasi Monte Carlo bersyarat pada berkas yang tersedia. Baris dapat muncul kembali antarulangan. Inferensi lintas insiden atau hari membutuhkan sampel ulang per kelompok independen.
+
+Untuk menilai kepekaan pemilihan ambang terhadap satu rangkaian simulasi, kami mengeluarkan satu benih secara bergiliran dari data pemilihan dan menjalankan kembali optimasi pada 19 benih tersisa. Kami membandingkan hasilnya dengan ambang yang dipilih dari 20 benih. Semua analisis frekuensi pelanggaran menggunakan kebijakan dari 20 benih tersebut.
+
+Sebagai analisis sensitivitas eksploratif setelah simulasi awal, kami mengulangi pemilihan B4 pada tarif $c\in\{1,2,4,8\}$ unit per menit. Tarif tersebut mewakili setengah, satu, dua dan empat kali tarif dasar. Setiap tarif mengubah ambang tindakan $\theta(c)$ dan biaya gangguan yang terealisasi. Kami mempertahankan empat analis, batas skenario dan rangkaian acak yang sama. Untuk setiap tarif, kami memilih $\tau$ hanya pada data pemilihan. Jika tidak ada kandidat layak, pengujian transfer untuk tarif tersebut dihentikan.
+
+Untuk analisis awal, $Q_{q,v}$ adalah kuantil empiris antarulangan dengan interpolasi linear pada posisi $1+(n-1)q$, $q=0{,}95$. Himpunan kandidat awal menggunakan persentil setiap kendala secara terpisah.
+
+$$
+\mathcal F_m(v;b)=\{\pi\in\Pi_m:\ \forall k\in\{L,D,H\},\ Q_{q,v}(k(\pi))\le b_k\}.
+$$
+
+Pemaksimum cakupan mengikuti aturan pemecah seri Bagian 3.7. Tiga persentil marginal tidak memberikan jaminan bersama.
+
+**Algorithm A1. Initial selection by marginal quantiles and frozen-policy evaluation**
+
+~~~text
+Masukan  Πm, data pemilihan v, data uji t, benih S, batas b, kuantil q
+         tarif c, jumlah analis, detektor dan kalibrator terlatih
+Keluaran kebijakan terpilih, batas pada v, hasil uji dan pelampauan
+
+Evaluasi(π, d)
+    Untuk setiap s dalam S
+        Bentuk rangkaian dari d dengan benih s yang sama untuk semua kandidat
+        Hitung probabilitas terkalibrasi dan ketidakpastian tiap aliran
+        Inisialisasi waktu bebas setiap analis pada menit nol
+        Untuk setiap aliran menurut waktu kedatangan
+            Tentukan tindakan dari π tanpa melihat label atau durasi aktual
+            Untuk B4, dahulukan tinjauan bila u > τ
+            Jika B4 tidak mengalihkan, pilih tindakan aktif bila p > θ(c)
+            Jika dirujuk, jadwalkan kasus pada analis pertama yang tersedia
+            Hitung kerugian dari tindakan dan hasil simulasi menurut Bagian 3.6
+        Sertakan semua tinjauan yang selesai setelah periode kedatangan
+        Catat C, CA, L, D, H untuk rangkaian tersebut
+    Kembalikan rata-rata C, CA, L, kuantil q dari L, D, H dan frekuensi J
+
+Untuk setiap π dalam Πm
+    Hitung Evaluasi(π, v)
+    Simpan π bila ketiga kuantil tidak melampaui batas masing-masing
+Jika tidak ada kandidat tersimpan
+    Kembalikan status tidak layak dan AB tidak terdefinisi untuk keluarga ini
+Pilih π teratas menurut C rata-rata menurun, L rata-rata menaik, lalu τ menaik
+Tetapkan AB sebesar C rata-rata kandidat terpilih pada v
+Bekukan model, kalibrator dan kebijakan terpilih
+Hitung Evaluasi(π terpilih, t) dan pelampauan setiap kendala
+Kembalikan π terpilih, AB, hasil uji dan pelampauan
+~~~
+
+Untuk hari atau domain tujuan $t$, besar pelampauan tiap kendala dihitung dalam satuan aslinya.
+
+$$
+V_{m,k}(t)=\max\{0,Q_{q,t}(k(\hat\pi_m))-b_k\},\qquad k\in\{L,D,H\}.
+$$
+
+Di sini $b_k$ adalah batas untuk ukuran $k$. Kami melaporkan perubahan cakupan $\bar C_t(\hat\pi_m)-\bar C_v(\hat\pi_m)$ bersama ketiga pelampauan tersebut. Sebuah kebijakan mempertahankan kelayakan hanya jika semua pelampauan bernilai nol. Cakupan teramati pada domain tujuan mengukur kinerja kebijakan yang dibekukan. Penaksiran ulang cakupan maksimum pada domain tujuan memerlukan data validasi baru dan akan dipisahkan dari pengujian transfer.
+
+### A.2 Initial Results
+
+![Kurva cakupan, kerugian, gangguan dan tinjauan terhadap ambang ketidakpastian](figure12/l12_06_boundary.png)
+
+**Figure A1. B4 policy selection on UNSW-NB15.** Garis menunjukkan rata-rata 20 ulangan. Pita menunjukkan persentil ke-5 hingga ke-95, garis putus-putus menunjukkan batas dan lingkaran hijau menandai kandidat yang memenuhi seluruh kendala.
+
+**Table A1. Simulated coverage and constraint checks**
+
+| Kondisi | C (%) | CA (%) | L rata-rata | P95 L | P95 D | P95 H | Kendala yang dilampaui P95 |
+|---|---:|---:|---:|---:|---:|---:|---|
+| B0 pemilihan | 100,00 | 74,20 | 510,50 | 517,43 | 773,80 | 0 | D |
+| B1 pemilihan | 100,00 | 74,89 | 504,03 | 510,42 | 812,00 | 0 | D |
+| B8 pemilihan | 0,00 | 0,00 | 3.479,94 | 3.502,05 | 0 | 1.105,15 | L, H |
+| B4/B5 pemilihan | 91,79 | 66,68 | 459,69 | 466,90 | 496,70 | 113,10 | Tidak ada |
+| B4/B5 uji UNSW | 88,39 | 64,36 | 604,25 | 613,12 | 1.539,50 | 149,30 | D |
+| B4/B5 uji UNSW, dua analis | 88,39 | 64,36 | 644,04 | 679,66 | 1.539,50 | 149,30 | L, D |
+| B4/B5 uji CIC | 83,29 | 55,87 | 824,46 | 837,88 | 3.041,80 | 206,15 | L, D, H |
+
+Untuk RQ1, B4 dan B5 mencapai batas empiris yang sama pada $\tau=0{,}55$. Pada ambang berikutnya, 0,60, cakupan B4 naik menjadi 95,56% tetapi P95 gangguan mencapai 611,30 menit. Untuk RQ3, pengurangan jumlah analis dari empat menjadi dua pada uji UNSW meningkatkan waktu tunggu rata-rata dari 0,04 menjadi 4,96 menit per kasus tinjauan dan menambah kerugian 39,79 unit per 1.000 aliran (interval bootstrap Monte Carlo 95% sebesar 31,82 hingga 48,50).
+
+Untuk RQ4, P95 gangguan pada pengujian UNSW melampaui batas sebesar 1.039,50 menit-aliran. Pada CIC, pelampauan mencapai 187,88 unit kerugian, 2.541,80 menit-aliran dan 6,15 permintaan pada persentil yang diinterpolasi. Kebijakan yang dibekukan kehilangan kelayakan pada kedua pengujian.
+
+Sebagai pemeriksaan sensitivitas, kami mengulangi pemilihan B4 dengan mengeluarkan satu benih secara bergiliran. Seluruh 20 pemilihan menghasilkan $\tau=0{,}55$. Pada data pemilihan lengkap, satu dari 20 ulangan melampaui batas gangguan dengan 510 menit-aliran ($J_v=5\%$). Pada uji UNSW dan CIC, seluruh ulangan melampaui batas gangguan ($J_t=100\%$). Pada CIC, kerugian juga melampaui batas dalam 20 ulangan dan permintaan tinjauan dalam lima ulangan. Dengan dua analis pada uji UNSW, enam dari 20 ulangan melampaui batas kerugian, dibandingkan dengan nol ketika tersedia empat analis.
+
+Ambang B4 stabil ketika satu ulangan dikeluarkan, tetapi kelayakannya berubah pada data uji. P95 gangguan pada tahap pemilihan berada 3,30 menit di bawah batas. Dengan 20 ulangan, kuantil ini berada di antara pengamatan ke-19 dan ke-20. Satu kejadian pelampauan masih mungkin terjadi. Organisasi yang mensyaratkan tidak ada pelampauan dalam seluruh rangkaian pengujian perlu mengevaluasi maksimum gangguan secara eksplisit. Kebijakan terpilih akan gagal pada kriteria tersebut bahkan di tahap pemilihan.
+
+Pada $\tau=0{,}55$, B4 dan B5 mengalihkan semua kasus dengan $0{,}225<p_i<0{,}775$. Ambang biaya B4 sekitar 0,328 dan ambang B5 sebesar 0,5 berada di dalam interval tersebut. Kedua aturan akhirnya memilih tindakan otomatis yang sama. Kesamaan hasil ini membatasi bukti manfaat pemilihan berbasis biaya.
+
+Pada audit awal dengan ambang lama 0,55 dan 200 benih tambahan (1000–1199), B4 melanggar setidaknya satu batas dalam 8 ulangan. Estimasi titik 4% memiliki batas atas 7,10%. Kami kemudian menjalankan pencarian baru dengan kisi lebih rapat dan memisahkan benih pemeriksaan dari pencarian.
+
+### A.3 Sensitivity to Service Disruption Cost
+
+Dengan empat analis, tiga tarif pertama menghasilkan $\tau=0{,}55$ dan batas empiris 91,79% pada data pemilihan. P95 kerugian per 1.000 aliran meningkat dari 416,54 pada tarif 1 menjadi 466,90 pada tarif 2 dan 566,24 pada tarif 4. P95 gangguan tetap 496,70 menit dan P95 beban puncak tetap 113,10 permintaan. Pada ketiga tarif, kebijakan terpilih melampaui batas gangguan pada kedua pengujian.
+
+Pada tarif 8, tidak ada kandidat B4 yang layak. Untuk $\tau\le0{,}40$, P95 permintaan sedikitnya 200,15, melampaui batas 200. Untuk $\tau\ge0{,}45$, P95 kerugian sedikitnya 693,94, melampaui batas 650. Karena itu, batas otonomi pada tarif 8 tidak terdefinisi dalam kisi yang diuji. Selisih 0,15 permintaan pada kandidat terdekat menunjukkan bahwa kesimpulan ini peka terhadap batas beban dan interpolasi kuantil.
+
+Pada tarif dasar, rata-rata biaya gangguan per 1.000 aliran naik dari 93,74 pada tahap pemilihan menjadi 298,19 pada uji UNSW dan 593,73 pada uji CIC. Sebaliknya, komponen kerugian ancaman turun dari 357,74 menjadi 294,45 dan 214,02. Kenaikan total kerugian dalam simulasi terutama berasal dari pembatasan aliran sah.
+
+## Appendix B. Ranking and Classification Analyses
+
+### B.1 Ranking Performance
+
+Skor heuristik historis menggunakan $R_i=100(0{,}5q_i+0{,}3s_i+0{,}2c_i)$, dengan $q_i$ rata-rata skor XGBoost dan LLM, $s_i$ keparahan taktik dugaan, dan $c_i$ proksi kepentingan layanan. Bobot ini hanya digunakan untuk pembanding pemeringkatan.
+
+Untuk panel terpisah, NDCG@K menggunakan perolehan $2^r-1$ dengan relevansi $r$ sebesar 0 untuk normal, 1 untuk Reconnaissance dan Analysis, 2 untuk DoS, Fuzzers dan Generic, 3 untuk Exploits dan Shellcode, serta 4 untuk Backdoor dan Worms. Kami merata-ratakan perolehan pada skor seri. Precision@K menghitung proporsi serangan. Pada E2, E4 dan E5, proksi keparahan adalah rata-rata $r/4$ di antara serangan per jenis layanan dari berkas pengembangan UNSW. Jika layanan tidak ditemukan, kami menggunakan rata-rata semua serangan pengembangan. Proksi kepentingan bernilai 0,90 untuk DNS dan HTTP, 0,85 untuk SMTP, 0,80 untuk FTP dan 0,45 untuk layanan tanpa identitas. Label panel hanya digunakan untuk penyusunan sampel dan evaluasi.
+
+**Table B1. Ranking ablation on 366 selected flows**
+
+| Skor | NDCG@5 | @10 | @20 | @50 | Precision@50 |
+|---|---:|---:|---:|---:|---:|
+| E1 XGBoost | 0,2000 | 0,2090 | 0,2524 | 0,4355 | 1,00 |
+| E2 E1 + keparahan | 0,4096 | 0,4641 | 0,6046 | 0,6280 | 1,00 |
+| E3 E1 + kepentingan | 0,2000 | 0,2000 | 0,2716 | 0,4797 | 0,98 |
+| E4 E1 + keduanya | 0,3746 | 0,4994 | 0,6263 | 0,5613 | 0,98 |
+| E5 E4 dengan skor fusi | 0,3746 | 0,4994 | 0,6263 | 0,5693 | 1,00 |
+| Heuristik historis dengan taktik LLM | 0,5575 | 0,6162 | 0,6759 | 0,5941 | 1,00 |
+
+Setiap komponen yang disertakan mempertahankan bobot pada rumus skor heuristik di atas. E5 mengganti skor XGBoost pada E4 dengan rata-rata skor XGBoost dan LLM. Selisih NDCG E5 terhadap E4 adalah nol hingga K=20 dan +0,0080 pada K=50. E2 mencapai NDCG@50 tertinggi. Precision@5, @10 dan @20 seluruh metode bernilai 1,00. Perataan skor seri mengubah NDCG@20 E1 dari 0,2516 menjadi 0,2524. Heuristik historis juga mengubah sumber keparahan, sehingga perbedaannya terhadap E1 tidak mengisolasi manfaat skor LLM.
+
+### B.2 Agreement with the Reference Tactic Mapping
+
+Dugaan taktik sesuai dengan pemetaan acuan pada 35 dari 226 aliran serangan (15,49%). Pemetaan ini menggunakan kategori serangan sebagai acuan. Kesesuaian dengan kategori belum menunjukkan bahwa taktik pada setiap aliran telah diverifikasi melalui pengamatan langsung.
+
+### B.3 Selective Error and Review Workload
+
+Kami mengurutkan kasus menurut jarak absolut skor dari ambang 0,5. Jarak ini merupakan pendekatan ketidakpastian yang belum dikalibrasi. Kami menyisihkan kasus dengan jarak terkecil menurut kuota 0%, 5%, 10%, 20%, 30%, dan 50%, dibulatkan ke bilangan bulat terdekat. Indeks baris menjadi pemecah seri. Tingkat kesalahan selektif adalah jumlah alarm palsu (FP) dan serangan terlewat (FN) dibagi jumlah kasus yang tersisa. Hasil tinjauan manusia belum tersedia sehingga kami tidak mengasumsikan bahwa kasus yang disisihkan dapat diselesaikan dengan benar.
+
+Pada panel 366 aliran, kami menggunakan dua cara seleksi. Pertama, skor XGBoost menentukan kasus yang disisihkan bagi kedua metode agar prediksinya dibandingkan pada kasus identik. Kedua, skor fusi menentukan sendiri kasus yang disisihkan. Perbandingan kedua mengukur pengaruh perubahan seleksi pada kuota yang sama. Seluruh kuota bersifat eksploratif dan ditentukan berdasarkan urutan skor pada panel evaluasi. Prosedur ini belum menghasilkan ambang untuk penggunaan prospektif.
+
+**Table B2. XGBoost classification errors by review workload on the full evaluation set**
+
+| Dialihkan | Tersisa | FP | FN | Kesalahan pada kasus tersisa |
+|---:|---:|---:|---:|---:|
+| 0 | 82.332 | 9.420 | 644 | 12,22% |
+| 4.117 | 78.215 | 7.745 | 411 | 10,43% |
+| 8.233 | 74.099 | 6.157 | 212 | 8,60% |
+| 16.466 | 65.866 | 2.307 | 24 | 3,54% |
+| 24.700 | 57.632 | 38 | 0 | 0,07% |
+| 41.166 | 41.166 | 0 | 0 | 0,00% |
+
+Pada kuota 20%, 24 serangan masih terlewat di antara kasus yang dipertahankan. Pada kuota 50%, semua prediksi yang tersisa sesuai dengan label acuan, tetapi separuh aliran belum diputuskan. Terdapat skor seri pada batas 50%. Hasil ini bergantung pada distribusi skor dalam satu pembagian data dan belum mempertimbangkan antrean analis.
+
+### B.4 Paired Error Analysis and Cost Sensitivity
+
+**Table B3. Prediction and selection effects on the 366-flow panel**
+
+| Skor seleksi | Prediksi | Dialihkan | Tersisa | FP | FN | Kesalahan |
+|---|---|---:|---:|---:|---:|---:|
+| Tanpa seleksi | XGBoost | 0 | 366 | 86 | 3 | 24,32% |
+| Tanpa seleksi | Fusi | 0 | 366 | 57 | 21 | 21,31% |
+| XGBoost | XGBoost | 73 | 293 | 52 | 0 | 17,75% |
+| XGBoost | Fusi | 73 | 293 | 51 | 1 | 17,75% |
+| Fusi | Fusi | 73 | 293 | 32 | 10 | 14,33% |
+
+Tanpa pengalihan, fusi menghasilkan 29 alarm palsu lebih sedikit dan 18 serangan terlewat lebih banyak. Jika biaya satu FP adalah satu unit dan biaya satu FN adalah $r$ unit, selisih biaya fusi terhadap XGBoost adalah $18r-29$. Titik impas pada panel ini adalah $r=29/18$. Sebagai ilustrasi, jika $r=5$, fusi menambah 61 unit biaya meskipun jumlah kesalahan berkurang. Perhitungan ini mengabaikan biaya inferensi, tinjauan, dan dampak tindakan terhadap layanan.
+
+Ketika XGBoost menentukan 73 kasus yang dialihkan, kedua metode menghasilkan 52 kesalahan pada 293 kasus yang sama. Penggunaan skor fusi untuk seleksi mengubah komposisi kasus yang tersisa. Penurunan menjadi 42 kesalahan pada baris terakhir tidak dapat diatribusikan pada perbaikan klasifikasi atas kasus yang sama.
+
+### B.5 Paired Uncertainty Estimates
+
+Pada 366 aliran tanpa pengalihan, kami membandingkan prediksi XGBoost dan fusi pada indeks aliran yang sama. Dengan biaya satu alarm palsu (FP) sebesar satu unit dan biaya satu serangan terlewat (FN) sebesar $r$ unit, ukuran analisis adalah selisih total biaya kesalahan fusi terhadap XGBoost. Nilai positif menunjukkan biaya fusi lebih tinggi.
+
+Kami mengambil 10.000 sampel ulang berpasangan dengan pengembalian menggunakan benih 42. Ukuran setiap strata dipertahankan sesuai desain pengambilan sampel, yaitu dua kelas pada kelompok ambigu, satu kelompok normal berkeyakinan tinggi, dan sembilan kategori serangan berkeyakinan tinggi. Persentil 2,5 dan 97,5 memberikan interval eksploratif 95% untuk setiap rasio biaya. Interval ini bersyarat pada komposisi panel dan mengasumsikan aliran independen dalam strata. Pengambilan sampel ulang tidak mencakup variasi pelatihan, pengulangan inferensi, atau korelasi dalam sesi.
+
+Dari 140 aliran normal, fusi memperbaiki 29 alarm palsu tanpa menambah alarm palsu baru. Dari 226 serangan, 18 yang dikenali XGBoost menjadi terlewat dan tidak ada serangan terlewat yang diperbaiki. Pada 319 aliran lainnya, status benar atau salah tetap sama.
+
+**Table B4. Paired differences in total classification cost on 366 selected flows**
+
+| Biaya FN relatif terhadap FP | XGBoost | Fusi | Selisih fusi − XGBoost | Interval bootstrap 95% |
+|---:|---:|---:|---:|---:|
+| 1 | 89 | 78 | −11 | −23 hingga 0 |
+| 2 | 92 | 99 | +7 | −10 hingga 25 |
+| 5 | 101 | 162 | +61 | 23 hingga 101 |
+| 10 | 116 | 267 | +151 | 77,98 hingga 230,02 |
+
+Pada biaya yang sama, selisih tingkat kesalahan adalah −3,01 poin persentase dengan interval −6,28 hingga 0,00. Pada rasio biaya 2, interval selisih biaya mencakup nilai negatif dan positif. Untuk rasio 5 dan 10, seluruh interval berada di atas nol. Keempat skenario menggunakan pasangan prediksi yang sama. Angka ini mengukur biaya salah klasifikasi pada panel terpilih dan belum mencakup kerugian layanan.
 
 ## References
 
-<a id="ref-1"></a>[1] B. McMahan, E. Moore, D. Ramage, S. Hampson, and B. Aguera y Arcas, “[Communication-Efficient Learning of Deep Networks from Decentralized Data](https://proceedings.mlr.press/v54/mcmahan17a.html),” in *20th International Conference on Artificial Intelligence and Statistics*, PMLR, vol. 54, 2017, pp. 1273–1282.
+<a id="ref-1"></a>[1] L. Yang et al., “[True Attacks, Attack Attempts, or Benign Triggers? An Empirical Measurement of Network Alerts in a Security Operations Center](https://www.usenix.org/conference/usenixsecurity24/presentation/yang-limin),” in *33rd USENIX Security Symposium*, 2024, pp. 1525–1542.
 
-<a id="ref-2"></a>[2] M. Sarhan, S. Layeghy, N. Moustafa, and M. Portmann, “[Cyber Threat Intelligence Sharing Scheme Based on Federated Learning for Network Intrusion Detection](https://doi.org/10.1007/s10922-022-09691-3),” *Journal of Network and Systems Management*, vol. 31, art. 3, 2023.
+<a id="ref-2"></a>[2] W. Lee, W. Fan, M. Miller, S. J. Stolfo, and E. Zadok, “[Toward cost-sensitive modeling for intrusion detection and response](https://doi.org/10.3233/JCS-2002-101-202),” *Journal of Computer Security*, vol. 10, nos. 1–2, pp. 5–22, 2002.
 
-<a id="ref-3"></a>[3] S. Jamshidi, O. Abdul Wahab, F. Khomh, and K. W. Nafi, “[Tri-LLM Cooperative Federated Zero-Shot Intrusion Detection with Semantic Disagreement and Trust-Aware Aggregation](https://arxiv.org/abs/2602.00219),” arXiv:2602.00219, 2026, preprint.
+<a id="ref-3"></a>[3] H. Mozannar and D. Sontag, “[Consistent Estimators for Learning to Defer to an Expert](https://proceedings.mlr.press/v119/mozannar20b.html),” in *37th International Conference on Machine Learning*, PMLR, vol. 119, 2020, pp. 7076–7087.
 
-<a id="ref-4"></a>[4] J. R. Trocoso-Pastoriza et al., “[Orchestrating Collaborative Cybersecurity: A Secure Framework for Distributed Privacy-Preserving Threat Intelligence Sharing](https://arxiv.org/abs/2209.02676),” arXiv:2209.02676, 2022, preprint.
+<a id="ref-4"></a>[4] N. Ziems, G. Liu, J. Flanagan, and M. Jiang, “[Explaining Tree Model Decisions in Natural Language for Network Intrusion Detection](https://arxiv.org/abs/2310.19658),” arXiv:2310.19658, 2023, preprint.
 
-<a id="ref-5"></a>[5] X. Bouwman et al., “[Helping hands: Measuring the impact of a large threat intelligence sharing community](https://www.usenix.org/conference/usenixsecurity22/presentation/bouwman),” in *31st USENIX Security Symposium*, 2022, pp. 1149–1165.
+<a id="ref-5"></a>[5] B. Karunanayake, I. Khalil, X. Yi, and K.-Y. Lam, “[Toward LLM-Driven Adaptive Policy Orchestration for Host-Based Intrusion Detection Systems in IoT Environments](https://doi.org/10.1109/MNET.2025.3579532),” *IEEE Network*, vol. 39, no. 5, pp. 66–73, 2025.
 
-<a id="ref-6"></a>[6] M. Mohri, G. Sivek, and A. T. Suresh, “[Agnostic Federated Learning](https://proceedings.mlr.press/v97/mohri19a.html),” in *36th International Conference on Machine Learning*, PMLR, vol. 97, 2019, pp. 4615–4625.
+<a id="ref-6"></a>[6] T. Alsubait, “[A Large Language Model-Driven Autonomous Framework for Intelligent Cyber Threat Detection and Response](https://doi.org/10.32604/cmc.2026.083550),” *Computers, Materials & Continua*, vol. 89, no. 1, art. 34, 2026.
 
-<a id="ref-7"></a>[7] M. Bartock, J. Cichonski, M. Souppaya, M. Smith, G. Witte, and K. Scarfone, “[Guide for Cybersecurity Event Recovery](https://csrc.nist.gov/pubs/sp/800/184/final),” National Institute of Standards and Technology, NIST SP 800-184, 2016.
+<a id="ref-7"></a>[7] J. Kang, J.-H. Yun, and H. Choi, “[SecODD: Adapting the Operational Design Domain from Driving Autonomy to Autonomous Cyber Defense](https://arxiv.org/abs/2610.24741),” arXiv:2610.24741, 2026, preprint.
 
-<a id="ref-8"></a>[8] Wardana and Sukarno, “[Taxonomy and Survey of Collaborative Intrusion Detection System using Federated Learning](https://doi.org/10.1145/3701724),” *ACM Computing Surveys*, 2024.
+<a id="ref-8"></a>[8] M. Bartock, J. Cichonski, M. Souppaya, M. Smith, G. Witte, and K. Scarfone, “[Guide for Cybersecurity Event Recovery](https://csrc.nist.gov/pubs/sp/800/184/final),” National Institute of Standards and Technology, NIST SP 800-184, 2016.
 
-<a id="ref-9"></a>[9] Khraisat et al., “[Survey on Federated Learning for Intrusion Detection System: Concept, Architectures, Aggregation Strategies, Challenges, and Future Directions](https://doi.org/10.1145/3687124),” *ACM Computing Surveys*, 2024.
+<a id="ref-9"></a>[9] Stakhanova, Basu, Wong, “[A Cost-Sensitive Model for Preemptive Intrusion Response Systems](https://doi.org/10.1109/aina.2007.9),” *21st International Conference on Advanced Networking and Applications (AINA '07)*, 2007.
 
-<a id="ref-10"></a>[10] Hernandez-Ramos et al., “[Intrusion Detection Based on Federated Learning: A Systematic Review](https://doi.org/10.1145/3731596),” *ACM Computing Surveys*, 2025.
+<a id="ref-10"></a>[10] Stakhanova et al., “[Towards cost-sensitive assessment of intrusion response selection](https://doi.org/10.3233/jcs-2011-0436),” *Journal of Computer Security*, 2012.
 
-<a id="ref-11"></a>[11] Fedorchenko, Novikova, and Shulepov, “[Comparative Review of the Intrusion Detection Systems Based on Federated Learning: Advantages and Open Challenges](https://doi.org/10.3390/a15070247),” *Algorithms*, 2022.
+<a id="ref-11"></a>[11] Shameli-Sendi, Cheriet, Hamou-Lhadj, “[Taxonomy of intrusion risk assessment and response system](https://doi.org/10.1016/j.cose.2014.04.009),” *Computers & Security*, 2014.
 
-<a id="ref-12"></a>[12] Preuveneers and Joosen, “[Sharing Machine Learning Models as Indicators of Compromise for Cyber Threat Intelligence](https://doi.org/10.3390/jcp1010008),” *Journal of Cybersecurity and Privacy*, 2021.
+<a id="ref-12"></a>[12] Kheir et al., “[A Service Dependency Model for Cost-Sensitive Intrusion Response](https://doi.org/10.1007/978-3-642-15497-3_38),” *Lecture Notes in Computer Science*, 2010.
 
-<a id="ref-13"></a>[13] Chen et al., “[Intrusion Detection for Wireless Edge Networks Based on Federated Learning](https://doi.org/10.1109/access.2020.3041793),” *IEEE Access*, 2020.
+<a id="ref-13"></a>[13] Kheir et al., “[Ex-SDF: An Extended Service Dependency Framework for Intrusion Impact Assessment](https://doi.org/10.1007/978-3-642-15257-3_14),” *IFIP Advances in Information and Communication Technology*, 2010.
 
-<a id="ref-14"></a>[14] Mao et al., “[FedIn-NID: A Federated Learning Framework for Network Intrusion Detection in Large-Scale Heterogeneous Industrial IoT](https://doi.org/10.1109/tifs.2025.3602226),” *IEEE Transactions on Information Forensics and Security*, 2025.
+<a id="ref-14"></a>[14] Hughes, McLaughlin, Sezer, “[Dynamic Countermeasure Knowledge for Intrusion Response Systems](https://doi.org/10.1109/issc49989.2020.9180198),” *2020 31st Irish Signals and Systems Conference (ISSC)*, 2020.
 
-<a id="ref-15"></a>[15] Doriguzzi-Corin and Siracusa, “[FLAD: Adaptive Federated Learning for DDoS attack detection](https://doi.org/10.1016/j.cose.2023.103597),” *Computers & Security*, 2024.
+<a id="ref-15"></a>[15] Mateos et al., “[Definition of response metrics for an ontology-based Automated Intrusion Response Systems](https://doi.org/10.1016/j.compeleceng.2012.06.001),” *Computers & Electrical Engineering*, 2012.
 
-<a id="ref-16"></a>[16] Lee, Chien, and Chang, “[FedDB: A Federated Learning Approach Using DBSCAN for DDoS Attack Detection](https://doi.org/10.3390/app142210236),” *Applied Sciences*, 2024.
+<a id="ref-16"></a>[16] Strasburg, Wong, “[A Pragmatic Approach to Intrusion Response Metrics](https://doi.org/10.4018/978-1-4666-0978-5.ch001),” *Advances in Information Security, Privacy, and Ethics (book chapter)*, 2012.
 
-<a id="ref-17"></a>[17] Zainudin et al., “[FedDDoS: An Efficient Federated Learning-based DDoS Attacks Classification in SDN-Enabled IIoT Networks](https://doi.org/10.1109/ictc55196.2022.9952610),” *2022 13th International Conference on Information and Communication Technology Convergence (ICTC)*, 2022.
+<a id="ref-17"></a>[17] Marchioro, Saroui, Olivereau, “[Network Intrusion Response Systems: Towards Standardized Evaluation of Intrusion Response](https://doi.org/10.1007/978-3-032-16092-8_7),” *Lecture Notes in Computer Science*, 2026.
 
-<a id="ref-18"></a>[18] T. Li, A. K. Sahu, M. Zaheer, M. Sanjabi, A. Talwalkar, and V. Smith, “[Federated optimization in heterogeneous networks](https://arxiv.org/abs/1812.06127),” *Proc. MLSys*, vol. 2, 2020, pp. 429–450.
+<a id="ref-18"></a>[18] Linkov et al., “[Resilience metrics for cyber systems](https://doi.org/10.1007/s10669-013-9485-y),” *Environment Systems and Decisions*, 2013.
 
-<a id="ref-19"></a>[19] S. P. Karimireddy, S. Kale, M. Mohri, S. J. Reddi, S. U. Stich, and A. T. Suresh, “[SCAFFOLD: stochastic controlled averaging for federated learning](https://arxiv.org/abs/1910.06378),” *Proc. ICML (PMLR 119)*, 2020, pp. 5132–5143.
+<a id="ref-19"></a>[19] B. A. Alahmadi, L. Axon, and I. Martinovic, “[99% False Positives: A Qualitative Study of SOC Analysts’ Perspectives on Security Alarms](https://www.usenix.org/conference/usenixsecurity22/presentation/alahmadi),” *USENIX Security*, 2022.
 
-<a id="ref-20"></a>[20] X. Li, M. Jiang, X. Zhang, M. Kamp, and Q. Dou, “[FedBN: Federated Learning on Non-IID Features via Local Batch Normalization](https://arxiv.org/abs/2102.07623),” in *Proc. Int. Conf. Learning Representations (ICLR)*, 2021.
+<a id="ref-20"></a>[20] Jalalvand et al., “[Alert Prioritisation in Security Operations Centres: A Systematic Survey on Criteria and Methods](https://doi.org/10.1145/3695462),” *ACM Computing Surveys*, 2024.
 
-<a id="ref-21"></a>[21] L. Collins, H. Hassani, A. Mokhtari, and S. Shakkottai, “[Exploiting Shared Representations for Personalized Federated Learning](https://arxiv.org/abs/2102.07078),” in *Proc. Int. Conf. Machine Learning (ICML)*, PMLR, vol. 139, 2021.
+<a id="ref-21"></a>[21] Julisch, “[Clustering intrusion detection alarms to support root cause analysis](https://doi.org/10.1145/950191.950192),” *ACM Transactions on Information and System Security*, 2003.
 
-<a id="ref-22"></a>[22] T. Li, S. Hu, A. Beirami, and V. Smith, “[Ditto: Fair and Robust Federated Learning Through Personalization](https://proceedings.mlr.press/v139/li21h.html),” in *Proc. Int. Conf. Machine Learning (ICML)*, PMLR, vol. 139, 2021.
+<a id="ref-22"></a>[22] Valdes, Skinner, “[Probabilistic Alert Correlation](https://doi.org/10.1007/3-540-45474-8_4),” *Lecture Notes in Computer Science*, 2001.
 
-<a id="ref-23"></a>[23] Tan et al., “[Towards Personalized Federated Learning](https://doi.org/10.1109/tnnls.2022.3160699),” *IEEE Transactions on Neural Networks and Learning Systems*, 2023.
+<a id="ref-23"></a>[23] Bierma, Doak, Hudson, “[Learning to rank for alert triage](https://doi.org/10.1109/ths.2016.7568907),” *2016 IEEE Symposium on Technologies for Homeland Security (HST)*, 2016.
 
-<a id="ref-24"></a>[24] T. Li, M. Sanjabi, A. Beirami, and V. Smith, “[Fair Resource Allocation in Federated Learning](https://arxiv.org/abs/1905.10497),” in *Proc. Int. Conf. Learning Representations (ICLR)*, 2020.
+<a id="ref-24"></a>[24] Hassan et al., “[NoDoze: Combatting Threat Alert Fatigue with Automated Provenance Triage](https://doi.org/10.14722/ndss.2019.23349),” *Proceedings 2019 Network and Distributed System Security Symposium*, 2019.
 
-<a id="ref-25"></a>[25] Doriguzzi-Corin, Cretti, and Siracusa, “[Resource-Efficient Federated Learning for Network Intrusion Detection](https://doi.org/10.1109/netsoft60951.2024.10588938),” in *2024 IEEE 10th International Conference on Network Softwarization (NetSoft)*, 2024.
+<a id="ref-25"></a>[25] van Ede et al., “[DEEPCASE: Semi-Supervised Contextual Analysis of Security Events](https://doi.org/10.1109/sp46214.2022.9833671),” *2022 IEEE Symposium on Security and Privacy (SP)*, 2022.
 
-<a id="ref-26"></a>[26] Mao et al., “[FeCoGraph: Label-Aware Federated Graph Contrastive Learning for Few-Shot Network Intrusion Detection](https://doi.org/10.1109/tifs.2025.3541890),” *IEEE Transactions on Information Forensics and Security*, 2025.
+<a id="ref-26"></a>[26] Wang et al., “[Combating alert fatigue with AlertPro: Context-aware alert prioritization using reinforcement learning for multi-step attack detection](https://doi.org/10.1016/j.cose.2023.103583),” *Computers & Security*, 2024.
 
-<a id="ref-27"></a>[27] Gutti, Thumula, and Balbudhe, “[Federated Learning for Distributed IoT Security: A Privacy-Preserving Approach to Intrusion Detection](https://doi.org/10.1109/access.2025.3592481),” *IEEE Access*, 2025.
+<a id="ref-27"></a>[27] Niculescu-Mizil, Caruana, “[Predicting good probabilities with supervised learning](https://doi.org/10.1145/1102351.1102430),” *Proceedings of the 22nd international conference on Machine learning  - ICML '05*, 2005.
 
-<a id="ref-28"></a>[28] Saha et al., “[Resilient Federated Learning for DDoS Detection with Multi-Krum Aggregation and Anomaly Detection](https://doi.org/10.1109/smartnets65254.2025.11106859),” *2025 International Conference on Smart Applications, Communications and Networking (SmartNets)*, 2025.
+<a id="ref-28"></a>[28] Guo, C., Pleiss, G., Sun, Y., & Weinberger, K. Q. (2017). [On Calibration of Modern Neural Networks](https://proceedings.mlr.press/v70/guo17a.html). ICML.
 
-<a id="ref-29"></a>[29] Mazroa, “[FORT-IDS: a federated, optimized, robust and trustworthy intrusion detection system for IIoT security](https://doi.org/10.1038/s41598-025-31025-x),” *Scientific Reports*, 2025.
+<a id="ref-29"></a>[29] Kull, M., Silva Filho, T., & Flach, P. (2017). [Beta calibration: a well-founded and easily implemented improvement on logistic calibration for binary classifiers](https://proceedings.mlr.press/v54/kull17a.html). AISTATS.
 
-<a id="ref-30"></a>[30] Jasper, “[U.S. Cyber Threat Intelligence Sharing Frameworks](https://doi.org/10.1080/08850607.2016.1230701),” *International Journal of Intelligence and CounterIntelligence*, 2016.
+<a id="ref-30"></a>[30] Silva Filho et al., “[Classifier calibration: a survey on how to assess and improve predicted class probabilities](https://doi.org/10.1007/s10994-023-06336-7),” *Machine Learning*, 2023.
 
-<a id="ref-31"></a>[31] Reittinger, Grill, and Pernul, “[Share and benefit: incentives for cyber threat intelligence sharing](https://doi.org/10.1007/s10207-025-01165-2),” *International Journal of Information Security*, 2026.
+<a id="ref-31"></a>[31] Talpini, Sartori, Savi, “[Enhancing trustworthiness in ML-based network intrusion detection with uncertainty quantification](https://doi.org/10.1007/s40860-024-00238-8),” *Journal of Reliable Intelligent Environments*, 2024.
 
-<a id="ref-32"></a>[32] P. Lincoln, P. Porras, and V. Shmatikov, “[Privacy-Preserving Sharing and Correlation of Security Alerts](https://www.usenix.org/conference/13th-usenix-security-symposium/privacy-preserving-sharing-and-correlation-security-alerts),” *USENIX Security*, 2004.
+<a id="ref-32"></a>[32] Arepalli et al., “[Conformal prediction for network intrusion triage and analysis of unseen attack families](https://doi.org/10.1007/s44564-026-00033-y),” *Discover Informatics*, 2026.
 
-<a id="ref-33"></a>[33] X. Bouwman et al., “[A Different Cup of TI? The Added Value of Commercial Threat Intelligence](https://www.usenix.org/conference/usenixsecurity20/presentation/bouwman),” *USENIX Security*, 2020.
+<a id="ref-33"></a>[33] Y. Gal and Z. Ghahramani, “[Dropout as a Bayesian Approximation: Representing Model Uncertainty in Deep Learning](https://proceedings.mlr.press/v48/gal16.html),” *ICML*, 2016.
 
-<a id="ref-34"></a>[34] Griffioen, Booij, and Doerr, “[Quality Evaluation of Cyber Threat Intelligence Feeds](https://doi.org/10.1007/978-3-030-57878-7_14),” *Lecture Notes in Computer Science*, 2020.
+<a id="ref-34"></a>[34] B. Lakshminarayanan, A. Pritzel, and C. Blundell, “[Simple and Scalable Predictive Uncertainty Estimation using Deep Ensembles](https://proceedings.neurips.cc/paper_files/paper/2017/hash/9ef2ed4b7fd2c810847ffa5fa85bce38-Abstract.html),” *NeurIPS*, 2017.
 
-<a id="ref-35"></a>[35] Qiang et al., “[A Quality Evaluation Method of Cyber Threat Intelligence in User Perspective](https://doi.org/10.1109/trustcom/bigdatase.2018.00049),” *IEEE TrustCom/BigDataSE*, 2018.
+<a id="ref-35"></a>[35] S. Rabanser, S. Günnemann, and Z. C. Lipton, “[Failing Loudly: An Empirical Study of Methods for Detecting Dataset Shift](https://proceedings.neurips.cc/paper_files/paper/2019/hash/846c260d715e5b854ffad5f70a516c88-Abstract.html),” *NeurIPS*, 2019.
 
-<a id="ref-36"></a>[36] Arikkat et al., “[Discerning reliable cyber threat indicators for timely Cyber Threat Intelligence](https://doi.org/10.1007/s11416-025-00561-5),” *Journal of Computer Virology and Hacking Techniques*, 2025.
+<a id="ref-36"></a>[36] Y. Geifman and R. El-Yaniv, “[Selective Classification for Deep Neural Networks](https://proceedings.neurips.cc/paper_files/paper/2017/hash/4a8423d5e91fda00bb7e46540e2b0cf1-Abstract.html),” *NeurIPS*, 2017.
 
-<a id="ref-37"></a>[37] Fung et al., “[Trust Management for Host-Based Collaborative Intrusion Detection](https://doi.org/10.1007/978-3-540-87353-2_9),” *Lecture Notes in Computer Science*, 2008.
+<a id="ref-37"></a>[37] Geifman, Y., & El-Yaniv, R. (2019). [SelectiveNet: A Deep Neural Network with an Integrated Reject Option](https://proceedings.mlr.press/v97/geifman19a.html). ICML.
 
-<a id="ref-38"></a>[38] Fung et al., “[Robust and scalable trust management for collaborative intrusion detection](https://doi.org/10.1109/inm.2009.5188784),” *2009 IFIP/IEEE International Symposium on Integrated Network Management*, 2009.
+<a id="ref-38"></a>[38] Y. Ovadia et al., “[Can You Trust Your Model's Uncertainty? Evaluating Predictive Uncertainty Under Dataset Shift](https://proceedings.neurips.cc/paper_files/paper/2019/hash/8558cb408c1d76621371888657d2eb1d-Abstract.html),” *NeurIPS*, 2019.
 
-<a id="ref-39"></a>[39] Fung, Zhang, and Boutaba, “[Effective acquaintance management for Collaborative Intrusion Detection Networks](https://doi.org/10.1109/cnsm.2010.5691316),” in *2010 International Conference on Network and Service Management*, 2010.
+<a id="ref-39"></a>[39] Liang, H., Peng, L., & Sun, J. (2024). [Selective Classification Under Distribution Shifts](https://openreview.net/forum?id=dmxMGW6J7N). Transactions on Machine Learning Research.
 
-<a id="ref-40"></a>[40] Fung et al., “[Dirichlet-Based Trust Management for Effective Collaborative Intrusion Detection Networks](https://doi.org/10.1109/tnsm.2011.050311.100028),” *IEEE Transactions on Network and Service Management*, 2011.
+<a id="ref-40"></a>[40] M.-A. Charusaie et al., “[Sample Efficient Learning of Predictors that Complement Humans](https://proceedings.mlr.press/v162/charusaie22a.html),” *ICML*, 2022.
 
-<a id="ref-41"></a>[41] Valdes and Skinner, “[Probabilistic Alert Correlation](https://doi.org/10.1007/3-540-45474-8_4),” *Lecture Notes in Computer Science*, 2001.
+<a id="ref-41"></a>[41] Breiman, “[Random Forests](https://doi.org/10.1023/a:1010933404324),” *Machine Learning*, 2001.
 
-<a id="ref-42"></a>[42] Julisch, “[Clustering intrusion detection alarms to support root cause analysis](https://doi.org/10.1145/950191.950192),” *ACM Transactions on Information and System Security*, 2003.
+<a id="ref-42"></a>[42] Chen, Guestrin, “[XGBoost: A Scalable Tree Boosting System](https://doi.org/10.1145/2939672.2939785),” *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2016.
 
-<a id="ref-43"></a>[43] L. Yang et al., “[True Attacks, Attack Attempts, or Benign Triggers? An Empirical Measurement of Network Alerts in a Security Operations Center](https://www.usenix.org/conference/usenixsecurity24/presentation/yang-limin),” *USENIX Security*, 2024.
+<a id="ref-43"></a>[43] S. Lundberg and S.-I. Lee, “[A Unified Approach to Interpreting Model Predictions](https://proceedings.neurips.cc/paper_files/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html),” *NeurIPS*, 2017.
 
-<a id="ref-44"></a>[44] B. A. Alahmadi, L. Axon, and I. Martinovic, “[99% False Positives: A Qualitative Study of SOC Analysts’ Perspectives on Security Alarms](https://www.usenix.org/conference/usenixsecurity22/presentation/alahmadi),” *USENIX Security*, 2022.
+<a id="ref-44"></a>[44] Lundberg et al., “[From local explanations to global understanding with explainable AI for trees](https://doi.org/10.1038/s42256-019-0138-9),” *Nature Machine Intelligence*, 2020.
 
-<a id="ref-45"></a>[45] Jalalvand et al., “[Alert Prioritisation in Security Operations Centres: A Systematic Survey on Criteria and Methods](https://doi.org/10.1145/3695462),” *ACM Computing Surveys*, 2024.
+<a id="ref-45"></a>[45] Khediri et al., “[Enhancing Machine Learning Model Interpretability in Intrusion Detection Systems through SHAP Explanations and LLM-Generated Descriptions](https://doi.org/10.1109/pais62114.2024.10541168),” *2024 6th International Conference on Pattern Analysis and Intelligent Systems (PAIS)*, 2024.
 
-<a id="ref-46"></a>[46] Bierma, Doak, and Hudson, “[Learning to rank for alert triage](https://doi.org/10.1109/ths.2016.7568907),” in *2016 IEEE Symposium on Technologies for Homeland Security (HST)*, 2016.
+<a id="ref-46"></a>[46] Daniel et al., “[Labeling NIDS Rules with MITRE ATT&CK Techniques Using ChatGPT](https://doi.org/10.1007/978-3-031-54129-2_5),” *Lecture Notes in Computer Science*, 2024.
 
-<a id="ref-47"></a>[47] Hassan et al., “[NoDoze: Combatting Threat Alert Fatigue with Automated Provenance Triage](https://doi.org/10.14722/ndss.2019.23349),” *Proceedings 2019 Network and Distributed System Security Symposium*, 2019.
+<a id="ref-47"></a>[47] Lewis, P., et al. (2020). [Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks](https://arxiv.org/abs/2005.11401). NeurIPS.
 
-<a id="ref-48"></a>[48] van Ede et al., “[DEEPCASE: Semi-Supervised Contextual Analysis of Security Events](https://doi.org/10.1109/sp46214.2022.9833671),” *2022 IEEE Symposium on Security and Privacy (SP)*, 2022.
+<a id="ref-48"></a>[48] Mougan, C., et al. (2025). [Explanation Shift: How Did the Distribution Shift Impact the Model?](https://mlanthology.org/tmlr/2025/mougan2025tmlr-explanation/). TMLR.
 
-<a id="ref-49"></a>[49] Stakhanova et al., “[Towards cost-sensitive assessment of intrusion response selection](https://doi.org/10.3233/jcs-2011-0436),” *Journal of Computer Security*, 2012.
+<a id="ref-49"></a>[49] Foley et al., “[Autonomous Network Defence using Reinforcement Learning](https://doi.org/10.1145/3488932.3527286),” *Proceedings of the 2022 ACM on Asia Conference on Computer and Communications Security*, 2022.
 
-<a id="ref-50"></a>[50] Kheir et al., “[A Service Dependency Model for Cost-Sensitive Intrusion Response](https://doi.org/10.1007/978-3-642-15497-3_38),” *Lecture Notes in Computer Science*, 2010.
+<a id="ref-50"></a>[50] Symes Thompson et al., “[Entity-based Reinforcement Learning for Autonomous Cyber Defence](https://doi.org/10.1145/3689933.3690835),” *Proceedings of the Workshop on Autonomous Cybersecurity*, 2023.
 
-<a id="ref-51"></a>[51] Mateos et al., “[Definition of response metrics for an ontology-based Automated Intrusion Response Systems](https://doi.org/10.1016/j.compeleceng.2012.06.001),” *Computers & Electrical Engineering*, 2012.
+<a id="ref-51"></a>[51] Morris, Procter, Wallbank, “[Evaluating Reinforcement Learning Agents for Autonomous Cyber Defence](https://doi.org/10.1002/ail2.125),” *Applied AI Letters*, 2025.
 
-<a id="ref-52"></a>[52] Marchioro, Saroui, and Olivereau, “[Network Intrusion Response Systems: Towards Standardized Evaluation of Intrusion Response](https://doi.org/10.1007/978-3-032-16092-8_7),” *Lecture Notes in Computer Science*, 2026.
+<a id="ref-52"></a>[52] Sommer, Paxson, “[Outside the Closed World: On Using Machine Learning for Network Intrusion Detection](https://doi.org/10.1109/sp.2010.25),” *2010 IEEE Symposium on Security and Privacy*, 2010.
 
-<a id="ref-53"></a>[53] Linkov et al., “[Resilience metrics for cyber systems](https://doi.org/10.1007/s10669-013-9485-y),” *Environment Systems and Decisions*, 2013.
+<a id="ref-53"></a>[53] Cantone, Marrocco, Bria, “[Machine Learning in Network Intrusion Detection: A Cross-Dataset Generalization Study](https://doi.org/10.1109/access.2024.3472907),” *IEEE Access*, 2024.
 
-<a id="ref-54"></a>[54] Sommer and Paxson, “[Outside the Closed World: On Using Machine Learning for Network Intrusion Detection](https://doi.org/10.1109/sp.2010.25),” in *2010 IEEE Symposium on Security and Privacy*, 2010.
+<a id="ref-54"></a>[54] Moustafa, Slay, “[UNSW-NB15: a comprehensive data set for network intrusion detection systems (UNSW-NB15 network data set)](https://doi.org/10.1109/milcis.2015.7348942),” *2015 Military Communications and Information Systems Conference (MilCIS)*, 2015.
 
-<a id="ref-55"></a>[55] Cantone, Marrocco, and Bria, “[Machine Learning in Network Intrusion Detection: A Cross-Dataset Generalization Study](https://doi.org/10.1109/access.2024.3472907),” *IEEE Access*, 2024.
+<a id="ref-55"></a>[55] Liu et al., “[Error Prevalence in NIDS datasets: A Case Study on CIC-IDS-2017 and CSE-CIC-IDS-2018](https://doi.org/10.1109/cns56114.2022.9947235),” *2022 IEEE Conference on Communications and Network Security (CNS)*, 2022.
 
-<a id="ref-56"></a>[56] Talpini, Sartori, and Savi, “[Enhancing trustworthiness in ML-based network intrusion detection with uncertainty quantification](https://doi.org/10.1007/s40860-024-00238-8),” *Journal of Reliable Intelligent Environments*, 2024.
+<a id="ref-56"></a>[56] Engelen, Rimmer, Joosen, “[Troubleshooting an Intrusion Detection Dataset: the CICIDS2017 Case Study](https://doi.org/10.1109/spw53761.2021.00009),” *2021 IEEE Security and Privacy Workshops (SPW)*, 2021.
 
-<a id="ref-57"></a>[57] Silva Filho et al., “[Classifier calibration: a survey on how to assess and improve predicted class probabilities](https://doi.org/10.1007/s10994-023-06336-7),” *Machine Learning*, 2023.
+<a id="ref-57"></a>[57] Landauer et al., “[Maintainable Log Datasets for Evaluation of Intrusion Detection Systems](https://doi.org/10.1109/tdsc.2022.3201582),” *IEEE Transactions on Dependable and Secure Computing*, 2023.
 
-<a id="ref-58"></a>[58] A H et al., “[Adaptive memory replay for network intrusion detection: Tackling data drift and catastrophic forgetting](https://doi.org/10.1016/j.comnet.2025.111712),” *Computer Networks*, 2025.
+<a id="ref-58"></a>[58] Landauer, Skopik, Wurzenberger, “[Introducing a New Alert Data Set for Multi-Step Attack Analysis](https://doi.org/10.1145/3675741.3675748),” *Proceedings of the 17th Cyber Security Experimentation and Test Workshop*, 2024.
 
-<a id="ref-59"></a>[59] Delgado et al., “[Continual learning for adaptive IoT network intrusion detection via domain-incremental learning methods](https://doi.org/10.1016/j.asoc.2026.116022),” *Applied Soft Computing*, 2026.
+<a id="ref-59"></a>[59] Saito, Rehmsmeier, “[The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets](https://doi.org/10.1371/journal.pone.0118432),” *PLOS ONE*, 2015.
 
-<a id="ref-60"></a>[60] Moustafa and Slay, “[UNSW-NB15: a comprehensive data set for network intrusion detection systems (UNSW-NB15 network data set)](https://doi.org/10.1109/milcis.2015.7348942),” in *2015 Military Communications and Information Systems Conference (MilCIS)*, 2015.
+<a id="ref-60"></a>[60] A H et al., “[Adaptive memory replay for network intrusion detection: Tackling data drift and catastrophic forgetting](https://doi.org/10.1016/j.comnet.2025.111712),” *Computer Networks*, 2025.
 
-<a id="ref-61"></a>[61] Liu et al., “[Error Prevalence in NIDS datasets: A Case Study on CIC-IDS-2017 and CSE-CIC-IDS-2018](https://doi.org/10.1109/cns56114.2022.9947235),” in *2022 IEEE Conference on Communications and Network Security (CNS)*, 2022.
+<a id="ref-61"></a>[61] Delgado et al., “[Continual learning for adaptive IoT network intrusion detection via domain-incremental learning methods](https://doi.org/10.1016/j.asoc.2026.116022),” *Applied Soft Computing*, 2026.
 
-<a id="ref-62"></a>[62] Engelen, Rimmer, and Joosen, “[Troubleshooting an Intrusion Detection Dataset: the CICIDS2017 Case Study](https://doi.org/10.1109/spw53761.2021.00009),” in *2021 IEEE Security and Privacy Workshops (SPW)*, 2021.
+<a id="ref-62"></a>[62] T. Pelayo-Benedet, R. J. Rodríguez, and C. H. Gañán, “[The machines are watching: Exploring the potential of Large Language Models for detecting Algorithmically Generated Domains](https://doi.org/10.1016/j.jisa.2025.104176),” *Journal of Information Security and Applications*, vol. 93, art. 104176, 2025.
 
-<a id="ref-63"></a>[63] Landauer et al., “[Maintainable Log Datasets for Evaluation of Intrusion Detection Systems](https://doi.org/10.1109/tdsc.2022.3201582),” *IEEE Transactions on Dependable and Secure Computing*, 2023.
+<a id="ref-63"></a>[63] L. Mehavilla, M. Rodríguez, J. García, and Á. Alesanco, “[Evaluating large language models effectiveness for flow-based intrusion detection: a comparative study with ML and DL baselines](https://doi.org/10.1007/s10462-025-11432-2),” *Artificial Intelligence Review*, vol. 59, art. 50, 2026.
 
-<a id="ref-64"></a>[64] Landauer, Skopik, and Wurzenberger, “[Introducing a New Alert Data Set for Multi-Step Attack Analysis](https://doi.org/10.1145/3675741.3675748),” in *Proceedings of the 17th Cyber Security Experimentation and Test Workshop*, 2024.
+<a id="ref-64"></a>[64] M. Rieger, A. Shah, A. Alam, and M. J. Hossain, “[Possibilities and limitations of using large language models (LLMs) for alert classification and prioritisation in security operations centers (SOCs)](https://doi.org/10.1016/j.eswa.2026.133194),” *Expert Systems with Applications*, vol. 331, part C, art. 133194, 2026.
 
-<a id="ref-65"></a>[65] C. J. Clopper and E. S. Pearson, “[The Use of Confidence or Fiducial Limits Illustrated in the Case of the Binomial](https://doi.org/10.1093/biomet/26.4.404),” *Biometrika*, vol. 26, no. 4, pp. 404–413, 1934.
+<a id="ref-65"></a>[65] G. Jones, D. Kasimatis, N. Pitropakis, R. Macfarlane, and W. J. Buchanan, “[Analysing the role of LLMs in cybersecurity incident management](https://doi.org/10.1007/s10207-025-01144-7),” *International Journal of Information Security*, vol. 24, art. 228, 2025.
 
-<a id="ref-66"></a>[66] S. Bates, A. Angelopoulos, L. Lei, J. Malik, and M. I. Jordan, “[Distribution-Free, Risk-Controlling Prediction Sets](https://arxiv.org/abs/2101.02703),” arXiv:2101.02703, 2021.
+<a id="ref-66"></a>[66] E. M. Maseno, Y. Sun, and Z. Wang, “[Augmenting Suricata alerts with large language models for SOC decision support: an empirical evaluation of performance, reliability, and robustness](https://doi.org/10.1016/j.ipm.2026.105394),” *Information Processing & Management*, vol. 64, no. 3, art. 105394, Mar. 2027.
 
-<a id="ref-67"></a>[67] A. N. Angelopoulos, S. Bates, E. J. Candès, M. I. Jordan, and L. Lei, “[Learn then Test: Calibrating Predictive Algorithms to Achieve Risk Control](https://arxiv.org/abs/2110.01052),” arXiv:2110.01052, 2021.
+<a id="ref-67"></a>[67] J. Luedtke and S. Ahmed, “[A Sample Approximation Approach for Optimization with Probabilistic Constraints](https://www.isye.gatech.edu/~sahmed/saa_chance.pdf),” *SIAM Journal on Optimization*, vol. 19, pp. 674–699, 2008.
 
-<a id="ref-68"></a>[68] P. Mohajerin Esfahani and D. Kuhn, “[Data-driven Distributionally Robust Optimization Using the Wasserstein Metric: Performance Guarantees and Tractable Reformulations](https://arxiv.org/abs/1505.05116),” arXiv:1505.05116, 2015.
+<a id="ref-68"></a>[68] C. J. Clopper and E. S. Pearson, “[The Use of Confidence or Fiducial Limits Illustrated in the Case of the Binomial](https://doi.org/10.1093/biomet/26.4.404),” *Biometrika*, vol. 26, no. 4, pp. 404–413, 1934.
+
+<a id="ref-69"></a>[69] S. Bates, A. Angelopoulos, L. Lei, J. Malik, and M. I. Jordan, “[Distribution-Free, Risk-Controlling Prediction Sets](https://arxiv.org/abs/2101.02703),” arXiv:2101.02703, 2021.
+
+<a id="ref-70"></a>[70] A. N. Angelopoulos, S. Bates, E. J. Candès, M. I. Jordan, and L. Lei, “[Learn then Test: Calibrating Predictive Algorithms to Achieve Risk Control](https://arxiv.org/abs/2110.01052),” arXiv:2110.01052, 2021.
+
+<a id="ref-71"></a>[71] V. Saketos, W. Reveillard, A. Proutiere, S. Dalleiger, and M. Xiao, “[To Defer or Not to Defer? Online Learning with LLMs and Congested Experts](https://arxiv.org/abs/2610.15128),” arXiv:2610.15128, 2026, preprint.
+
+<a id="ref-72"></a>[72] P. Mohajerin Esfahani and D. Kuhn, “[Data-driven Distributionally Robust Optimization Using the Wasserstein Metric: Performance Guarantees and Tractable Reformulations](https://arxiv.org/abs/1505.05116),” arXiv:1505.05116, 2015.
+
+<a id="ref-73"></a>[73] U. Mehmood, S. Sheikhi, S. Bak, S. A. Smolka, and S. D. Stoller, “[The Black-Box Simplex Architecture for Runtime Assurance of Autonomous CPS](https://arxiv.org/abs/2102.12981),” arXiv:2102.12981, 2021.

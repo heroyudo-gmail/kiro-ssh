@@ -1,543 +1,423 @@
-# Evaluasi Keandalan Prediksi dan Pengambilan Keputusan Selektif pada Sistem Deteksi Intrusi Lintas Jaringan
+# Diagnosis Kegagalan Generalisasi Deteksi Intrusi Lintas Dataset dengan SHAP dan Analisis Pergeseran Distribusi
 
-*Beyond Confidence Calibration: Evaluating High-Confidence Failures and Selective Prediction in Cross-Network Intrusion Detection*
-
+<!-- Lengkapi nama penulis dan kontak korespondensi sebelum pengiriman. -->
 Politeknik Elektronika Negeri Surabaya (PENS), Surabaya, Indonesia
 
 ## Abstrak
 
-Detektor intrusi yang keliru memprediksi serangan sebagai trafik normal dengan keyakinan tinggi dapat meloloskan serangan dari pemeriksaan lanjutan. Kami menguji apakah ketidaksepakatan model, probabilitas terkalibrasi dan atribusi TreeSHAP mampu memprioritaskan kesalahan tersebut pada kapasitas tinjauan 10%. Evaluasi mencakup sepuluh skenario pada tiga dataset CIC, lima seed model dan kontrol tiga fitur pada UNSW-NB15. Dengan menyisihkan satu hari sumber secara bergantian, jumlah kesalahan untuk melatih pemilih pada sumber 2018 meningkat dari 0–1 menjadi 1.403–1.414, tetapi sebagian besar berasal dari satu hari. Pada transfer 2017 ke 2018 dan arah sebaliknya, masing-masing 90,8% dan 93,7% serangan terlewat dengan keyakinan XGBoost minimal 95% juga diprediksi normal dengan keyakinan minimal 95% oleh Random Forest. Dibandingkan jarak fitur, penggunaan jarak atribusi absolut mengubah risiko otomatis sebesar +2,97 dan −0,68 poin persentase pada kedua arah. Kedua interval antar-seed mencakup nol. Ambang ketidaksepakatan dari sumber mengalihkan 60,58% dan 72,01% aliran untuk ditinjau, jauh melampaui target. Evaluasi penundaan keputusan perlu mengukur kemampuan menjangkau kesalahan berkeyakinan tinggi bersama risiko yang tersisa dan kapasitas aktual.
+Detektor intrusi dengan kualitas pemeringkatan tinggi masih dapat melewatkan hampir semua serangan. Kami menguji bagaimana pergeseran distribusi dan atribusi fitur membantu membedakan masalah pemeringkatan, ambang keputusan, dan transfer data latih. XGBoost dan Random Forest dievaluasi dua arah antara CIC-IDS2017 dan CSE-CIC-IDS2018 dengan pemisahan hari, lima seed, dan pengujian eksternal pada dua berkas CIC-DDoS2019. Kami membandingkan enam strategi akses label serta enam strategi fitur dan melacak perubahan atribusi TreeSHAP pada aliran yang sama. Dari 2017 ke 2018, XGBoost mencapai ROC-AUC 0,964 tetapi hanya mendeteksi 1,3% serangan pada ambang 0,5. Arah sebaliknya menghasilkan ROC-AUC 0,386. Pada arah kedua, pelatihan XGBoost hanya dengan 500 label target menghasilkan MCC 0,623 dibandingkan 0,249 saat data sumber disertakan. Atribusi ukuran segmen minimum arah maju berlawanan tanda pada alarm palsu dan serangan yang terlewat. Kombinasi peringkat SHAP dan jarak Wasserstein belum mengungguli seleksi acak secara konsisten. Hasil ini mendukung penggunaan atribusi untuk menelusuri kesalahan, dengan manfaat seleksi fitur dan adaptasi yang bergantung pada domain dan hari pengujian.
 
-**Kata kunci:** deteksi intrusi jaringan, ketidakpastian, kalibrasi probabilitas, prediksi selektif, pergeseran distribusi, TreeSHAP.
+**Kata kunci** — deteksi intrusi, generalisasi lintas dataset, TreeSHAP, pergeseran distribusi, adaptasi dengan label terbatas.
+
+## Abstract
+
+A network intrusion detector can rank attacks above benign flows yet miss almost every attack at its operating threshold. We evaluated XGBoost and Random Forest in both transfer directions between CIC-IDS2017 and CSE-CIC-IDS2018 using disjoint recording days, five seeds, and an external test on two CIC-DDoS2019 files. We compared six target-label policies and six feature strategies and tracked TreeSHAP contributions on matched flows. From 2017 to 2018, XGBoost achieved a ROC-AUC of 0.964 but detected only 1.3% of attacks at a threshold of 0.5. In the reverse direction, ROC-AUC fell to 0.386. With 500 target labels in this direction, target-only XGBoost achieved a Matthews correlation coefficient of 0.623 compared with 0.249 for joint training. Minimum forward segment size had opposite mean signed contributions for false alarms and missed attacks. Combining SHAP and Wasserstein ranks did not consistently outperform random feature selection. These findings support error-specific attribution for diagnosis while showing that the benefits of adaptation depend on the transfer direction and recording days.
+
+**Keywords** — intrusion detection, cross-dataset generalization, TreeSHAP, distribution shift, label-efficient adaptation.
 
 ## 1. Pendahuluan
 
-Dalam sistem deteksi intrusi jaringan (*network intrusion detection system*, NIDS), keputusan normal sering mengakhiri pemeriksaan suatu aliran. Kesalahan pada tahap ini sulit diketahui sebelum ada bukti insiden. Sebaliknya, terlalu banyak alarm palsu menyita waktu analis. Ketika hanya sebagian trafik dapat diperiksa, aliran mana yang paling perlu ditinjau?
+Transformasi digital memperluas permukaan serangan jaringan dan meningkatkan kebutuhan
+terhadap NIDS yang andal. Pendekatan pembelajaran mesin banyak dipakai karena mampu
+mempelajari pola trafik dari dataset benchmark seperti CIC-IDS2017 [1] dan CSE-CIC-IDS2018. Beragam detektor semacam ini terdokumentasi dalam survei [2], [3], [4].
+Namun, performa tinggi pada evaluasi within-dataset tidak menjamin keandalan operasional
+pada lingkungan yang berbeda [5], [6]. Layeghy dan Portmann [7] menunjukkan bahwa model NIDS yang nyaris sempurna pada tolok ukur sintetis sering
+tidak tergeneralisasi ke jaringan lain, karena perbedaan infrastruktur dan protokol
+dapat mengubah distribusi fitur. Tinjauan
+transfer learning untuk IDS [8] menegaskan bahwa adaptasi domain menjadi
+kebutuhan ketika label pada domain target langka.
 
-Studi lintas dataset menunjukkan bahwa kemampuan detektor membedakan trafik normal dan serangan dapat berubah ketika lingkungan pengujian berganti [32,35]. Bagi analis, persoalannya juga mencakup kemampuan mengenali keputusan yang keliru sebelum ada konfirmasi insiden. Dua model dapat sama-sama yakin bahwa suatu aliran normal. Jika keduanya melewatkan serangan yang sama, kesepakatan mereka memberi sedikit alasan untuk memeriksa aliran tersebut.
+Dua persoalan metodologis menonjol. **Pertama, kebocoran data (data leakage)** muncul bila
+seleksi fitur, standardisasi, atau oversampling dilakukan sebelum pemisahan latih-uji,
+menghasilkan estimasi performa yang terlalu optimistis. **Kedua, kesesuaian skema fitur
+tidak menjamin kesesuaian distribusi**: meskipun nama dan jumlah fitur cocok (karena alat
+ekstraksi sama, yaitu CICFlowMeter), nilai statistik fitur dapat berbeda akibat perbedaan
+komposisi serangan dan kondisi perekaman. Sejumlah karya mendokumentasikan isu kualitas
+label/fitur pada dataset ini [9], [10], [11], [12], [13] dan mempertanyakan seberapa jauh
+tolok ukur sintetis mencerminkan trafik nyata [14]. Karena itu, evaluasi lintas-dataset yang kredibel
+menuntut pipeline yang sadar-kebocoran dan, idealnya, analisis transfer dua arah agar
+keandalan model tidak dinilai dari satu arah saja.
 
-Ambil contoh dua kebijakan yang sama-sama mengalihkan 2.000 dari 20.000 aliran. Kebijakan pertama mungkin terutama memilih alarm palsu, sedangkan kebijakan kedua memilih lebih banyak serangan yang diprediksi normal. Keduanya dapat menyisakan jumlah kesalahan yang sama dengan konsekuensi berbeda. Karena itu, kami mengukur jenis kesalahan yang terjangkau pada kuota yang sama dan memeriksa apakah keputusan yang paling meyakinkan justru luput dari tinjauan.
-
-Kami membandingkan kebijakan pada ID aliran dan keputusan awal yang sama. Pemilih hanya menerima informasi yang tersedia saat inferensi. Label target dipakai untuk evaluasi dan untuk menghitung batas teoretis secara retrospektif. Tidak ada label target yang dipakai untuk melatih pemilih.
+SHAP [15] dan LIME [16] membantu menelusuri keputusan individual. Literatur XAI untuk deteksi intrusi [17–21] memberi landasan untuk menilai fitur mana yang digunakan detektor. Namun, daftar fitur global tidak menjawab apakah model menggunakan fitur itu dengan cara yang sama pada serangan yang terlewat dan trafik normal. Penelitian tentang invariansi domain [22] dan keseragaman fitur [23] memotivasi pertanyaan lanjutan. Jika fitur penting di sumber mengalami pergeseran di target, apakah membuangnya atau menurunkan prioritasnya benar-benar memperbaiki deteksi?
 
 ### 1.1 Pertanyaan penelitian
 
-| Kode | Pertanyaan | Ukuran utama |
-|---|---|---|
-| RQ1 | Apakah skor keyakinan yang sama masih menunjukkan frekuensi keputusan benar yang sebanding di jaringan berbeda? | Kalibrasi lintas hari dan lintas jaringan |
-| RQ2 | Pada kapasitas tinjauan tetap, metode mana yang menyisakan kesalahan otomatis paling sedikit? | Risiko selektif pada cakupan 90% |
-| RQ3 | Setelah risiko terkalibrasi dan ketidaksepakatan model diperhitungkan, apakah atribusi membantu menemukan prediksi normal yang keliru dengan keyakinan tinggi? | Selisih risiko P8–P6 dan tambahan FN berkeyakinan tinggi yang dialihkan |
-| RQ4 | Apakah manfaat penundaan bertahan ketika biaya serangan terlewat dan kapasitas analis berubah? | Biaya per aliran dan jumlah serangan yang tetap lolos |
+- **RQ1.** Seberapa besar perubahan kualitas pemeringkatan dan keputusan biner ketika model berpindah domain?
+- **RQ2.** Bagaimana pergeseran distribusi fitur dan atribusi SHAP menjelaskan pola kesalahan di target?
+- **RQ3.** Apakah seleksi fitur berdasarkan SHAP, sendiri atau bersama ukuran pergeseran, meningkatkan MCC lintas domain?
+- **RQ4.** Pada anggaran label yang sama, kapan penyesuaian ambang atau pelatihan ulang membantu, dan bagaimana atribusi berubah pada serangan yang kembali terdeteksi?
 
-### 1.2 Kontribusi penelitian
+### 1.2 Kontribusi
+
+1. Kami memisahkan hari pelatihan, adaptasi, dan pengujian menurut peran domain, mengaudit irisan vektor fitur dua arah, dan menguji model beku pada sebagian data tahun 2019.
+2. Kami memisahkan kualitas pemeringkatan dari konsekuensi ambang melalui AUC, sensitivitas dan tingkat alarm palsu.
+3. Kami menghubungkan pergeseran fitur dengan atribusi per kelas dan per jenis kesalahan, lalu melacak keputusan sebelum dan sesudah adaptasi pada ID aliran yang sama.
+4. Kami menguji nilai prediktif diagnosis SHAP melalui seleksi fitur dengan dimensi setara dan penghapusan lima fitur teratas.
+5. Kami membandingkan empat penggunaan label target dengan menghitung biaya label untuk kalibrasi dan pelatihan dalam satu anggaran.
 
-1. Kami mengukur kegagalan bersama XGBoost dan Random Forest pada serangan yang diprediksi normal dengan keyakinan minimal 95%. Evaluasi membedakan kemampuan mengurutkan kesalahan pada seluruh trafik dari kemampuan menemukannya di dalam kelompok prediksi normal yang sangat yakin.
-2. Kami mengisolasi nilai tambahan atribusi dengan mengganti hanya satu sinyal pada pemilih yang sama, yaitu jarak fitur, jarak atribusi absolut, atau jarak atribusi bertanda. Eksperimen memeriksa apakah kesimpulan berubah ketika contoh kesalahan pemilih diperoleh dari fold acak atau dari hari yang disisihkan.
-3. Kami membandingkan risiko, jenis kesalahan dan kebutuhan pemeriksaan pada kuota tetap, ambang sumber dan jendela waktu. Rasio biaya diuji melalui dua intervensi terpisah, yaitu menilai kembali daftar yang sama dan mengubah prioritas sebelum memilih kasus.
+## 2. Metode penelitian
 
-## 2. Penelitian terkait dan kesenjangan penelitian
+### 2.1 Panel lintas hari dan audit data
 
-### 2.1 Kalibrasi dan risiko kesalahan
+CIC-IDS2017 (17) dan CSE-CIC-IDS2018 (18) bergantian menjadi sumber dan target. Di setiap arah, pool awal sumber menjadi data latih dan pool awal target tersedia untuk adaptasi. Hari uji sumber mengukur transfer lintas hari dalam dataset yang sama. Hari uji target tetap sama untuk seluruh strategi dalam satu arah. Dua berkas CIC-DDoS2019 [37] menjadi pengujian eksternal terpisah. Kami hanya menggunakan 76 kolom yang tersedia pada ketiga panel setelah penyeragaman nama, tanpa pemetaan semantik antar-ekstraktor. Port tujuan, protokol, waktu, label, dan salinan panjang header dikeluarkan dari prediktor. Label *benign* dikodekan 0 dan serangan 1.
 
-Kalibrasi menguji kesesuaian antara probabilitas yang dilaporkan dan frekuensi kejadian yang diamati [1]. Probabilitas serangan berbeda dari keyakinan bahwa keputusan yang diambil benar. Jika model memberi probabilitas serangan 0,08 dan memutuskan normal, perkiraan risiko kesalahannya adalah 0,08 selama probabilitas tersebut terkalibrasi. Asumsi ini perlu diuji kembali ketika jaringan berubah.
+**Tabel 1. Pembentukan panel.** Unik menghitung kandidat sebelum penghapusan irisan dan pembatasan akhir. Irisan menghitung kandidat yang muncul di panel terdahulu. Kolom terakhir menghitung sel fitur yang perlu diimputasi.
 
-Studi kalibrasi membahas pengaruh bentuk transformasi dan cara mengestimasi kesalahan kalibrasi [19,21,26,33,34]. Kalibrator yang sesuai pada distribusi asal dapat kehilangan ketepatannya ketika distribusi masukan berubah [6,11]. Pada penelitian ini, kalibrator dilatih hanya di sumber. Kami memisahkan perubahan frekuensi serangan dari perubahan risiko keputusan benar dengan menampilkan keduanya per interval skor.
+| Panel | Hari atau berkas | Unik | Irisan | N akhir | Serangan | Sel kosong |
+|---|---|---:|---:|---:|---:|---:|
+| 17 awal | Senin–Kamis | 261097 | 0 | 50000 | 5436 | 50 |
+| 18 awal | 14–15 Februari | 91497 | 119 | 50000 | 4596 | 230 |
+| 17 uji | Jumat | 141067 | 1701 | 20000 | 5243 | 24 |
+| 18 uji | 16 Februari | 44669 | 35 | 20000 | 9326 | 0 |
+| 19 eksternal | 03-11/Portmap dan UDPLag | 15997 | 0 | 15997 | 14177 | 116 |
 
-### 2.2 Prediksi selektif
+Kami menetapkan berkas berdasarkan hari sebelum menghitung statistik apa pun. Setelah membuang baris tanpa label dan header berulang, tiap baris mendapat prioritas acak (seed 2404). Kami mengambil paling banyak 60.000 baris per berkas, menggabungkannya menurut panel, lalu menyimpan kemunculan pertama menurut urutan prioritas untuk setiap hash 64-bit dari 76 nilai float32 tanpa label. Nilai tak hingga dan nonnumerik diperlakukan sebagai kosong. Panel diproses menurut urutan Tabel 1, dengan batas 50.000 untuk pool awal dan 20.000 untuk uji. Program memeriksa kembali agar tidak ada ID bersama. Pemeriksaan tambahan sesudah imputasi median sumber juga menemukan nol irisan antara uji target dan kedua pool awal pada skema lengkap di kedua arah. Vektor yang sama setelah reduksi dimensi, kemiripan antarsesi, dan dependensi antaraliran masih mungkin terjadi. Pengambilan per berkas dan deduplikasi mengubah prevalensi sehingga hasil berlaku untuk panel ini.
 
-Prediksi selektif memperbolehkan model menunda keputusan. SelectiveNet mempelajari prediksi dan penolakan secara terpadu [2]. Studi ini mengevaluasi pemilihan kasus setelah detektor dilatih agar setiap kebijakan berhadapan dengan kesalahan awal yang identik. Kurva risiko terhadap cakupan memperlihatkan konsekuensi pengurangan jumlah keputusan otomatis.
+### 2.2 Model dan akses data
 
-Pemeringkatan kasus dan penetapan kapasitas merupakan dua keputusan yang berbeda [8,10,20]. Kami melaporkan kurva lengkap serta risiko pada satu kapasitas yang ditetapkan sebelum melihat hasil. Prediksi konformal menyediakan pembanding berbasis himpunan label [7,12]. Ketercakupan label benar oleh himpunan prediksi dan proporsi kasus yang diputuskan otomatis diukur terpisah.
+Kami menggunakan Random Forest (RF) [25,26] dengan 60 pohon, kedalaman maksimum 14 dan minimal dua observasi per daun, serta XGBoost (XGB) [27] dengan 60 pohon, kedalaman 5, laju belajar 0,1, proporsi baris dan kolom 0,85 serta algoritme histogram. Hiperparameter tetap untuk setiap arah. Kami tidak menerapkan penskalaan atau SMOTE [24]. Median dihitung dari latih sumber untuk semua model yang memakai sumber. Model khusus target memakai hanya data latih target yang diizinkan. Jika seluruh kolom kosong, nilai pengganti adalah nol.
 
-### 2.3 Ketidaksepakatan model dan atribusi lokal
+**Tabel 2. Akses label target.** Sumber penuh terdiri atas 50.000 observasi. Nilai n adalah 50, 250, 500, 2.500 atau 5.000 label (0,1%, 0,5%, 1%, 5% atau 10% dari pool target). Pengacakan tanpa stratifikasi menghasilkan subset bertingkat yang sama untuk semua metode pada setiap seed.
 
-XGBoost dan Random Forest dapat memberi probabilitas berbeda pada aliran yang sama. Keduanya juga dapat sepakat pada keputusan yang keliru. Atribusi TreeSHAP [3] menyediakan informasi tentang fitur yang mendukung suatu skor. Namun, perubahan pola atribusi juga dapat berasal dari trafik sah yang berbeda.
+| Kode | Pelatihan | Kalibrasi ambang | Total label target |
+|---|---|---|---:|
+| B0 | Sumber | Tidak | 0 |
+| B1 | Sumber beku | n | n |
+| B2 | Target n | Tidak | n |
+| B3 | Sumber dan target n, dilatih ulang | Tidak | n |
+| B4 | Sumber dan 80% dari n | Sisa 20% terpisah | n |
+| B5 | Seluruh pool awal target | Tidak | 50000 |
 
-Skor maksimum kelas merupakan pembanding sederhana bagi deteksi kesalahan [15]. Penelitian tentang ensemble dan prediksi kegagalan [14,17] memotivasi pengujian apakah model pendamping menambah informasi. Kami membandingkan dua model berlainan keluarga, sehingga selisih skor hanya diperlakukan sebagai indikator empiris ketidaksepakatan.
+Skor minimal τ menghasilkan prediksi serangan. Ambang baku 0,5 diganti pada B1 dan B4 dengan skor unik yang memaksimalkan Matthews correlation coefficient (MCC) pada bagian kalibrasi. Kandidat diperiksa dari skor tertinggi ke terendah, dengan mengabaikan prediksi konstan. Jika seri, ambang terbesar dipilih. Satu kelas atau skor konstan mengembalikan τ ke 0,5. Kalibrasi di sini mengubah titik keputusan tanpa mengubah urutan skor. B4 sekaligus mengurangi data latih dan menyesuaikan ambang. B5 merupakan referensi dengan label penuh yang juga menghadapi perubahan hari.
 
-### 2.4 Perbandingan dengan penelitian terdahulu
+### 2.3 Pengukuran pergeseran dan penjelasan model
 
-Talpini dkk. [18] membahas keyakinan tinggi pada prediksi yang salah serta pengenalan kelas yang tidak dikenal dalam NIDS. Arepalli dkk. [24] mengevaluasi prediksi konformal sebagai lapisan triase dan membandingkan skor kebaruan pada eksperimen yang menyisihkan keluarga serangan. Keduanya memberi alasan untuk menguji lebih dari sekadar akurasi detektor. Namun, kebaruan suatu keluarga serangan, pergeseran distribusi trafik dan kesalahan pada satu aliran adalah tiga sasaran berbeda. Aliran dari keluarga yang sudah dikenal pun dapat diprediksi normal dengan keyakinan tinggi.
+Untuk tiap seed kami mengambil 4.000 baris latih sumber dan 4.000 baris pool target tanpa menggunakan label serangan target. Untuk fitur j, W adalah jarak Wasserstein orde satu dibagi simpangan baku populasi latih sumber (pembagi satu jika konstan). KS adalah selisih absolut maksimum dua fungsi distribusi empiris. XGB terpisah memprediksi identitas domain pada 6.000 baris gabungan yang diacak, lalu diuji pada 2.000 sisanya. AUC domain mengukur keterpisahan kedua pool. Analisis ini tidak mengidentifikasi perubahan distribusi label bersyarat secara langsung.
 
-| Studi | Objek evaluasi dalam studi terdahulu | Perbandingan dalam penelitian ini |
-|---|---|---|
-| Talpini dkk. [18] | Ketidakpastian dan klasifikasi terbuka pada NIDS, termasuk model Bayesian | Frekuensi dua detektor berbasis pohon melewatkan serangan yang sama dengan keyakinan tinggi |
-| Liang dkk. [20] | Klasifikasi selektif di bawah pergeseran distribusi | Risiko selektif, FP dan FN yang tetap lolos pada kuota identik |
-| Mougan dkk. [25] | Perubahan distribusi penjelasan antara data asal dan data baru | Kemampuan jarak atribusi mengurutkan kesalahan antaraliran dalam satu panel tujuan |
-| Arepalli dkk. [24] | Himpunan prediksi untuk triase serta pengenalan keluarga serangan yang disisihkan | Perbedaan antara cakupan label, proporsi keputusan otomatis, dan kuota tinjauan lintas jaringan |
-| Cantone dkk. [32] | Generalisasi detektor intrusi ketika dataset pengujian berubah | Generalisasi pemilih kasus setelah keputusan detektor dibekukan |
+Kami menghitung TreeSHAP [15,36] dengan opsi `pred_contribs=True` bawaan XGBoost. Bobot lintasan pohon yang dipelajari saat pelatihan menjadi acuan, tanpa matriks latar eksternal. Program memeriksa bahwa bias ditambah jumlah atribusi sama dengan margin mentah (log-odds serangan) hingga toleransi numerik. Kontribusi positif menaikkan margin. Kepentingan global I adalah rerata nilai absolut atribusi pada 1.000 observasi acak latih sumber atau 1.000 observasi acak uji target tanpa pengembalian. W SHAP membandingkan distribusi atribusi **bertanda** sumber dan target pada model B0 yang sama dalam satuan log-odds.
 
-Karya Li [22], yang tersedia sebagai pracetak, menguji kalibrasi konformal ketika fitur trafik mengalami perturbasi. Di sini perubahan lingkungan diperoleh dari perbedaan hari serta sumber data. Kami tidak melakukan manipulasi fitur untuk menciptakan pergeseran. Masalah kualitas label dan konstruksi dataset CIC [30,31] membatasi interpretasi kegagalan per keluarga, terutama jika hanya sedikit observasi tersisa setelah deduplikasi.
+Kami mengevaluasi B0 dan B3 dengan 500 label pada indeks uji target yang sama. Untuk setiap kelas, TP, TN, FP, FN dan FN yang beralih ke TP, kami mengambil hingga 256 observasi acak tanpa pengembalian per kelompok berdasarkan keputusan awal. Tiap kelompok memakai ID yang sama untuk kedua model. Contoh individual memakai observasi pertama hasil undian. Acuan pohon ikut berubah setelah pelatihan ulang sehingga perbedaan atribusi bersifat deskriptif. Kami tidak membandingkan besaran SHAP XGB dengan RF. Atribusi uji hanya dipakai setelah prediksi, terpisah dari pemilihan fitur.
 
-### 2.5 Kesenjangan penelitian dan batas kebaruan
+### 2.4 Ablasi fitur
+
+XGB dilatih ulang pada k ∈ {5, 10, 20} dengan ambang 0,5. F0 memakai seluruh 76 fitur. F1 mengurutkan *gain* menurun, F2 mengurutkan I sumber menurun, F3 mengurutkan W menaik dan F4 meminimalkan jumlah peringkat I menurun serta W menaik dengan bobot sama. F5 memakai satu permutasi acak per seed dengan k yang sama. F3 dan F4 memerlukan akses fitur target tanpa label. Kontrol tambahan membuang lima fitur teratas F2 dan mempertahankan 71 fitur. Tidak ada label uji untuk memilih fitur atau k.
+
+### 2.5 Evaluasi dan ketidakpastian
+
+MCC [32] menjadi ukuran utama dan diberi nilai nol jika penyebutnya nol. Kami juga melaporkan ROC-AUC, average precision (AP), F1 berbobot prevalensi (F1w), sensitivitas (TPR) dan tingkat alarm palsu (FPR). Semua rerata memakai seed 42, 1, 7, 123 dan 2024. Notasi ± h menyatakan setengah lebar interval kepercayaan 95% berbasis t dengan empat derajat bebas. Untuk perbandingan berpasangan, h dihitung dari selisih per seed dan Cohen dz dari rerata selisih dibagi simpangan bakunya. Kami menerapkan koreksi Holm atas uji t dua sisi secara terpisah untuk 12 kontras adaptasi pada n = 500 dan 12 kontras seleksi fitur. Jika variasi selisih nol, dz tidak didefinisikan dan p diatur ke satu secara konservatif.
+
+Semua korelasi peringkat Spearman memakai 76 fitur termasuk peringkat seri. Stabilitas S adalah rerata korelasi sepuluh pasangan seed pada kondisi yang sama. Perubahan peringkat dari B0 ke B3 dihitung dalam setiap seed. Panel uji dan pembagian hari tetap, sehingga kelima seed hanya menggambarkan variasi pengacakan dan pelatihan. Interval individual tidak dikoreksi untuk perbandingan ganda. Dengan lima pengamatan, inferensi bersifat eksploratif.
+
+## 3. Hasil dan pembahasan
 
-Kemampuan mendeteksi pergeseran penjelasan antarkumpulan data [25] belum menjawab apakah aliran dengan penjelasan paling menyimpang adalah aliran yang salah diklasifikasikan. Untuk menguji hubungan itu, kami membandingkan dua tugas pemeringkatan. Tugas pertama memisahkan semua keputusan salah dari keputusan benar. Tugas kedua hanya memisahkan serangan terlewat dari trafik normal yang diprediksi normal dengan keyakinan minimal 95%. Perubahan AUROC dan AP antar-tugas menunjukkan seberapa jauh hasil agregat mewakili kelompok yang paling mudah luput dari pemeriksaan.
+### 3.1 RQ1 — Pemeringkatan dan keputusan pada hari yang berbeda
 
-Kontras awal P8–P6 mengukur nilai tambahan jarak atribusi setelah risiko terkalibrasi dan ketidaksepakatan tersedia. Kontras lanjutan P8–P12 menguji apakah keuntungan tersebut juga dapat diperoleh dari jarak fitur tanpa menghitung TreeSHAP. P14 menguji pengaruh mempertahankan arah kontribusi. Kebaruan yang diajukan bersifat empiris dan dibatasi pada perbandingan terkendali ini. Analisis lanjutan dipisahkan dari rancangan awal karena disusun setelah hasil awal diperiksa. Perbedaan protokol pada studi terdahulu tidak mendukung pemeringkatan metode berdasarkan angka lintas publikasi.
+**Tabel 3. Rerata lima seed.** *Within* menguji model sumber pada hari uji sumber, *external* pada panel 2019. B0–B5 diuji pada hari uji target. B1–B4 menggunakan 500 label. B5 setara dengan *within* arah sebaliknya. Angka 0,000 dapat berasal dari pembulatan. Tabel menggunakan titik desimal.
 
-## 3. Metodologi
+| Arah | Model | Uji | MCC ± h | AUC | AP | F1w | TPR | FPR | τ |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 17→18 | XGB | within | 0.470 ± 0.188 | 0.955 | 0.894 | 0.770 | 0.295 | 0.001 | 0.500 |
+| 17→18 | XGB | B0 | 0.057 ± 0.083 | 0.964 | 0.977 | 0.384 | 0.013 | 0.000 | 0.500 |
+| 17→18 | XGB | B5 | 0.032 ± 0.009 | 0.321 | 0.581 | 0.305 | 0.997 | 0.992 | 0.500 |
+| 17→18 | XGB | external | -0.031 ± 0.003 | 0.782 | 0.944 | 0.024 | 0.000 | 0.003 | 0.500 |
+| 17→18 | XGB | B1 | 0.009 ± 0.237 | 0.964 | 0.977 | 0.351 | 0.825 | 0.795 | 0.046 |
+| 17→18 | XGB | B2 | -0.930 ± 0.002 | 0.060 | 0.445 | 0.033 | 0.060 | 0.987 | 0.500 |
+| 17→18 | XGB | B3 | 0.046 ± 0.106 | 0.988 | 0.988 | 0.386 | 0.014 | 0.000 | 0.500 |
+| 17→18 | XGB | B4 | 0.630 ± 0.566 | 0.991 | 0.990 | 0.762 | 0.603 | 0.003 | 0.162 |
+| 17→18 | RF | within | 0.710 ± 0.000 | 0.948 | 0.889 | 0.879 | 0.582 | 0.001 | 0.500 |
+| 17→18 | RF | B0 | 0.073 ± 0.002 | 0.867 | 0.863 | 0.382 | 0.010 | 0.000 | 0.500 |
+| 17→18 | RF | B5 | -0.291 ± 0.435 | 0.078 | 0.370 | 0.307 | 0.046 | 0.323 | 0.500 |
+| 17→18 | RF | external | -0.021 ± 0.016 | 0.791 | 0.960 | 0.023 | 0.000 | 0.001 | 0.500 |
+| 17→18 | RF | B1 | 0.458 ± 0.260 | 0.867 | 0.863 | 0.683 | 0.472 | 0.078 | 0.024 |
+| 17→18 | RF | B2 | -0.222 ± 0.429 | 0.041 | 0.422 | 0.314 | 0.010 | 0.201 | 0.500 |
+| 17→18 | RF | B3 | 0.073 ± 0.002 | 0.745 | 0.783 | 0.382 | 0.010 | 0.000 | 0.500 |
+| 17→18 | RF | B4 | 0.167 ± 0.096 | 0.704 | 0.765 | 0.434 | 0.066 | 0.003 | 0.309 |
+| 18→17 | XGB | within | 0.032 ± 0.009 | 0.321 | 0.581 | 0.305 | 0.997 | 0.992 | 0.500 |
+| 18→17 | XGB | B0 | -0.208 ± 0.033 | 0.386 | 0.237 | 0.569 | 0.000 | 0.149 | 0.500 |
+| 18→17 | XGB | B5 | 0.470 ± 0.188 | 0.955 | 0.894 | 0.770 | 0.295 | 0.001 | 0.500 |
+| 18→17 | XGB | external | -0.089 ± 0.083 | 0.513 | 0.875 | 0.036 | 0.008 | 0.032 | 0.500 |
+| 18→17 | XGB | B1 | -0.065 ± 0.037 | 0.386 | 0.237 | 0.620 | 0.000 | 0.018 | 0.822 |
+| 18→17 | XGB | B2 | 0.623 ± 0.179 | 0.938 | 0.880 | 0.842 | 0.495 | 0.006 | 0.500 |
+| 18→17 | XGB | B3 | 0.249 ± 0.103 | 0.782 | 0.625 | 0.685 | 0.109 | 0.005 | 0.500 |
+| 18→17 | XGB | B4 | 0.175 ± 0.219 | 0.790 | 0.653 | 0.674 | 0.092 | 0.006 | 0.517 |
+| 18→17 | RF | within | -0.291 ± 0.435 | 0.078 | 0.370 | 0.307 | 0.046 | 0.323 | 0.500 |
+| 18→17 | RF | B0 | 0.008 ± 0.018 | 0.403 | 0.230 | 0.631 | 0.015 | 0.013 | 0.500 |
+| 18→17 | RF | B5 | 0.710 ± 0.000 | 0.948 | 0.889 | 0.879 | 0.582 | 0.001 | 0.500 |
+| 18→17 | RF | external | -0.078 ± 0.014 | 0.549 | 0.870 | 0.023 | 0.000 | 0.009 | 0.500 |
+| 18→17 | RF | B1 | -0.075 ± 0.077 | 0.403 | 0.230 | 0.613 | 0.023 | 0.068 | 0.367 |
+| 18→17 | RF | B2 | 0.663 ± 0.049 | 0.939 | 0.869 | 0.865 | 0.578 | 0.019 | 0.500 |
+| 18→17 | RF | B3 | 0.419 ± 0.093 | 0.884 | 0.776 | 0.751 | 0.247 | 0.005 | 0.500 |
+| 18→17 | RF | B4 | 0.201 ± 0.372 | 0.884 | 0.781 | 0.691 | 0.144 | 0.003 | 0.735 |
+
+Dari 2017 ke 2018, MCC XGB turun dari 0,470 ke 0,057 meskipun AUC berubah dari 0,955 ke 0,964. Pada ambang 0,5, sensitivitas hanya 0,013. Menurunkan ambang melalui B1 meningkatkan sensitivitas menjadi 0,825 sekaligus menghasilkan FPR 0,795. Ambang yang dipilih pada 14–15 Februari tidak memberikan kompromi yang baik pada 16 Februari. RF merespons berbeda. B1 mencapai sensitivitas 0,472 dengan FPR 0,078.
+
+Pada arah 2018 ke 2017, AUC B0 kedua model berada di bawah 0,5. Bahkan pada uji lintas hari dalam 2018, AUC hanya 0,321 untuk XGB dan 0,078 untuk RF. Jadi sumber masalah tidak dapat diatribusikan seluruhnya pada perpindahan dataset. F1w RF sebesar 0,631 di target 2017 juga menyamarkan sensitivitas 0,015 dan MCC 0,008.
+
+Di panel eksternal, serangan mencakup 88,6% observasi. AP sebesar 0,944 pada XGB sumber 2017 perlu dibaca terhadap prevalensi tinggi tersebut. MCC keempat model sumber bernilai negatif dan sensitivitas rerata tertinggi hanya 0,008. Evaluasi ini terbatas pada dua berkas dan tidak mengukur generalisasi ke seluruh serangan tahun 2019.
+
+### 3.2 RQ2 — Apakah model mengandalkan fitur yang bergeser?
+
+**Tabel 4. Keterpisahan domain, korelasi peringkat dan MCC ablasi XGB.** S dilaporkan sebagai rerata (minimum–maksimum) antarpasangan seed. Kolom F0 dan penghapusan fitur memakai MCC ± h.
+
+| Arah | AUC domain | ρ(I,W) | ρ(B0,B3) | S sumber | S B0 | S B3 | F0 | Tanpa 5 teratas |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 17→18 | 0.996 | 0.452 | 0.892 | 0.894 (0.871–0.946) | 0.862 (0.833–0.924) | 0.886 (0.854–0.918) | 0.057 ± 0.083 | 0.128 ± 0.004 |
+| 18→17 | 0.997 | 0.346 | 0.754 | 0.826 (0.701–0.888) | 0.838 (0.733–0.884) | 0.865 (0.817–0.928) | -0.208 ± 0.033 | -0.007 ± 0.008 |
+
+**Tabel 5. Lima fitur terpenting di sumber per arah.** I B0 dan I B3 dihitung di uji target. W dan KS membandingkan pool awal. W SHAP membandingkan sumber dan hari uji target untuk B0.
+
+| Arah | Fitur | I sumber | I B0 | I B3 | W | KS | W SHAP |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 17→18 | bwd packet length std | 1.012 | 0.744 | 0.719 | 0.291 | 0.142 | 0.640 |
+| 17→18 | init_win_bytes_backward | 0.692 | 0.354 | 0.343 | 0.548 | 0.098 | 0.397 |
+| 17→18 | min packet length | 0.649 | 0.250 | 0.303 | 0.215 | 0.203 | 0.685 |
+| 17→18 | init_win_bytes_forward | 0.623 | 0.439 | 0.430 | 0.226 | 0.198 | 0.906 |
+| 17→18 | avg bwd segment size | 0.408 | 0.566 | 0.366 | 0.308 | 0.125 | 0.252 |
+| 18→17 | min_seg_size_forward | 3.948 | 4.243 | 3.173 | 1.130 | 0.394 | 1.825 |
+| 18→17 | init_win_bytes_forward | 0.911 | 0.955 | 1.176 | 0.295 | 0.194 | 0.268 |
+| 18→17 | bwd packet length std | 0.226 | 0.327 | 0.265 | 1.082 | 0.148 | 0.136 |
+| 18→17 | fwd iat max | 0.104 | 0.177 | 0.159 | 0.280 | 0.203 | 0.085 |
+| 18→17 | init_win_bytes_backward | 0.099 | 0.158 | 0.445 | 0.265 | 0.099 | 0.081 |
+
+![Kepentingan sumber dan pergeseran fitur pada dua arah transfer](figure-p4/p4_shift_day.png)
+
+*Gambar 1. Setiap titik mewakili satu fitur. Sumbu horizontal memakai ln(1 + W) untuk mengurangi pengaruh nilai ekstrem. Warna menunjukkan jarak distribusi atribusi. Titik yang berimpit dapat mewakili beberapa fitur.*
+
+AUC domain sedikitnya 0,996 menunjukkan bahwa model mudah membedakan asal data. Hubungan peringkat I dan W positif pada kedua arah. Akan tetapi, perubahan nilai fitur dan perubahan kontribusinya tidak selalu sejalan. Pada 17→18, W untuk `init_win_bytes_forward` hanya 0,226 tetapi W SHAP mencapai 0,906. Pada 18→17, `bwd packet length std` memiliki W 1,082 dengan W SHAP 0,136. Kedua ukuran juga memakai hari target berbeda sehingga selisihnya tidak mengisolasi respons model terhadap satu fitur.
+
+**Tabel 6. Fitur dominan menurut kelas dan keputusan awal XGB.** Pasangan angka menunjukkan rerata absolut dan rerata bertanda dalam log-odds. Setiap seed dengan kelompok tidak kosong mendapat bobot sama. N adalah ukuran kelompok sebelum pengambilan sampel. Kolom B3 mengikuti anggota kelompok B0, termasuk yang berubah keputusan.
+
+| Arah | Kelompok | Seed aktif | Min N | Maks N | B0 | B3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 17→18 | normal | 5 | 10674 | 10674 | bwd packet length std (1.07, -1.07) | bwd packet length std (1.05, -1.05) |
+| 17→18 | attack | 5 | 9326 | 9326 | init_win_bytes_forward (0.63, +0.59) | init_win_bytes_forward (0.55, +0.42) |
+| 17→18 | TP | 3 | 11 | 300 | init_win_bytes_forward (0.67, +0.67) | init_win_bytes_forward (0.59, +0.25) |
+| 17→18 | TN | 5 | 10673 | 10674 | bwd packet length std (1.07, -1.07) | bwd packet length std (1.05, -1.05) |
+| 17→18 | FP | 2 | 1 | 1 | init_win_bytes_forward (0.73, +0.73) | init_win_bytes_forward (0.82, -0.82) |
+| 17→18 | FN | 5 | 9026 | 9326 | init_win_bytes_forward (0.63, +0.60) | init_win_bytes_forward (0.54, +0.43) |
+| 17→18 | recovered | 3 | 3 | 386 | init_win_bytes_backward (0.71, +0.53) | init_win_bytes_backward (0.73, +0.48) |
+| 18→17 | normal | 5 | 14757 | 14757 | min_seg_size_forward (4.35, -0.09) | min_seg_size_forward (3.23, -0.22) |
+| 18→17 | attack | 5 | 5243 | 5243 | min_seg_size_forward (3.86, -3.60) | min_seg_size_forward (2.98, -2.75) |
+| 18→17 | TP | 2 | 1 | 2 | min_seg_size_forward (5.55, +5.55) | min_seg_size_forward (3.34, +3.34) |
+| 18→17 | TN | 5 | 12073 | 13272 | min_seg_size_forward (4.12, -1.16) | min_seg_size_forward (3.12, -0.96) |
+| 18→17 | FP | 5 | 1485 | 2684 | min_seg_size_forward (5.82, +5.82) | min_seg_size_forward (3.83, +3.83) |
+| 18→17 | FN | 5 | 5241 | 5243 | min_seg_size_forward (3.86, -3.54) | min_seg_size_forward (2.97, -2.69) |
+| 18→17 | recovered | 5 | 301 | 802 | min_seg_size_forward (4.14, -4.09) | bwd packet length max (3.79, +3.79) |
+
+Pada 18→17, `min_seg_size_forward` menaikkan margin serangan pada FP (+5,82) dan menurunkannya pada FN (−3,54). Rerata bertanda untuk semua trafik normal (−0,09) menyamarkan dua pola yang berbeda pada TN dan FP. Pada 17→18, `init_win_bytes_forward` justru memberi kontribusi positif pada FN (+0,60). Kontribusi tersebut tidak cukup untuk mengatasi bias dan kontribusi fitur lain. Kelompok FP arah ini hanya berisi satu kasus pada masing-masing dari dua seed, sehingga pola FP tidak dapat digeneralisasi.
+
+### 3.3 RQ3 — Uji seleksi dan penghapusan fitur
+
+**Tabel 7. MCC ± h untuk seleksi fitur XGB tanpa label target.** F1 menggunakan gain, F2 menggunakan SHAP, F3 memilih W rendah, F4 menggabungkan SHAP dan W, serta F5 memilih secara acak. F0 tercantum pada Tabel 4.
+
+| Arah | k | F1 | F2 | F3 | F4 | F5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 17→18 | 5 | 0.017 ± 0.056 | -0.004 ± 0.004 | 0.000 ± 0.000 | 0.026 ± 0.044 | 0.031 ± 0.095 |
+| 17→18 | 10 | 0.140 ± 0.034 | 0.006 ± 0.016 | 0.000 ± 0.000 | 0.068 ± 0.009 | 0.082 ± 0.073 |
+| 17→18 | 20 | 0.064 ± 0.070 | 0.053 ± 0.090 | 0.000 ± 0.000 | 0.027 ± 0.042 | 0.081 ± 0.097 |
+| 18→17 | 5 | -0.223 ± 0.162 | -0.122 ± 0.100 | 0.000 ± 0.000 | 0.008 ± 0.132 | -0.011 ± 0.036 |
+| 18→17 | 10 | -0.120 ± 0.065 | -0.106 ± 0.025 | 0.000 ± 0.000 | 0.034 ± 0.106 | 0.063 ± 0.157 |
+| 18→17 | 20 | -0.213 ± 0.051 | -0.176 ± 0.067 | -0.040 ± 0.027 | -0.029 ± 0.019 | -0.007 ± 0.050 |
+
+Pada 17→18 dengan sepuluh fitur, F2 tertinggal 0,134 dari F1 (p Holm = 0,0121). F4 tidak konsisten mengungguli F5 pada kedua arah. Seleksi berdasarkan W rendah saja menghasilkan MCC mendekati nol pada kebanyakan konfigurasi. Fitur yang serupa distribusinya dapat membawa sedikit informasi untuk membedakan kelas.
+
+Penghapusan lima fitur SHAP teratas meningkatkan rerata MCC dari 0,057 ke 0,128 dan dari −0,208 ke −0,007. Nilai akhir arah kedua masih dekat nol. Karena model dilatih ulang, perubahan itu mencakup interaksi dan substitusi antarprediktor. Tanpa kontrol penghapusan acak lima fitur, manfaat spesifik penghapusan berbasis SHAP belum terisolasi.
+
+### 3.4 RQ4 — Adaptasi dengan anggaran label terbatas
+
+**Tabel 8. MCC ± h menurut jumlah label target.** Tiap baris memakai total label yang sama untuk empat strategi.
+
+| Arah | Model | n | B1 | B2 | B3 | B4 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 17→18 | XGB | 50 | -0.045 ± 0.063 | 0.022 ± 0.081 | 0.099 ± 0.109 | 0.424 ± 0.614 |
+| 17→18 | XGB | 250 | -0.007 ± 0.247 | -0.722 ± 0.521 | 0.140 ± 0.107 | 0.145 ± 0.171 |
+| 17→18 | XGB | 500 | 0.009 ± 0.237 | -0.930 ± 0.002 | 0.046 ± 0.106 | 0.630 ± 0.566 |
+| 17→18 | XGB | 2500 | -0.057 ± 0.047 | -0.225 ± 0.488 | 0.081 ± 0.020 | -0.049 ± 0.558 |
+| 17→18 | XGB | 5000 | -0.047 ± 0.036 | -0.415 ± 0.609 | -0.391 ± 0.383 | -0.116 ± 0.258 |
+| 17→18 | RF | 50 | 0.387 ± 0.419 | 0.027 ± 0.076 | 0.073 ± 0.002 | 0.161 ± 0.207 |
+| 17→18 | RF | 250 | 0.490 ± 0.253 | 0.007 ± 0.013 | 0.072 ± 0.001 | 0.113 ± 0.132 |
+| 17→18 | RF | 500 | 0.458 ± 0.260 | -0.222 ± 0.429 | 0.073 ± 0.002 | 0.167 ± 0.096 |
+| 17→18 | RF | 2500 | 0.465 ± 0.255 | -0.401 ± 0.402 | 0.073 ± 0.002 | 0.089 ± 0.030 |
+| 17→18 | RF | 5000 | 0.458 ± 0.260 | -0.490 ± 0.563 | 0.072 ± 0.001 | 0.127 ± 0.143 |
+| 18→17 | XGB | 50 | -0.126 ± 0.162 | 0.101 ± 0.266 | -0.086 ± 0.049 | -0.069 ± 0.053 |
+| 18→17 | XGB | 250 | -0.065 ± 0.037 | 0.553 ± 0.244 | 0.153 ± 0.223 | 0.028 ± 0.119 |
+| 18→17 | XGB | 500 | -0.065 ± 0.037 | 0.623 ± 0.179 | 0.249 ± 0.103 | 0.175 ± 0.219 |
+| 18→17 | XGB | 2500 | -0.050 ± 0.013 | 0.701 ± 0.009 | 0.470 ± 0.255 | 0.393 ± 0.202 |
+| 18→17 | XGB | 5000 | -0.064 ± 0.038 | 0.704 ± 0.002 | 0.332 ± 0.010 | 0.308 ± 0.022 |
+| 18→17 | RF | 50 | -0.133 ± 0.082 | 0.345 ± 0.236 | 0.025 ± 0.098 | 0.006 ± 0.023 |
+| 18→17 | RF | 250 | -0.104 ± 0.049 | 0.599 ± 0.195 | 0.319 ± 0.022 | 0.147 ± 0.333 |
+| 18→17 | RF | 500 | -0.075 ± 0.077 | 0.663 ± 0.049 | 0.419 ± 0.093 | 0.201 ± 0.372 |
+| 18→17 | RF | 2500 | -0.099 ± 0.051 | 0.706 ± 0.003 | 0.708 ± 0.005 | 0.705 ± 0.006 |
+| 18→17 | RF | 5000 | -0.099 ± 0.051 | 0.708 ± 0.002 | 0.709 ± 0.002 | 0.700 ± 0.022 |
+
+![Kurva MCC untuk empat strategi adaptasi dan acuan B0](figure-p4/p4_budget_day.png)
+
+*Gambar 2. Rerata MCC per anggaran. Jarak antartitik menunjukkan urutan anggaran. Garis putus-putus menunjukkan B0.*
+
+Pada 17→18 dengan 500 label, XGB B2 hampir membalik keputusan yang diharapkan (MCC −0,930, TPR 0,060 dan FPR 0,987). Penambahan sumber dalam B3 memberi selisih positif 0,977 tetapi hanya menghasilkan MCC 0,046. B4 mencapai 0,630 dengan variasi besar. MCC untuk seed 42, 1, 7, 123 dan 2024 berturut-turut 0,966, 0,955, 0,941, 0,287 dan 0,000. Pada seed terakhir, seluruh observasi diprediksi normal meskipun AUC sebesar 0,993. Rerata B4 turun menjadi −0,049 pada 2.500 label. Kurva ini tidak menunjukkan pemulihan yang konsisten ketika jumlah label bertambah.
+
+Pada 18→17, B2 mengungguli B3 dengan 500 label pada XGB dan RF. Penalti rerata akibat penggabungan sumber masing-masing 0,374 dan 0,244, dengan p Holm 0,0236 dan 0,0306. Pada 5.000 label RF, selisih rerata kedua strategi tinggal sekitar 0,001. Dampak pencampuran sumber bergantung pada komposisi data dan model. Data ini tidak mengisolasi mekanisme penyebab transfer negatif.
 
-```mermaid
-flowchart TD
-    A["Data sumber"] --> B["Latih XGBoost dan Random Forest"]
-    A --> C["Kalibrasi sumber dan profil atribusi"]
-    B --> C
-    C --> D["Latih pemilih pada bagian sumber terpisah"]
-    D --> E["Bekukan model dan aturan"]
-    F["Fitur uji tanpa label"] --> G["Hitung prediksi awal dan prioritas P0–P10"]
-    E --> G
-    G --> H{"Masuk kuota tinjauan?"}
-    H -->|Ya| I["Tunda keputusan"]
-    H -->|Tidak| J["Pertahankan keputusan awal"]
-    I --> K["Simpan keputusan per ID"]
-    J --> K
-    K --> L["Evaluasi risiko, biaya dan beban"]
-    M["Label aktual"] --> L
-```
+**Tabel 9. Perubahan deteksi serangan XGB dari B0 ke B3 pada 500 label.**
 
-*Gambar 1. Alur utama evaluasi pada kuota tetap. Label uji baru digunakan setelah keputusan disimpan.*
+| Arah | Seed | FN awal | FN → TP | TP → FN |
+| --- | --- | --- | --- | --- |
+| 17→18 | 42 | 9315 | 3 | 9 |
+| 17→18 | 1 | 9048 | 386 | 0 |
+| 17→18 | 7 | 9326 | 0 | 0 |
+| 17→18 | 123 | 9026 | 0 | 300 |
+| 17→18 | 2024 | 9326 | 5 | 0 |
+| 18→17 | 42 | 5243 | 305 | 0 |
+| 18→17 | 1 | 5242 | 761 | 0 |
+| 18→17 | 7 | 5243 | 802 | 0 |
+| 18→17 | 123 | 5243 | 301 | 0 |
+| 18→17 | 2024 | 5241 | 688 | 2 |
 
-### 3.1 Data dan pemisahan eksperimen
+Pada 17→18, tiga serangan kembali terdeteksi pada seed 42 tetapi sembilan deteksi awal hilang. Pada seed 123, seluruh 300 deteksi awal hilang. Sebaliknya, pada 18→17 terdapat 301–802 FN yang kembali terdeteksi per seed dengan paling banyak dua TP yang hilang. Perhitungan ini melacak ID yang sama di dalam setiap seed. Menjumlahkannya antar-seed akan menghitung sebagian aliran berulang kali.
 
-Panel utama menggunakan 76 fitur aliran yang dapat dipadankan pada ketiga dataset CIC. Nama kolom dinormalisasi melalui kamus alias. Label, penanda waktu, protokol dan porta tujuan tidak masuk ke dalam vektor prediktor. Dataset berasal dari CIC-IDS2017 [4] dan CSE-CIC-IDS2018 [5]. Kelas positif adalah serangan. Setiap arah transfer dilaporkan terpisah.
+**Tabel 10. Contoh lokal FN yang menjadi TP pada seed 42.** Skor adalah probabilitas keluaran model. Bias dan kontribusi berada di ruang log-odds. Hanya tiga kontribusi absolut terbesar ditampilkan.
 
-| Skenario | Sumber pelatihan dan kalibrasi | Pengujian | Tujuan |
-|---|---|---|---|
-| S1 | CIC-IDS2017 | Hari lain CIC-IDS2017 | Acuan lintas hari |
-| S2 | CSE-CIC-IDS2018 | Hari lain CSE-CIC-IDS2018 | Acuan lintas hari |
-| S3 | CIC-IDS2017 | CSE-CIC-IDS2018 | Transfer 2017 ke 2018 |
-| S4 | CSE-CIC-IDS2018 | CIC-IDS2017 | Transfer 2018 ke 2017 |
-| S5 | CIC-IDS2017 | CIC-DDoS2019 [23] | Uji tambahan model sumber 2017 |
-| S6 | CSE-CIC-IDS2018 | CIC-DDoS2019 [23] | Uji tambahan model sumber 2018 |
+| Arah | Seed | ID | Model | Skor | Bias | Tiga kontribusi terbesar |
+| --- | --- | --- | --- | --- | --- | --- |
+| 17→18 | 42 | 9753707950848202758 | B0 | 0.35903 | -2.290 | bwd packet length std -0.94, init_win_bytes_backward +0.90, avg bwd segment size -0.74 |
+| 17→18 | 42 | 9753707950848202758 | B3 | 0.51239 | -2.298 | init_win_bytes_backward +0.97, bwd packet length std -0.89, avg bwd segment size -0.48 |
+| 18→17 | 42 | 17121528446057169142 | B0 | 0.00028 | -2.655 | min_seg_size_forward -4.06, init_win_bytes_forward -1.21, packet length mean -0.14 |
+| 18→17 | 42 | 17121528446057169142 | B3 | 0.52545 | -2.624 | bwd packet length max +3.35, min_seg_size_forward -2.71, init_win_bytes_forward -0.53 |
 
-**Inventaris data lokal.** Jumlah aliran berikut diperoleh setelah penyaringan dan deduplikasi, dengan urutan pemrosesan yang dijelaskan pada Bagian 3.8. Semua berkas memiliki 76 kolom fitur. Tidak ditemukan ID ganda dalam atau antarberkas. ID berupa hash vektor fitur, sehingga pemeriksaan ini belum menyingkirkan ketergantungan antarsesi.
+Pada contoh 18→17, skor berubah dari 0,00028 menjadi 0,52545. Kontribusi negatif `min_seg_size_forward` melemah, sementara `bwd packet length max` memberikan kontribusi +3,35 setelah adaptasi. Pada contoh 17→18, penalti `avg bwd segment size` berkurang dari −0,74 menjadi −0,48. Kedua skor akhir hanya sedikit melampaui ambang. Hasil individual ini menjelaskan perubahan keputusan dan tidak menetapkan hubungan sebab akibat antara fitur trafik dan serangan.
 
-| Berkas | Cakupan | Aliran | Serangan |
-|---|---|---:|---:|
-| 17train.npz | Senin–Kamis | 50.000 | 5.436 |
-| 17test.npz | Jumat | 20.000 | 5.243 |
-| 18train.npz | 14–15 Februari | 50.000 | 4.596 |
-| 18test.npz | 16 Februari | 20.000 | 9.326 |
-| 19test.npz | Portmap dan UDPLag | 15.997 | 14.177 |
+### 3.5 Implikasi dan batas validitas
 
-Panel 2019 memuat 88,6% serangan dan hanya dua berkas. S5 dan S6 memakai ID uji yang sama. Keduanya mengukur transfer dari dua sumber ke satu panel terbatas. Panel ini telah dieksplorasi sebelum perumusan analisis lanjutan dan tidak mewakili seluruh CIC-DDoS2019.
+Sejalan dengan persoalan generalisasi NIDS [7,33], evaluasi lintas hari memperlihatkan bahwa kinerja dalam satu dataset pun dapat rendah. Peringkat SHAP yang relatif stabil antar-seed dapat menyertai detektor yang gagal. Karena itu, sebelum menafsirkan kepentingan fitur sebagai dasar seleksi, perlu dilihat tanda kontribusi pada jenis kesalahan tertentu dan diuji dampaknya melalui pelatihan ulang. Pendekatan ini dapat melengkapi studi penyelarasan domain [34] dan interpretabilitas [35].
 
-Untuk setiap sumber, hari uji dipisahkan sebelum pembentukan bagian pelatihan, kalibrasi dan pemilih. Berkas NPZ hanya menyimpan fitur, label biner dan ID. Di dalam setiap panel latih berukuran 50.000, kami menggunakan pembagian terstratifikasi tetap dengan seed 42 untuk pelatihan detektor (60%), kalibrasi (20%) dan pelatihan pemilih (20%). Manifes tetap untuk seluruh seed model. Bagian kalibrasi digunakan untuk Platt, isotonik, profil atribusi dan skor konformal mentah. Tidak ada model detektor yang dilatih pada bagian tersebut. Evaluasi tambahan berdasarkan waktu memerlukan pemetaan ulang ID ke metadata sumber.
+Eksperimen membatasi perbandingan pada dua model pohon, tanpa LightGBM [28]. Kesamaan keluarga ekstraktor membatasi ekstrapolasi ke studi XGBoost pada UNSW-NB15 [29] yang menggunakan skema fitur berbeda [30,31]. Perbedaan hari, prevalensi, keluarga serangan, dan konfigurasi pencatatan belum dipisahkan. Satu pemisahan hari tidak mengukur variasi antarsitus. Hasil ekstrem pada 2018 memerlukan audit lanjutan per keluarga serangan dan hari sebelum rekomendasi operasional. Analisis SHAP sesudah adaptasi hanya berlaku untuk XGB B3 dengan 500 label. Penjelasan B4 memerlukan analisis terpisah karena ambangnya juga berubah.
 
-Kami mencocokkan hash dan ukuran panel dengan inventaris lokal. Informasi konflik label sebelum deduplikasi dan keluarga serangan tidak dapat direkonstruksi dari NPZ. Nilai fitur yang hilang diimputasi dengan median bagian pelatihan detektor.
+## 4. Kesimpulan
 
-### 3.2 Detektor dan kalibrasi
+Pada panel 2017 ke 2018, XGB mempertahankan kemampuan pemeringkatan tinggi tetapi melewatkan hampir seluruh serangan pada ambang baku. Arah sebaliknya menunjukkan pemeringkatan yang buruk dan kerugian ketika data sumber ditambahkan pada 500 label target. Analisis per jenis kesalahan mengungkap kontribusi berlawanan yang tersembunyi dalam rerata kelas. Namun, kombinasi kepentingan SHAP dan pergeseran fitur belum terbukti sebagai aturan seleksi yang andal. Temuan terkuat penelitian ini adalah kemampuan menelusuri perubahan keputusan pada aliran yang sama serta mengukur deteksi yang hilang bersamaan dengan deteksi yang pulih.
 
-Kami menggunakan XGBoost [28] sebagai detektor utama dan Random Forest [29] sebagai model pendamping. XGBoost menggunakan 60 pohon berkedalaman maksimum 5, laju pembelajaran 0,1, metode histogram dan fraksi sampel serta fitur per pohon masing-masing 0,85. Random Forest menggunakan 60 pohon berkedalaman maksimum 14 dan minimal dua observasi per daun. Kedua model memakai lima utas serta seed 42, 1, 7, 123 dan 2024. Panel uji sama untuk seluruh seed.
+## Lampiran A. Perbandingan berpasangan
 
-Untuk aliran $i$, tetapkan skor mentah XGBoost $p_i$ dan keputusan awal $\hat y_i=\mathbf{1}[p_i\geq0{,}5]$. Bandingkan skor mentah, kalibrasi sigmoid Platt dan regresi isotonik. Platt memakai regresi logistik atas logit skor mentah yang dibatasi ke interval [0,0000001 hingga 0,9999999] sebelum transformasi. Isotonik menggunakan skor mentah dengan pemotongan di luar rentang kalibrasi. Jika $q_i$ adalah probabilitas serangan setelah kalibrasi, perkiraan risiko keputusan awal adalah
+**Tabel A1. Adaptasi pada 500 label.** Δ dihitung sebagai metode pertama dikurangi metode kedua sebelum pembulatan. CI t dapat melampaui batas teoretis metrik. Nilai dz yang besar dapat timbul dari simpangan baku antarseed yang kecil.
 
-$$
-u_i=(1-\hat y_i)q_i+\hat y_i(1-q_i).
-$$
+| Arah | Model/k | Kontras | Δ MCC ± h | dz | p Holm |
+| --- | --- | --- | --- | --- | --- |
+| 17→18 | XGB | B1 − B0 | -0.047 ± 0.280 | -0.21 | 0.8352 |
+| 17→18 | XGB | B3 − B2 | 0.977 ± 0.107 | 11.34 | 0.0001726 |
+| 17→18 | XGB | B4 − B3 | 0.583 ± 0.534 | 1.36 | 0.2322 |
+| 17→18 | RF | B1 − B0 | 0.385 ± 0.259 | 1.85 | 0.1163 |
+| 17→18 | RF | B3 − B2 | 0.295 ± 0.431 | 0.85 | 0.5212 |
+| 17→18 | RF | B4 − B3 | 0.094 ± 0.096 | 1.22 | 0.2627 |
+| 18→17 | XGB | B1 − B0 | 0.144 ± 0.042 | 4.23 | 0.007679 |
+| 18→17 | XGB | B3 − B2 | -0.374 ± 0.151 | -3.07 | 0.0236 |
+| 18→17 | XGB | B4 − B3 | -0.074 ± 0.228 | -0.40 | 0.8352 |
+| 18→17 | RF | B1 − B0 | -0.084 ± 0.063 | -1.64 | 0.15 |
+| 18→17 | RF | B3 − B2 | -0.244 ± 0.109 | -2.78 | 0.03058 |
+| 18→17 | RF | B4 − B3 | -0.218 ± 0.422 | -0.64 | 0.6733 |
 
-Keputusan awal tetap sama meskipun kalibrasi memindahkan probabilitas ke sisi lain ambang. Dalam analisis pendamping, kami memilih ambang dengan MCC tertinggi pada bagian pelatihan pemilih sumber pada grid 0,01–0,99 berjarak 0,01. Ambang terkecil dipilih jika seri. Hasilnya dilaporkan di lampiran.
+**Tabel A2. Seleksi fitur pada ukuran k yang sama.**
 
-### 3.3 Kebijakan pemilihan kasus
+| Arah | Model/k | Kontras | Δ MCC ± h | dz | p Holm |
+| --- | --- | --- | --- | --- | --- |
+| 17→18 | 5 | F2 − F1 | -0.021 ± 0.053 | -0.48 | 1 |
+| 17→18 | 5 | F4 − F5 | -0.005 ± 0.065 | -0.10 | 1 |
+| 17→18 | 10 | F2 − F1 | -0.134 ± 0.043 | -3.84 | 0.01214 |
+| 17→18 | 10 | F4 − F5 | -0.014 ± 0.077 | -0.23 | 1 |
+| 17→18 | 20 | F2 − F1 | -0.012 ± 0.130 | -0.11 | 1 |
+| 17→18 | 20 | F4 − F5 | -0.054 ± 0.120 | -0.56 | 1 |
+| 18→17 | 5 | F2 − F1 | 0.101 ± 0.137 | 0.91 | 1 |
+| 18→17 | 5 | F4 − F5 | 0.019 ± 0.139 | 0.17 | 1 |
+| 18→17 | 10 | F2 − F1 | 0.014 ± 0.046 | 0.38 | 1 |
+| 18→17 | 10 | F4 − F5 | -0.028 ± 0.221 | -0.16 | 1 |
+| 18→17 | 20 | F2 − F1 | 0.037 ± 0.100 | 0.46 | 1 |
+| 18→17 | 20 | F4 − F5 | -0.022 ± 0.052 | -0.53 | 1 |
 
-Semakin tinggi skor prioritas, semakin dahulu aliran dialihkan untuk ditinjau. Kami memecahkan ikatan skor menggunakan urutan acak tetap yang independen dari label.
+## Lampiran B. Reproduksibilitas
 
-| ID | Kebijakan | Skor atau informasi pemilih |
-|---|---|---|
-| P0 | Acak | Urutan acak sebagai kontrol pada setiap kuota |
-| P1 | Kedekatan ambang | $1-2\lvert p_i-0{,}5\rvert$ |
-| P2 | Risiko Platt | $u_i$ dari kalibrator sigmoid |
-| P3 | Risiko isotonik | $u_i$ dari kalibrator isotonik |
-| P4 | Ketidaksepakatan | Selisih absolut probabilitas mentah XGBoost dan Random Forest |
-| P5 | Pemilih berbasis skor | Regresi logistik dengan risiko Platt dan kelas prediksi awal |
-| P6 | Skor dan ketidaksepakatan | P5 ditambah sinyal P4 |
-| P7 | Skor dan atribusi | P5 ditambah jarak atribusi |
-| P8 | Seluruh sinyal | P6 ditambah jarak atribusi |
-| P9 | Prioritas konformal | Ambiguitas himpunan label dengan pemeringkatan seperti pada Bagian 3.3.1 |
-| P10 | Jarak atribusi langsung | Urutan jarak atribusi terbesar, tanpa pemilih terlatih. Pembanding eksploratif setelah audit sumber. |
+Eksperimen lokal menggunakan Python 3.14.0, NumPy 2.5.1, pandas 3.0.3, SciPy 1.18.0, scikit-learn 1.9.0, XGBoost 3.3.0 dan Matplotlib 3.11.0. TreeSHAP dijalankan melalui XGBoost. [Petunjuk replikasi](notebook_xai/README.md) menjelaskan urutan skrip serta lokasi data.
 
-Untuk P5–P8, target pelatihan pemilih adalah indikator kesalahan detektor pada bagian sumber yang disisihkan untuk pemilih. Kami menggunakan standardisasi berdasarkan bagian tersebut, regularisasi L2 dengan $C=1$, dan konfigurasi yang sama untuk keempat varian. P8 dibandingkan dengan P6 untuk mengukur nilai tambahan atribusi setelah ketidaksepakatan tersedia. P7 dibandingkan dengan P5 untuk menguji kontribusi yang sama tanpa model pendamping.
+- [Berkas sumber](out_p4/files.csv), [skema](out_p4/schema.json) dan [audit panel](out_p4/audit.csv).
+- [Metrik dan matriks kebingungan per seed](out_p4/metrics.csv), [ablasi](out_p4/ablation.csv) dan [kontras berpasangan](out_p4/paired.csv).
+- [Pergeseran dan kepentingan 76 fitur](out_p4/features.csv), [ringkasan per seed](out_p4/other.csv) dan [stabilitas per pasangan](out_p4/stability.csv).
+- [Atribusi kelompok](out_p4/attr.csv) dan [nilai fitur serta atribusi lokal](out_p4/local.csv).
 
-Kami menghitung TreeSHAP [3,13,27] pada skala log-odds XGBoost. Normalisasi nilai absolut kontribusi setiap fitur dengan jumlah absolut kontribusi pada aliran tersebut. Gunakan vektor nol apabila jumlahnya nol. Bentuk profil acuan dari rata-rata vektor pada bagian kalibrasi sumber untuk masing-masing kelas prediksi. Jarak atribusi adalah jumlah selisih absolut antarkomponen terhadap profil kelas prediksi yang sama. Catat biaya menghitung atribusi pada seluruh aliran sebelum seleksi.
+## Ucapan Terima Kasih
 
-Untuk kontribusi $\phi_{ij}$ fitur $j$ pada aliran $i$, tetapkan $v_{ij}=|\phi_{ij}|/\sum_k|\phi_{ik}|$ jika penyebut positif. Dengan profil kelas $\mu_h$, skor jarak adalah $d_i=\sum_j |v_{ij}-\mu_{\hat y_i,j}|$. Keluarkan suku bias dari normalisasi dan periksa bahwa jumlah seluruh kontribusi ditambah bias sama dengan margin mentah XGBoost dalam toleransi numerik. Jika profil suatu kelas tidak tersedia, tandai konfigurasi terkait tidak dapat dievaluasi. Karena normalisasi menghilangkan tanda, jarak ini mengukur perubahan komposisi kontribusi.
+Penulis berterima kasih kepada Politeknik Elektronika Negeri Surabaya (PENS) atas dukungannya dan kepada mitra AWS atas dukungan infrastruktur pada tahap awal penelitian.
 
-### 3.3.1 Prediksi konformal sebagai pembanding
+## Daftar Pustaka
 
-Kami menggunakan *split conformal* dengan probabilitas mentah $p_i(1)=p_i$ dan $p_i(0)=1-p_i$. Pada $n$ kasus kalibrasi, hitung $s_j=1-p_j(y_j)$. Untuk kandidat kelas $y$, hitung
+[1] SHARAFALDIN, I., LASHKARI, A.H. dan GHORBANI, A.A., 2018. Toward generating a new intrusion detection dataset and intrusion traffic characterization. *Proc. 4th Int. Conf. Information Systems Security and Privacy (ICISSP)*, pp. 108-116.
 
-$$
-\pi_i(y)=\frac{1+\sum_{j=1}^{n}\mathbf{1}[s_j\geq 1-p_i(y)]}{n+1},
-\qquad \Gamma_i=\{y:\pi_i(y)>0{,}10\}.
-$$
+[2] BUCZAK, A.L. dan GUVEN, E., 2016. A survey of data mining and machine learning methods for cyber security intrusion detection. *IEEE Communications Surveys and Tutorials*, 18(2), pp. 1153-1176.
 
-Kami memisahkan dua analisis.
+[3] SHONE, N., NGOC, T.N., PHAI, V.D. dan SHI, Q., 2018. A deep learning approach to network intrusion detection. *IEEE Transactions on Emerging Topics in Computational Intelligence*, 2(1), pp. 41-50.
 
-- **Aturan alami.** Putuskan otomatis hanya untuk himpunan berisi satu kelas. Tunda himpunan kosong atau berisi dua kelas. Laporkan frekuensi setiap ukuran himpunan, proporsi label benar di dalam himpunan, cakupan otomatis dan risiko selektif. Biarkan kuota aktual mengikuti hasil.
-- **P9 pada kuota tetap.** Dahulukan himpunan kosong, lalu himpunan dua kelas, kemudian satu kelas. Dalam setiap kelompok, dahulukan selisih absolut nilai $\pi_i(1)$ dan $\pi_i(0)$ terkecil. Pertahankan keputusan awal untuk kasus di luar kuota. Ini merupakan aturan pemeringkatan turunan.
+[4] WU, Z., ZHANG, H., WANG, P. dan SUN, Z., 2022. RTIDS: A robust transformer-based approach for intrusion detection system. *IEEE Access*, 10, pp. 64375-64387.
 
-Tingkat salah cakup 0,10 tidak menetapkan kuota tinjauan 10%. Ketercakupan marginal nominal memerlukan asumsi pertukaran observasi kalibrasi dan uji yang belum tentu berlaku lintas jaringan atau waktu [9,16]. Pada kasus biner, P9 dapat menghasilkan urutan serupa P1 karena keduanya bergantung pada skor mentah. Ukur tumpang tindih daftar tinjauan dengan indeks Jaccard.
+[5] D'HOOGE, L., WAUTERS, T., VOLCKAERT, B. dan DE TURCK, F., 2020. Inter-dataset generalization strength of supervised machine learning methods for intrusion detection. *Journal of Information Security and Applications*, 54, 102564.
 
-### 3.4 Kuota dan prosedur pengujian
+[6] CANTONE, M., MARROCCO, C. dan BRIA, A., 2024. Machine learning in network intrusion detection: A cross-dataset generalization study. *IEEE Access*, 12, pp. 144491-144509.
 
-1. Bekukan detektor, kalibrator, profil atribusi dan pemilih sebelum memproses panel uji.
-2. Simpan skor serta prediksi setiap ID tanpa menyertakan label aktual dalam masukan pemilih.
-3. Urutkan kasus dalam setiap panel. Alihkan $\lfloor bN\rfloor$ kasus berprioritas tertinggi untuk kuota $b$ sebesar 0%, 5%, 10%, 15%, 20% dan 30%. Tetapkan 10% sebagai analisis utama.
-4. Simpan keputusan per ID, kemudian gabungkan dengan label aktual. Pastikan kuota nol menghasilkan prediksi dan jumlah kesalahan awal yang identik untuk seluruh metode.
+[7] LAYEGHY, S. dan PORTMANN, M., 2023. On generalisability of machine learning-based network intrusion detection systems. *Computers and Electrical Engineering*, 108, 108692.
 
-Pemeringkatan menggunakan seluruh panel sekaligus. Data NPZ tidak mendukung simulasi kedatangan aliran secara berurutan.
+[8] KHEDDAR, H., HIMEUR, Y. dan AWAD, A.I., 2023. Deep transfer learning applications in intrusion detection systems: A comprehensive review. *arXiv preprint* arXiv:2304.10550.
 
-**Algoritma 1. Pemilihan kasus tanpa label uji**
+[9] ENGELEN, G., RIMMER, V. dan JOOSEN, W., 2021. Troubleshooting an intrusion detection dataset: The CICIDS2017 case study. *Proc. IEEE Security and Privacy Workshops (SPW)*, pp. 7-12.
 
-```text
-Untuk setiap sumber dan seed model
-    Latih kedua detektor pada bagian pelatihan
-    Bentuk kalibrator, profil SHAP dan distribusi skor konformal
-    Latih P5–P8 menggunakan kesalahan pada bagian pemilih
-    Bekukan seluruh parameter
-    Untuk setiap panel uji yang sesuai dengan sumber
-        Hitung keputusan awal dan simpan urutan ID
-        Untuk setiap kebijakan P0–P9
-            Hitung prioritas dari fitur dan keluaran model
-            Urutkan ID menurut prioritas dan urutan pemecah seri
-            Untuk setiap kuota b
-                Tandai floor(b × N) ID pertama untuk ditinjau
-                Simpan keputusan, status tinjauan dan waktu proses
-        Simpan hasil aturan konformal alami secara terpisah
-Setelah semua daftar tinjauan terkunci
-    Gabungkan label aktual berdasarkan ID
-    Hitung metrik dan selisih berpasangan
-```
+[10] ROSAY, A., CHEVAL, E., CARLIER, F. dan LEROUX, P., 2022. Network intrusion detection: A comprehensive analysis of CIC-IDS2017. *Proc. 8th Int. Conf. Information Systems Security and Privacy (ICISSP)*, pp. 25-36.
 
-### 3.5 Ukuran evaluasi
+[11] LANVIN, M., GIMENEZ, P.-F., HAN, Y., MAJORCZYK, F., ME, L. dan TOTEL, E., 2022. Errors in the CICIDS2017 dataset and the significant differences in detection performances it makes. *Proc. Int. Conf. Risks and Security of Internet and Systems (CRiSIS)*, pp. 18-33.
 
-Misalkan $A$ adalah himpunan keputusan otomatis, $D$ himpunan kasus tertunda, dan $N=|A|+|D|$. Cakupan dan risiko selektif didefinisikan sebagai
+[12] LIU, L., ENGELEN, G., LYNAR, T., ESSAM, D. dan JOOSEN, W., 2022. Error prevalence in NIDS datasets: A case study on CIC-IDS-2017 and CSE-CIC-IDS-2018. *Proc. IEEE Conf. Communications and Network Security (CNS)*, pp. 254-262.
 
-$$
-C=\frac{|A|}{N}, \qquad
-R(C)=\frac{\sum_{i\in A}\mathbf{1}[\hat y_i\ne y_i]}{|A|}.
-$$
+[13] CATILLO, M., PECCHIA, A. dan VILLANO, U., 2023. Machine learning on public intrusion datasets: Academic hype or concrete advances in NIDS? *Proc. 53rd IEEE/IFIP Int. Conf. Dependable Systems and Networks (DSN-S)*, pp. 132-136.
 
-Ukuran utama adalah $R(0{,}90)$ dengan cakupan aktual setelah pembulatan dilaporkan. Hitung luas di bawah kurva risiko–cakupan (AURC) sebagai rata-rata risiko kumulatif untuk seluruh ukuran himpunan otomatis dari 1 hingga $N$, dimulai dari kasus berprioritas tinjauan terendah. Nilai lebih rendah menunjukkan lebih sedikit kesalahan pada keputusan yang dipertahankan.
+[14] LAYEGHY, S., GALLAGHER, M. dan PORTMANN, M., 2024. Benchmarking the benchmark - Comparing synthetic and real-world network IDS datasets. *Journal of Information Security and Applications*, 80, 103689.
 
-| Aspek | Ukuran pendamping |
-|---|---|
-| Kalibrasi | Brier score, ECE dengan 10 interval sama lebar, diagram reliabilitas dan jumlah sampel per interval |
-| Keputusan otomatis | FN yang tersisa dibagi seluruh serangan pada panel, FP yang tersisa dibagi seluruh aliran normal |
-| Efektivitas penundaan | Proporsi FP dan FN awal yang masuk ke daftar tinjauan, serta proporsi kasus tertunda yang awalnya benar |
-| Kepercayaan berlebih | Kesalahan dengan keyakinan mentah minimal 0,95 dan proporsinya yang berhasil dialihkan |
-| Beban operasional | Jumlah kasus tertunda, komposisi kelas, waktu komputasi pemilih dan throughput |
 
-Jika penyebut nol, ukuran dilaporkan sebagai tidak terdefinisi.
+[15] LUNDBERG, S.M. dan LEE, S.-I., 2017. A unified approach to interpreting model predictions. *Advances in Neural Information Processing Systems (NeurIPS)*, 30, pp. 4765-4774.
 
-### 3.5.1 Kesalahan berkeyakinan tinggi
+[16] RIBEIRO, M.T., SINGH, S. dan GUESTRIN, C., 2016. "Why should I trust you?": Explaining the predictions of any classifier. *Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining*, pp. 1135-1144.
 
-Tetapkan keyakinan mentah $h_i=\max(p_i,1-p_i)$. Gunakan ambang utama 0,95 dan analisis sensitivitas pada 0,90 serta 0,99. Pertahankan kelompok yang sama untuk semua kebijakan agar perubahan kalibrasi tidak mengubah penyebut. Untuk ambang $t$, kelompok utama terdiri atas serangan yang semula diprediksi normal dengan $p_i\leq 1-t$.
+[17] ARRECHE, O., GUNTUR, T.R., ROBERTS, J.W. dan ABDALLAH, M., 2024. XAI-IDS: Toward an explainable AI framework for network intrusion detection systems. *Applied Sciences*, 14(10), 4170.
 
-Laporkan jumlah awal, jumlah yang dialihkan dan jumlah yang tetap lolos. Untuk setiap kebijakan, bagi banyaknya FN berkeyakinan tinggi yang dialihkan dengan jumlah awal FN berkeyakinan tinggi. Tampilkan hasil analog untuk FP berkeyakinan tinggi. Pada perbandingan P8 dan P6, laporkan kasus yang hanya ditemukan P8, hanya ditemukan P6, ditemukan keduanya atau terlewat keduanya. Pengalihan tambahan pada kuota tetap dapat menggantikan kasus lain yang juga penting.
+[18] GASPAR, D., SILVA, P. dan SILVA, C., 2024. Explainable AI for intrusion detection systems: LIME and SHAP applicability on multi-layer perceptron. *IEEE Access*, 12, pp. 30164-30175.
 
-### 3.5.2 Biaya komputasi atribusi
+[19] WANG, H., LI, J. dan ZHANG, Y., 2024. Explainable deep learning for network intrusion detection using SHAP. *Computers and Security*, 138, 103651.
 
-Pengukuran terpisah mencakup imputasi, inferensi XGBoost, inferensi Random Forest, TreeSHAP beserta pemeriksaan aditivitas, penilaian risiko dan pemeringkatan. Kami menggunakan kelompok berukuran 1 dan 1.024 untuk komputasi fitur serta inferensi. Pemeringkatan kuota tetap dihitung per panel. Model menggunakan lima utas dan BLAS dibatasi pada satu utas untuk pengukuran CPU.
+[20] MOHALE, V.Z. dan OBAGBUWA, I.C., 2025. A systematic review of explainable artificial intelligence in intrusion detection systems. *Frontiers in Artificial Intelligence*, 8, 1526221.
 
-Setiap jalur hanya menghitung fitur dan skor yang digunakan. Selisih waktu P8 terhadap P6 dan P7 terhadap P5 mengukur tambahan beban jalur yang menyertakan TreeSHAP.
+[21] ALABBAADI, A. dan BAJABER, F., 2025. IDS over IoT data streams using explainable AI. *Sensors*, 25(3), 847.
 
-### 3.6 Sensitivitas biaya dan kapasitas analis
+[22] LAYEGHY, S., BAKTASH, M. dan PORTMANN, M., 2023. DI-NIDS: Domain invariant network intrusion detection system. *Knowledge-Based Systems*, 273, 110626.
 
-Dengan biaya satu FP sebagai satuan, definisikan biaya parsial per aliran
+[23] SARHAN, M., LAYEGHY, S. dan PORTMANN, M., 2022. Towards a standard feature set for network intrusion detection system datasets. *Mobile Networks and Applications*, 27(1), pp. 357-370.
 
-$$
-J(r,c)=\frac{FP_A+rFN_A+c|D|}{N}.
-$$
+[24] CHAWLA, N.V., BOWYER, K.W., HALL, L.O. dan KEGELMEYER, W.P., 2002. SMOTE: Synthetic minority over-sampling technique. *Journal of Artificial Intelligence Research*, 16, pp. 321-357.
 
-Kami menggunakan rasio biaya FN terhadap FP $r\in\{1,5,10,20\}$ dan biaya tinjauan $c\in\{0,0{,}1,0{,}5,1\}$. Besaran ini mencakup kesalahan otomatis dan jumlah tinjauan. Kesalahan setelah pemeriksaan analis serta kerugian akibat keterlambatan belum terukur. Pada kuota identik, komponen biaya tinjauan sama untuk semua kebijakan. Variasi $c$ hanya memengaruhi perbandingan antarkuota.
+[25] PEDREGOSA, F., VAROQUAUX, G., GRAMFORT, A., MICHEL, V., THIRION, B., GRISEL, O., dkk., 2011. Scikit-learn: Machine learning in Python. *Journal of Machine Learning Research*, 12, pp. 2825-2830.
 
-### 3.7 Analisis statistik
+[26] BREIMAN, L., 2001. Random forests. *Machine Learning*, 45(1), pp. 5-32.
 
-Kontras utama adalah risiko P8 dikurangi risiko P6 pada cakupan 90% untuk masing-masing arah transfer. Selisih negatif mengindikasikan bahwa penambahan atribusi mengurangi risiko. Bandingkan juga P2 dan P3 dengan P1 agar manfaat kalibrasi dapat dinilai tanpa pemilih terlatih.
+[27] CHEN, T. dan GUESTRIN, C., 2016. XGBoost: A scalable tree boosting system. *Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining*, pp. 785-794.
 
-Kami menggunakan 2.000 pengambilan ulang berpasangan dengan seed 2026. ID diambil dengan pengembalian di dalam setiap panel menggunakan indeks yang sama untuk seluruh metode dan seed. Peringkat dan kuota dihitung kembali per sampel. Selisih dirata-ratakan antar-seed sebelum menghitung interval persentil 95%. Simpangan baku antar-seed dilaporkan terpisah. Korelasi antaraliran dapat mempersempit interval berbasis ID.
+[28] KE, G., MENG, Q., FINLEY, T., WANG, T., CHEN, W., MA, W., YE, Q. dan LIU, T.-Y., 2017. LightGBM: A highly efficient gradient boosting decision tree. *Advances in Neural Information Processing Systems (NeurIPS)*, 30, pp. 3146-3154.
 
-Analisis kuota tambahan serta S5 dan S6 bersifat eksploratif. Pengulangan model serta panel uji yang dipakai kembali tidak dihitung sebagai observasi independen. Analisis blok waktu dan keluarga serangan memerlukan metadata tambahan.
+[29] HUSAIN, A., SALEM, A., JIM, C. dan DIMITOGLOU, G., 2019. Development of an efficient network intrusion detection model using XGBoost on the UNSW-NB15 dataset. *Proc. IEEE Int. Symp. Signal Processing and Information Technology (ISSPIT)*, pp. 1-7.
 
-### 3.8 Revisi untuk menguji kelangkaan kesalahan sumber
+[30] MOUSTAFA, N. dan SLAY, J., 2015. UNSW-NB15: A comprehensive data set for network intrusion detection systems. *Proc. Military Communications and Information Systems Conf. (MilCIS)*, pp. 1-6.
 
-Kami mempertahankan eksperimen awal sebagai acuan. Setelah melihat kekurangan contoh kesalahan pada sumber 2018, kami menambahkan analisis berikut. Hasil revisi bersifat eksploratif. Hipotesis dan pembanding tambahan disusun setelah hasil awal diketahui.
+[31] MOUSTAFA, N. dan SLAY, J., 2016. The evaluation of network anomaly detection systems: Statistical analysis of the UNSW-NB15 data set and the comparison with the KDD99 data set. *Information Security Journal: A Global Perspective*, 25(1-3), pp. 18-31.
 
-**Rekonstruksi panel.** Kami menggunakan generator acak NumPy dengan seed 2404. Urutan pemberian prioritas mengikuti nama berkas 2017 yang diurutkan, tanggal 14–16 Februari 2018, Portmap dan UDPLag 2019, lalu 21 Februari dan 2 Maret 2018. Urutan deduplikasi mendahulukan panel latih 2017 dan 2018, diikuti panel uji 2017, 2018, 2019 dan dua hari tambahan. Seluruh ID dan label biner lima panel lama dicocokkan dengan NPZ. Nama berkas memberikan identitas hari pada data latih 2017. Kami memulihkan keluarga serangan untuk semua panel dan cap waktu pada berkas 2018 serta dua berkas 2019. Arsip 2017 yang digunakan tidak menyertakan cap waktu per aliran.
+[32] CHICCO, D. dan JURMAN, G., 2020. The advantages of the Matthews correlation coefficient (MCC) over F1 score and accuracy in binary classification evaluation. *BMC Genomics*, 21(1), 6.
 
-| Skenario | Sumber | Hari uji CSE-CIC-IDS2018 | Aliran | Serangan |
-|---|---|---|---:|---:|
-| S7 dan S8 | 2017 dan 2018, berurutan | 21 Februari | 20.000 | 11.781 |
-| S9 dan S10 | 2017 dan 2018, berurutan | 2 Maret | 20.000 | 3.948 |
+[33] VERKERKEN, M., D'HOOGE, L., WAUTERS, T., VOLCKAERT, B. dan DE TURCK, F., 2022. Towards model generalization for intrusion detection: Unsupervised machine learning techniques. *Journal of Network and Systems Management*, 30(1), pp. 1-25.
 
-Hari tambahan tidak dipakai untuk pelatihan, kalibrasi atau pengembangan awal pemilih. Dari setiap berkas, prioritas acak menyaring hingga 60.000 baris sebelum deduplikasi. Kami membuang vektor yang sama dengan panel terdahulu dan membatasi setiap panel baru hingga 20.000 ID. Kedua sumber diuji pada ID target yang sama.
+[34] SUN, B. dan SAENKO, K., 2016. Deep CORAL: Correlation alignment for deep domain adaptation. *Proc. European Conf. Computer Vision (ECCV) Workshops*, pp. 443-450.
 
-**Pembentukan label kesalahan.** Kami mempertahankan 10.000 ID kalibrasi sumber terpisah. Untuk membentuk data pelatihan pemilih, kami menggabungkan 30.000 ID latih detektor dan 10.000 ID pemilih menjadi 40.000 ID sumber. Setiap ID menerima satu prediksi dari model yang tidak dilatih pada ID tersebut. Kami menguji dua skema.
+[35] MOLNAR, C., 2022. *Interpretable Machine Learning: A Guide for Making Black Box Models Explainable*. Edisi ke-2.
 
-1. **OOF acak.** Lima fold terstratifikasi menghasilkan prediksi pada 8.000 ID per fold. Model fold dilatih pada empat fold lain. Kalibrasi dan profil dihitung pada bagian kalibrasi independen.
-2. **LODO (*leave-one-day-out*).** Seluruh ID dari satu hari ditahan sekaligus. Model belajar dari hari lain. Kami juga menyingkirkan hari yang ditahan dari bagian kalibrasi sebelum menghitung probabilitas dan profil kelas. Ada empat hari sumber 2017 dan dua hari sumber 2018. Pemisahan ini menguji perbedaan antarhari tanpa mengasumsikan urutan waktu pelatihan selalu mendahului hari yang disisihkan.
+[36] LUNDBERG, S.M., ERION, G., CHEN, H., dkk., 2020. [From local explanations to global understanding with explainable AI for trees](https://www.nature.com/articles/s42256-019-0138-9). *Nature Machine Intelligence*, 2, 56–67.
 
-Imputasi, standardisasi, kedua detektor, kalibrator dan profil setiap fold dibentuk tanpa aliran evaluasi fold. Label kesalahan diperoleh setelah skor dan sinyal fold dihitung. Regresi logistik pemilih memakai gabungan prediksi di luar fold. Saat pengujian, detektor dan kalibrator akhir kembali menggunakan pembagian awal agar keputusan dasar tetap identik. Perbedaan antara detektor fold dan detektor akhir merupakan salah satu sumber ketidakpastian. Kami menguji subsampel bersarang 10.000, 20.000, dan 40.000 ID, serta pembobotan kelas berbanding terbalik dengan frekuensi jika tersedia sedikitnya sepuluh kesalahan pada 40.000 ID. Batas ini adalah aturan analisis tambahan, tanpa jaminan kecukupan statistik. Tidak ada duplikasi sintetis.
-
-### 3.9 Kontrol atribusi, batas teoretis dan prioritas biaya
-
-| ID | Sinyal atau kebijakan | Fungsi dalam evaluasi |
-|---|---|---|
-| P11 | Jarak L1 fitur yang distandardisasi pada data latih | Penyimpangan tanpa atribusi |
-| P12 | P6 ditambah jarak P11 | Pembanding langsung P8 dengan jumlah sinyal sama |
-| P13 | Jarak L1 atribusi bertanda | Mempertahankan arah kontribusi |
-| P14 | P6 ditambah jarak P13 | Menguji nilai tambahan tanda |
-| P15 | Prioritas berdasarkan label kesalahan aktual | Batas retrospektif bagi risiko tanpa bobot |
-| P16 | Perkiraan biaya kesalahan dari kalibrasi Platt | Seleksi ulang pada setiap rasio biaya |
-
-P11 dan P13 menggunakan pusat kelas prediksi dari data kalibrasi. Pada P13, setiap kontribusi dibagi jumlah nilai absolut kontribusi pada aliran tersebut tanpa menghapus tanda pembilang. Untuk P8 dan P12, detektor, ID, kuota, regresi logistik dan cara pelatihan sama. Hanya jenis jarak yang berbeda. P15 menggunakan label uji setelah prediksi dibekukan. Jika ada $E$ kesalahan dan $k$ slot, batas bawah risiko otomatis adalah $\max(0,E-k)/(N-k)$. P15 tidak dapat dipakai untuk keputusan aktual.
-
-P16 menggunakan skor $r q_i$ untuk prediksi normal dan $1-q_i$ untuk prediksi serangan. Kami mengurutkan ulang aliran untuk setiap $r$ dalam 1, 5, 10, dan 20 dengan biaya tinjauan 0,1. Pada $r=1$ daftar P16 harus sama dengan P2. Pengujian ini berbeda dari perubahan bobot biaya setelah daftar tinjauan ditetapkan pada Bagian 3.6.
-
-### 3.10 Diagnosis dan simulasi operasional
-
-Kami mengukur persentil 10, median dan persentil 90 skor serangan menurut TP, TN, FP dan FN. Untuk FN dengan probabilitas serangan XGBoost paling tinggi 0,05, kami menghitung proporsi dengan skor Random Forest juga paling tinggi 0,05. Penilaian deteksi kesalahan menggunakan AUROC dan *average precision* (AP sebagai ringkasan kurva presisi–recall). Kelas positif adalah keputusan yang salah. Pada subset prediksi normal berkeyakinan tinggi, kelas positif adalah FN dan pembandingnya TN. AP dibaca bersama prevalensi kesalahan pada subset yang sama. Untuk menilai tumpang tindih atribusi, kami menguji kemampuan jarak P10 dan P13 memisahkan dua kelompok tersebut terhadap P11. Diagnosis ini tidak mengidentifikasi sebab kausal.
-
-P1, P2 dan P4 juga diuji dengan ambang persentil 90 skor pada 10.000 ID pemilih sumber. Kasus dengan skor minimal sebesar ambang ditunda, termasuk seluruh skor seri. Kuota aktual dapat melampaui atau kurang dari 10%. Kami melaporkan cakupan, risiko dan selisih kapasitas terhadap target. Jika cap waktu tersedia, kami membandingkan pemeringkatan panel dengan kuota 10% pada setiap jendela kalender 30 menit yang memiliki observasi. Urutan hanya memerlukan data jendela berjalan setelah ditutup. Data merupakan sampel dan waktu mentah tidak divalidasi terhadap jam jaringan. Hasil tidak mengukur keterlambatan layanan analis.
-
-Kami menghitung interval t berpasangan 95% pada selisih risiko antar-seed, terpisah dari bootstrap ID. Seed menggunakan data yang sama sehingga interval hanya menggambarkan variasi algoritmik. Untuk perbandingan sekunder, nilai p dua sisi disesuaikan dengan metode Holm pada seluruh kombinasi kontras tambahan dan skenario yang tersedia. Pada panel bercap waktu, bootstrap 2.000 kali mengambil ulang blok 30 menit secara berpasangan, mempertahankan daftar tinjauan yang sudah terbentuk dan menghitung ulang pembilang serta penyebut risiko. Interval blok bersyarat pada keputusan tetap. Sedikit blok dan ketergantungan antarblok membatasi interpretasinya.
-
-### 3.11 Uji transfer dengan skema fitur terpisah
-
-Kami melatih ulang detektor, kalibrator dan pemilih untuk P0–P16 dengan tiga besaran bersama, yaitu durasi dalam mikrodetik dan jumlah paket maju serta balik. Untuk berkas UNSW_NB15_testing-set.csv [36], durasi dalam detik dikalikan satu juta dan dibulatkan, sedangkan spkts dan dpkts dipakai sebagai padanan arah paket. Perbedaan definisi awal aliran dan ekstraktor masih mungkin ada. Baris tidak hingga atau negatif dikeluarkan. Pada setiap berkas kami mempertahankan kemunculan pertama setiap vektor unik dan mengeluarkan vektor uji yang muncul di salah satu sumber latih. Penyusutan ruang fitur dapat menyatukan aliran dengan label berbeda. Hasil berlaku untuk vektor yang tersisa.
-
-Kami menggunakan pembagian sumber 60/20/20 dengan pemilih LODO dan lima seed. Kedua model sumber diuji kembali pada tiga panel tujuan dengan skema yang sama. Angka ini dipisahkan dari hasil 76 fitur karena komposisi panel dan masukan model berubah.
-
-## 4. Hasil eksperimen
-
-Hasil lengkap per kebijakan, analisis ambang dan sensitivitas tersedia dalam [lampiran hasil](notebook5/hasil.md). Pada eksperimen awal, tiga panel uji berisi 55.997 ID unik. Keenam skenario awal menggunakan kembali panel tersebut dengan detektor sumber yang berbeda. Jumlah ID unik tidak bertambah ketika seed diganti.
-
-### 4.1 Kelayakan pelatihan pemilih risiko
-
-Dari 10.000 aliran untuk melatih pemilih, detektor sumber 2017 menghasilkan 30, 32, 28, 31, dan 24 kesalahan menurut urutan seed 42, 1, 7, 123, dan 2024. Untuk sumber 2018, jumlahnya 0, 1, 1, 1, dan 1. Pada seed 42, regresi logistik tidak dapat dilatih karena seluruh label kesalahan bernilai nol. Kami mengeluarkan P5–P8 pada seed ini di S2, S4 dan S6 tanpa mengganti model atau memasukkan label target.
-
-Dengan demikian, P5–P8 pada ketiga skenario tersebut hanya memiliki empat seed dan setiap pemilih belajar dari satu contoh kesalahan. Hasilnya bersifat eksploratif. P0–P4, P9 dan P10 tetap tersedia untuk seluruh seed. P10 ditambahkan setelah audit sumber untuk menilai jarak atribusi tanpa melatih pemilih.
-
-### 4.2 Kalibrasi lintas jaringan
-
-Pada S3, Brier score meningkat dari 0,3513 untuk skor mentah menjadi 0,4155 setelah Platt dan 0,4285 setelah isotonik. ECE juga meningkat dari 0,3976 menjadi 0,4378 dan 0,4460. Pada S4, isotonik sedikit menurunkan ECE dari 0,3735 menjadi 0,3690, tetapi Brier score memburuk dari 0,3380 menjadi 0,3510. Kalibrasi sumber tidak memberikan perbaikan yang konsisten di kedua jaringan tujuan.
-
-![Diagram reliabilitas untuk enam skenario](figure-p5/kalibrasi.png)
-
-*Gambar 2. Setiap titik menggabungkan observasi dalam satu interval skor lintas seed. Ukuran titik mencerminkan jumlah prediksi. Garis putus-putus menunjukkan kalibrasi sempurna.*
-
-### 4.3 Risiko pada kuota tinjauan 10%
-
-**Tabel 1. Persentase kesalahan di antara keputusan otomatis.** Rerata menggunakan seluruh seed yang tersedia per kebijakan. Pada S1–S4, sebanyak 2.000 dari 20.000 aliran ditunda. Pada S5–S6, sebanyak 1.599 dari 15.997 aliran ditunda. P0 memilih secara acak, P1 memilih prediksi dekat ambang dan P4 menggunakan ketidaksepakatan model.
-
-| Skenario | P0 | P1 | P4 | P6 | P8 | P9 | P10 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| S1 | 11,01 | 11,98 | 11,80 | 11,56 | 9,05 | 11,98 | 10,10 |
-| S2 | 53,06 | 55,95 | 50,11 | 55,06 | 55,11 | 56,13 | 51,12 |
-| S3 | 46,56 | 40,75 | 40,72 | 40,76 | 40,77 | 40,75 | 47,61 |
-| S4 | 38,48 | 36,98 | 32,90 | 38,48 | 38,14 | 36,69 | 41,48 |
-| S5 | 88,67 | 88,43 | 87,80 | 87,87 | 87,89 | 88,43 | 88,55 |
-| S6 | 87,92 | 90,78 | 90,44 | 92,52 | 91,02 | 90,77 | 90,85 |
-
-Pada S3, risiko P4 hampir sama dengan P1. Selisihnya −0,029 poin persentase (IK 95% −0,062 hingga 0,003). Pada S4, P4 mengurangi risiko terhadap P1 sebesar 4,081 poin (IK selisih −4,243 hingga −3,904). Ketika P4 dibatasi pada empat seed yang juga tersedia bagi P8 di S4, risikonya 33,36% dibandingkan 38,14% untuk P8.
-
-![Kurva risiko terhadap cakupan](figure-p5/risiko.png)
-
-*Gambar 3. Garis vertikal menunjukkan cakupan 90%. Kurva memakai langkah satu poin persentase. AURC dalam lampiran dihitung pada seluruh ukuran himpunan otomatis.*
-
-### 4.4 Nilai tambahan atribusi dan kesalahan berkeyakinan tinggi
-
-**Tabel 2. Selisih risiko P8 dikurangi P6 dalam poin persentase.** SD mengukur variasi selisih antar-seed. Interval bootstrap bersyarat pada model yang sudah dilatih. Dua kolom terakhir menunjukkan rata-rata jumlah FN berkeyakinan minimal 95% yang dialihkan per seed berpasangan.
-
-| Skenario | Seed | Selisih | SD | IK 95% | FN dialihkan P6 | FN dialihkan P8 |
-|---|---:|---:|---:|---|---:|---:|
-| S1 | 5 | −2,509 | 1,623 | [−2,682 hingga −2,329] | 75,6 | 525,8 |
-| S2 | 4 | +0,044 | 0,052 | [0,013 hingga 0,167] | 9,5 | 6,0 |
-| S3 | 5 | +0,002 | 0,003 | [0,000 hingga 0,006] | 0 | 0 |
-| S4 | 4 | −0,340 | 0,698 | [−0,386 hingga −0,272] | 0 | 0 |
-| S5 | 5 | +0,021 | 0,244 | [−0,031 hingga 0,075] | 1.507,6 | 1.505,6 |
-| S6 | 4 | −1,504 | 1,292 | [−1,729 hingga −1,285] | 535,5 | 743,5 |
-
-Pada S1, P8 mengalihkan 460,2 FN berkeyakinan tinggi yang tidak dipilih P6, sedangkan P6 sendiri mengalihkan 10,0 yang tidak dipilih P8. Kedua kebijakan memilih 65,6 kasus yang sama. Keuntungan bersih rata-rata mencapai 450,2 kasus dari 2.148,8 FN berkeyakinan tinggi.
-
-Pola tersebut tidak berulang pada transfer dua arah. Pada S3 dan S4 terdapat rata-rata 495,4 dan 5.158,0 FN berkeyakinan tinggi pada seed berpasangan. Seluruhnya tetap diputuskan otomatis oleh P6 dan P8. Pada S4, jumlah FN otomatis kedua metode sama, yaitu 5.237,0. Pengurangan rata-rata 61,25 FP menjelaskan seluruh penurunan risiko P8. SD antar-seed yang lebih besar daripada selisih rata-rata juga membatasi generalisasi hasil S4.
-
-![Perbandingan proporsi kesalahan yang dipilih](figure-p5/tinjauan.png)
-
-*Gambar 4. Proporsi FP dan FN awal yang dialihkan untuk ditinjau. Tanda garis pada S3 menunjukkan tidak adanya FP awal. Kasus tertunda belum tentu dikoreksi.*
-
-### 4.5 Prediksi konformal
-
-Pada S3, aturan konformal alami memasukkan label benar pada 33,40% aliran dan memberikan satu label pada 34,97% aliran. Pada S4, angkanya masing-masing 43,28% dan 68,64%. Pada S2, rata-rata 99,55% himpunan kosong. Karena aturan alami hanya mengotomatiskan 0,45% kasus di S2, risiko selektif 1,39% harus dibaca bersama beban tinjauan yang sangat tinggi. Cakupan label nominal 90% tidak tercapai pada keenam skenario.
-
-Pada kuota tetap, indeks Jaccard daftar tinjauan P9 dan P1 mencapai 0,9996 pada S3 dan 0,8047 pada S4. Kedekatan hasil di S3 sesuai dengan penggunaan skor mentah yang sama oleh kedua aturan.
-
-### 4.6 Biaya kesalahan dan komputasi
-
-Pada S4, P4 mengalihkan rata-rata 69,81% FP tetapi hanya 1,57% FN awal. Dengan biaya tinjauan 0,1 dan bobot kesalahan sama, biaya parsial per aliran P4 sebesar 0,3061, lebih rendah daripada P0 sebesar 0,3564. Ketika biaya FN menjadi lima kali biaya FP, urutan berbalik menjadi 1,3376 untuk P4 dan 1,2973 untuk P0. Pada S3, P4 tetap lebih rendah daripada P0 pada rasio lima (1,8424 dan 2,1052). Pemilihan kebijakan berdasarkan risiko agregat saja dapat mengabaikan biaya serangan yang terlewat.
-
-**Tabel 3. Pengukuran CPU pada S3, seed 42.** Waktu mencakup imputasi, model yang diperlukan, penilaian risiko dan atribusi jika digunakan. Setiap jalur menjalani satu putaran pemanasan dan lima putaran pengukuran. Pemeringkatan 20.000 kasus diukur terpisah dengan median 1,97 ms.
-
-| Kebijakan | Median 1 aliran (ms) | Median 1.024 aliran (ms) | P95 1.024 aliran (ms) | Aliran/detik pada kelompok 1.024 |
-|---|---:|---:|---:|---:|
-| P5 | 0,575 | 0,985 | 1,246 | 1.006.734 |
-| P6 | 13,642 | 14,305 | 15,158 | 71.175 |
-| P7 | 1,117 | 15,910 | 19,916 | 61.990 |
-| P8 | 14,170 | 29,366 | 34,342 | 34.041 |
-
-Pengukuran mencakup 160 kelompok tunggal dan 95 kelompok berukuran 1.024 per jalur. Berdasarkan waktu rata-rata kelompok besar, tambahan waktu per 1.000 aliran sekitar 15,3 ms untuk P8 terhadap P6 dan 15,1 ms untuk P7 terhadap P5. Puncak memori proses Windows sebesar 211,3 MiB mencakup pelatihan dan pemanasan. Angka ini tidak mengukur memori setiap kebijakan secara terpisah. Waktu antrean analis tidak diukur karena metadata waktu kedatangan dan layanan tidak tersedia.
-
-### 4.7 Apakah penambahan contoh kesalahan memperbaiki pemilih?
-
-**Tabel 4. Jumlah kesalahan yang tersedia untuk pelatihan pemilih.** Rentang menunjukkan nilai minimum dan maksimum dari lima seed. Bagian awal memuat 10.000 kasus, sedangkan dua metode berikutnya memakai 40.000 prediksi di luar data latih detektor fold.
-
-| Sumber | Awal | OOF acak | LODO | Hari penyumbang kesalahan terbanyak |
-|---|---:|---:|---:|---|
-| 2017 | 24–32 | 82–92 | 4.392–4.407 | Rabu, rata-rata 4.082,8 |
-| 2018 | 0–1 | 5–7 | 1.403–1.414 | 15 Februari, rata-rata 1.339,4 |
-
-LODO memungkinkan seluruh pemilih dilatih pada lima seed. Namun, sekitar 93% kesalahan sumber 2017 dan 95% kesalahan sumber 2018 terkonsentrasi pada satu hari masing-masing. Pertambahan contoh tidak sebanding dengan pertambahan keragaman kondisi. OOF acak pada sumber 2018 tetap memiliki sangat sedikit kesalahan.
-
-Pada S3, risiko P8 dengan OOF acak sebesar 40,76%, sedangkan LODO menghasilkan 51,66%. Pada S4, angkanya 36,67% dan 40,47%. Untuk LODO di S4, peningkatan ukuran sampel dari 10.000 menjadi 20.000 dan 40.000 menghasilkan risiko 39,73%, 39,56% dan 40,47%. Pembobotan kelas pada 40.000 kasus menurunkan risiko menjadi 38,48%. Pada S3, pembobotan hanya mengubah risiko dari 51,66% menjadi 51,58%. Dengan demikian, kelangkaan label kesalahan pada eksperimen awal merupakan kendala nyata, tetapi penggantian prosedur pelatihan tidak dengan sendirinya memperbaiki transfer.
-
-### 4.8 Apakah atribusi mengungguli jarak fitur?
-
-**Tabel 5. Risiko otomatis pada kuota 10%, dalam persen.** Semua pemilih terlatih pada tabel ini menggunakan LODO dengan 40.000 observasi dan lima seed. P15 menyatakan risiko minimum retrospektif. Dua kolom terakhir menghitung rata-rata jumlah FN berkeyakinan minimal 95% yang dialihkan.
-
-| Skenario | P6 | P8 | P12 | P14 | P15 | FN tinggi P8 | FN tinggi P12 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| S1 | 12,25 | 12,23 | 12,25 | 12,25 | 1,16 | 0 | 0 |
-| S2 | 50,13 | 52,34 | 50,66 | 51,02 | 47,92 | 24,0 | 24,0 |
-| S3 | 48,69 | 51,66 | 48,69 | 46,45 | 40,56 | 2,0 | 162,2 |
-| S4 | 41,21 | 40,47 | 41,15 | 42,06 | 31,72 | 71,4 | 109,6 |
-| S5 | 90,60 | 89,33 | 90,58 | 89,63 | 87,36 | 1.304,8 | 1.126,8 |
-| S6 | 89,64 | 90,83 | 88,63 | 90,96 | 86,54 | 671,6 | 1.088,2 |
-| S7 | 56,88 | 54,35 | 56,88 | 54,36 | 54,34 | 1.998,4 | 1.542,4 |
-| S8 | 55,22 | 56,64 | 55,17 | 56,95 | 54,34 | 1.586,6 | 1.851,2 |
-| S9 | 21,66 | 19,09 | 21,66 | 19,35 | 10,85 | 456,6 | 48,2 |
-| S10 | 17,90 | 21,82 | 19,66 | 21,82 | 10,84 | 20,8 | 410,4 |
-
-Pada S3, selisih risiko P8 terhadap P12 adalah +2,97 poin persentase (IK antar-seed 95% −2,21 hingga +8,15). Pada S4, selisihnya −0,68 poin (−2,54 hingga +1,18). Keduanya mencakup nol. Pada S4, P8 memiliki risiko rata-rata lebih rendah tetapi mengalihkan 38,2 FN berkeyakinan tinggi lebih sedikit daripada P12.
-
-Koreksi Holm mencakup 60 pengujian sekunder, yakni enam kontras pada sepuluh skenario. Di antara sepuluh perbandingan P8 terhadap P12, dua memiliki nilai p terkoreksi di bawah 0,05. P8 lebih rendah 2,57 poin pada S9 (p = 0,0222) dan lebih tinggi 2,20 poin pada S6 (p = 0,0329). Pada hari uji yang sama dengan S9, pergantian sumber menjadi 2018 pada S10 mengubah arah selisih titik. Tidak tersedia bukti keunggulan yang konsisten lintas jaringan.
-
-![Selisih risiko P8 dan P12 serta kesalahan bersama](figure-p5/diagnosis.png)
-
-*Gambar 5. Kiri, selisih risiko P8 terhadap P12 dengan IK t 95% antar-seed. Kanan, proporsi FN berkeyakinan tinggi XGBoost yang juga diprediksi normal dengan keyakinan minimal 95% oleh Random Forest. Proporsi dihitung dari total lintas seed.*
-
-### 4.9 Mengapa kesalahan berkeyakinan tinggi sulit dikenali?
-
-**Skor dan kegagalan bersama.** Pada S3, rata-rata median skor serangan untuk FN dan TN masing-masing 0,0878 dan 0,0093. Pada S4, median keduanya berdekatan, yaitu 0,000309 dan 0,000325. Dari rata-rata 495,4 FN berkeyakinan tinggi XGBoost pada S3, sebanyak 449,6 juga diprediksi normal dengan keyakinan tinggi oleh Random Forest (90,8%). Pada S4, jumlahnya 4.822,8 dari 5.149,0 (93,7%). Angka S4 menggunakan kelima seed, berbeda dari empat seed berpasangan pada Tabel 2. Dua detektor dapat sepakat ketika keduanya keliru.
-
-**Tabel 6. Deteksi kesalahan, bukan klasifikasi serangan.** Setiap pasangan adalah AUROC dan AP. Subset normal yakin mencakup prediksi normal dengan probabilitas serangan maksimal 0,05. Prevalensi kesalahan rata-rata pada subset tersebut adalah 4,45% di S3 dan 34,94% di S4.
-
-| Indikator | S3 seluruh | S3 normal yakin | S4 seluruh | S4 normal yakin |
-|---|---:|---:|---:|---:|
-| P4 ketidaksepakatan | 0,962 / 0,966 | 0,522 / 0,152 | 0,650 / 0,590 | 0,603 / 0,379 |
-| P10 atribusi absolut | 0,378 / 0,506 | 0,118 / 0,026 | 0,330 / 0,294 | 0,232 / 0,237 |
-| P11 fitur | 0,007 / 0,281 | 0,044 / 0,024 | 0,743 / 0,605 | 0,713 / 0,576 |
-| P13 atribusi bertanda | 0,959 / 0,967 | 0,292 / 0,081 | 0,401 / 0,319 | 0,323 / 0,263 |
-
-Arah skor ditetapkan sebelum evaluasi. AUROC jauh di bawah 0,5 berarti kasus salah cenderung memperoleh prioritas lebih rendah daripada kasus benar. Pada S3, AUROC P13 turun dari 0,959 ke 0,292 ketika analisis dibatasi pada prediksi normal yakin. Koefisien tumpang tindih histogram jarak P10 antara FN dan TN pada subset ini adalah 0,257 di S3 dan 0,473 di S4. Untuk P13 koefisiennya 0,283 dan 0,574. Nilai ini merupakan jumlah minimum proporsi kedua kelompok pada 40 interval sama lebar sepanjang rentang jarak 0–2. Tumpang tindih rendah dapat disertai urutan prioritas yang terbalik.
-
-**Keluarga serangan.** Pada S3, dari 490,4 FN berkeyakinan tinggi keluarga Hulk, P8 dengan LODO mengalihkan rata-rata 2,0 kasus. Kelima observasi SlowHTTPTest tetap lolos. Pada S4, P8 mengalihkan 70,2 dari 193,0 kasus PortScan tetapi hanya 0,4 dari 4.885 kasus DDoS dan 0,8 dari 71 kasus Bot. Pada S7, 1.998,4 kasus yang dialihkan berasal dari HOIC dan tidak satu pun dari 55 kasus LOIC-UDP. Sampel keluarga kecil tidak mendukung klaim generalisasi per keluarga.
-
-### 4.10 Biaya dan kapasitas tinjauan
-
-**Tabel 7. Biaya parsial per aliran pada kuota 10% dan biaya tinjauan 0,1.** Daftar P16 dihitung ulang untuk setiap rasio.
-
-| Skenario | Kebijakan | r = 1 | r = 5 | r = 10 | r = 20 |
-|---|---|---:|---:|---:|---:|
-| S3 | P2 | 0,3768 | 1,8438 | 3,6775 | 7,3450 |
-| S3 | P16 | 0,3768 | 1,8376 | 3,6652 | 7,3204 |
-| S4 | P2 | 0,3437 | 1,3912 | 2,7005 | 5,3192 |
-| S4 | P16 | 0,3437 | 1,4149 | 2,7307 | 5,3277 |
-
-Pada rasio lima, P16 mengurangi biaya terhadap P2 di S3 tetapi meningkatkannya di S4. Pada S4, kontrol acak mencapai 1,2973, lebih rendah daripada P4 (1,3376) dan P16 (1,4149). Pembobotan konsekuensi kesalahan tetap bergantung pada kualitas probabilitas masukan.
-
-**Tabel 8. Ambang tetap dari sumber.** Penyimpangan positif menyatakan kelebihan beban terhadap kapasitas tinjauan 10%. Cakupan adalah proporsi keputusan otomatis.
-
-| Skenario | Aturan | Cakupan (%) | Risiko (%) | Kelebihan tinjauan (poin persentase) |
-|---|---|---:|---:|---:|
-| S3 | P1 | 42,80 | 4,21 | 47,20 |
-| S3 | P2 | 42,63 | 4,22 | 47,38 |
-| S3 | P4 | 39,42 | 9,06 | 50,58 |
-| S4 | P1 | 68,60 | 36,95 | 21,40 |
-| S4 | P2 | 68,60 | 36,95 | 21,40 |
-| S4 | P4 | 27,99 | 13,82 | 62,01 |
-
-Pada S3, pemeringkatan P4 per jendela 30 menit menghasilkan cakupan 90,005% dengan risiko 40,71%. Untuk ambang sumber P4, risiko yang lebih rendah dibayar dengan peninjauan sekitar 60,58% kasus. Karena itu, risiko kedua aturan perlu dibaca bersama kapasitas yang digunakan.
-
-Interval t antar-seed untuk selisih awal P8 terhadap P6 pada S4 mencapai −1,45 hingga +0,77 poin, lebih lebar daripada interval berbasis ID pada Tabel 2. Pada S3 terdapat hanya tujuh blok 30 menit berisi data. Bootstrap blok P8 terhadap P12 dengan LODO menghasilkan interval 0 hingga 35,38 poin dari 1.995 sampel ulang dengan penyebut positif. Lima sampel lainnya tidak menyisakan keputusan otomatis pada sedikitnya satu kombinasi. Konsentrasi waktu ini membatasi interpretasi lintas periode.
-
-### 4.11 Kontrol lintas keluarga dataset
-
-Setelah penyelarasan tiga fitur dan penyaringan vektor, panel UNSW-NB15 menyisakan 77.126 aliran dengan 38.341 serangan. Pada sumber 2017, risiko otomatis P8 dan P12 masing-masing 51,73% dan 49,64%. Pada sumber 2018 nilainya 50,95% dan 49,78%. Pada kedua sumber, P12 memiliki risiko titik lebih rendah daripada P8. Hasil ini hanya membandingkan metode pada skema tiga fitur yang sama. [Lampiran revisi](notebook5/revisi.md) memuat seluruh metode, kontrol CIC dengan tiga fitur, perbandingan antar-seed dan hasil per keluarga.
-
-## 5. Pembahasan dan keterbatasan
-
-Hasil lintas jaringan menunjukkan dua bentuk kegagalan. Pertama, kedua detektor sering memberi skor sangat rendah pada serangan yang sama. Ketidaksepakatan kecil dalam keadaan ini tidak menjamin keputusan benar. Kedua, penyimpangan fitur atau atribusi dapat mengurutkan kesalahan secara terbalik. Pemisahan distribusi yang kuat belum menjamin bahwa kasus yang paling jauh dari profil sumber adalah kasus yang paling perlu diperiksa. Pengamatan ini bersifat diagnostik dan tidak membuktikan penyebab kausal.
-
-Dalam eksperimen awal dengan satu pembagian, pada sumber 2017, penambahan atribusi membantu mengenali sebagian kesalahan pada hari berbeda di jaringan yang sama. Manfaat ini tidak terbawa ke sumber 2017 yang diuji pada jaringan 2018. Pada arah sebaliknya, risiko rata-rata yang lebih rendah setelah penambahan atribusi hanya mencerminkan pengurangan FP. Temuan ini mendukung pemisahan evaluasi antara kualitas pemeringkatan risiko dan kemampuan menjangkau serangan yang terlewat.
-
-Kelangkaan kesalahan sumber membatasi pelatihan pemilih. Empat replikasi dengan satu contoh positif per replikasi tidak cukup untuk menyimpulkan bahwa pemilih telah mempelajari pola kesalahan yang stabil. P10 tidak memerlukan label kesalahan, tetapi risiko P10 melampaui pemilihan acak pada S3 dan S4. Jarak terhadap profil atribusi sumber saja belum memadai sebagai indikator kesalahan lintas jaringan.
-
-Skenario eksternal memberikan peringatan tambahan. Pada S6, P8 mengurangi risiko dibandingkan P6 tetapi tetap melampaui risiko kontrol acak. Dua berkas dengan prevalensi serangan tinggi tidak cukup untuk memperkirakan beban tinjauan di jaringan operasional. Duplikasi ID telah diaudit. Sejumlah panel hanya memuat sedikit blok waktu dan cap waktu per aliran tidak tersedia pada panel 2017. Interval bootstrap berbasis ID dapat terlalu sempit. Perbandingan sekunder bersifat eksploratif.
-
-### 5.1 Implikasi untuk pembelajaran kolaboratif
-
-Pada jaringan yang berbeda, skor risiko yang sama dapat diikuti frekuensi kesalahan yang berbeda. Hasil per jaringan memotivasi pertanyaan berikutnya untuk evaluasi federatif. Apakah model global dan model lokal memerlukan kalibrator atau kuota tinjauan yang berbeda pada setiap klien? Perbandingan tersebut memerlukan pemisahan validasi per klien. Studi saat ini belum menguji penggabungan parameter lintas organisasi.
-
-## 6. Kesimpulan
-
-Menyisihkan satu hari sumber secara bergantian menyediakan lebih banyak contoh kegagalan untuk melatih pemilih risiko. Namun, jarak atribusi SHAP tidak mengungguli jarak fitur secara konsisten. Keunggulan awal P8 di S1 juga tidak bertahan setelah perubahan cara membentuk contoh kesalahan. Pada dua arah transfer utama, lebih dari sembilan dari sepuluh FN berkeyakinan tinggi XGBoost juga luput dari Random Forest dengan keyakinan tinggi. Analisis per keluarga memperlihatkan bahwa pengalihan kasus dapat terkonsentrasi pada satu jenis serangan.
-
-Untuk menentukan kapan keputusan perlu ditunda, evaluasi perlu memasangkan tiga ukuran pada aliran yang sama, yaitu risiko otomatis, proporsi FN berkeyakinan tinggi yang dialihkan, dan jumlah pemeriksaan yang diperlukan. Ambang yang dipilih di sumber perlu diuji terhadap kapasitas tujuan. Hasil ini belum mengukur efektivitas koreksi oleh analis atau mitigasi otomatis.
-
-## Reproduksibilitas dan ketersediaan data
-
-Data berasal dari CIC-IDS2017 [4], CSE-CIC-IDS2018 [5], CIC-DDoS2019 [23] dan UNSW-NB15 [36]. Ketentuan penggunaan mengikuti masing-masing penyedia. Paket analisis memuat [notebook](notebook5/paper5.ipynb), [petunjuk replikasi](notebook5/README.md), [versi dependensi](notebook5/requirements.txt), [skema fitur](notebook5/p5_schema.json) dan [sidik jari masukan](notebook5/inputs.sha256). Lingkungan pengujian menggunakan Python 3.14.0 di Windows 11. Belum ada DOI atau tautan repositori publik untuk paket kode.
-
-Kami membangun ulang tujuh panel CIC dari data mentah pada direktori terpisah. Fitur, label biner dan urutan ID cocok dengan berkas eksperimen. Pemeriksaan SHA-256 mencakup tiga larik dan metadata pada tiap panel, skema fitur serta masukan UNSW-NB15. Peringkat nol selalu menunjukkan prioritas tertinggi. Keputusan awal diperoleh dari skor mentah pada ambang 0,5. Status tinjauan diperoleh dengan membandingkan peringkat terhadap jumlah slot yang dibulatkan ke bawah. Penanda −1 menunjukkan bahwa pemilih tidak dapat dilatih dan kasus konfigurasi tersebut dikeluarkan dari agregasi.
-
-[Lampiran eksperimen awal](notebook5/hasil.md) dan [lampiran pengujian lanjutan](notebook5/revisi.md) melaporkan hasil per kebijakan beserta jumlah seed yang tersedia. Penghitungan ulang mencocokkan 318 nilai risiko awal pada kuota 10%. Sepuluh skenario CIC menggunakan 95.997 ID uji unik. Hasil kontrol tiga fitur dilaporkan terpisah. Estimasi waktu dan memori bergantung pada perangkat serta beban sistem.
-
-## Referensi
-
-1. Guo, C., Pleiss, G., Sun, Y., & Weinberger, K. Q. (2017). [On Calibration of Modern Neural Networks](https://proceedings.mlr.press/v70/guo17a.html). ICML.
-2. Geifman, Y., & El-Yaniv, R. (2019). [SelectiveNet: A Deep Neural Network with an Integrated Reject Option](https://proceedings.mlr.press/v97/geifman19a.html). ICML.
-3. Lundberg, S. M., dkk. (2020). [From local explanations to global understanding with explainable AI for trees](https://doi.org/10.1038/s42256-019-0138-9). Nature Machine Intelligence.
-4. Canadian Institute for Cybersecurity. [CIC-IDS2017](https://www.unb.ca/cic/datasets/ids-2017.html). University of New Brunswick.
-5. Canadian Institute for Cybersecurity dan Communications Security Establishment. [CSE-CIC-IDS2018](https://www.unb.ca/cic/datasets/ids-2018.html). University of New Brunswick.
-6. Yaniv Ovadia dkk. (2019). [Can You Trust Your Model's Uncertainty? Evaluating Predictive Uncertainty Under Dataset Shift](https://arxiv.org/abs/1906.02530).
-7. Anastasios N. Angelopoulos, Stephen Bates (2021). [A Gentle Introduction to Conformal Prediction and Distribution-Free Uncertainty Quantification](https://arxiv.org/abs/2107.07511).
-8. Jeremias Traub dkk. (2024). [Overcoming Common Flaws in the Evaluation of Selective Classification Systems](https://arxiv.org/abs/2407.01032).
-9. Ryan J. Tibshirani dkk. (2019). [Conformal Prediction Under Covariate Shift](https://arxiv.org/abs/1904.06019).
-10. Yonatan Geifman, Ran El-Yaniv (2017). [Selective Classification for Deep Neural Networks](https://arxiv.org/abs/1705.08500).
-11. Sangdon Park dkk. (2020). [Calibrated Prediction with Covariate Shift via Unsupervised Domain Adaptation](https://arxiv.org/abs/2003.00343).
-12. Yaniv Romano, Matteo Sesia, Emmanuel J. Candès (2020). [Classification with Valid and Adaptive Coverage](https://arxiv.org/abs/2006.02544).
-13. Scott Lundberg, Su-In Lee (2017). [A Unified Approach to Interpreting Model Predictions](https://arxiv.org/abs/1705.07874).
-14. Balaji Lakshminarayanan, Alexander Pritzel, Charles Blundell (2016). [Simple and Scalable Predictive Uncertainty Estimation using Deep Ensembles](https://arxiv.org/abs/1612.01474).
-15. Dan Hendrycks, Kevin Gimpel (2016). [A Baseline for Detecting Misclassified and Out-of-Distribution Examples in Neural Networks](https://arxiv.org/abs/1610.02136).
-16. Isaac Gibbs, Emmanuel Candès (2022). [Conformal Inference for Online Prediction with Arbitrary Distribution Shifts](https://arxiv.org/abs/2208.08401).
-17. Fei Zhu dkk. (2024). [Revisiting Confidence Estimation: Towards Reliable Failure Prediction](https://arxiv.org/abs/2403.02886).
-18. Talpini, J., Sartori, F., & Savi, M. (2024). [Enhancing trustworthiness in ML-based network intrusion detection with uncertainty quantification](https://doi.org/10.1007/s40860-024-00238-8). Journal of Reliable Intelligent Environments, 10, 501–520.
-19. Rebecca Roelofs dkk. (2020). [Mitigating Bias in Calibration Error Estimation](https://arxiv.org/abs/2012.08668).
-20. Liang, H., Peng, L., & Sun, J. (2024). [Selective Classification Under Distribution Shifts](https://openreview.net/forum?id=dmxMGW6J7N). Transactions on Machine Learning Research.
-21. Valery Manokhin, Daniel Grønhaug (2026). [Classifier Calibration at Scale: An Empirical Study of Model-Agnostic Post-Hoc Methods](https://arxiv.org/abs/2601.19944).
-22. Zhenpeng Li (2026). [Robust Conformal Intrusion Detection via Traffic-Aware Calibration and Attack-Orbit Invariance](https://arxiv.org/abs/2609.19241). Pracetak arXiv.
-23. Canadian Institute for Cybersecurity. [CIC-DDoS2019](https://www.unb.ca/cic/datasets/ddos-2019.html). University of New Brunswick.
-24. Arepalli, S. V., dkk. (2026). [Conformal prediction for network intrusion triage and analysis of unseen attack families](https://doi.org/10.1007/s44564-026-00033-y). Discover Informatics.
-25. Mougan, C., dkk. (2025). [Explanation Shift: How Did the Distribution Shift Impact the Model?](https://mlanthology.org/tmlr/2025/mougan2025tmlr-explanation/). TMLR.
-26. Silva Filho, T., dkk. [Classifier Calibration: A survey on how to assess and improve predicted class probabilities](https://arxiv.org/abs/2112.10327).
-27. Lundberg, S. M., dkk. (2018). [Consistent Individualized Feature Attribution for Tree Ensembles](https://arxiv.org/abs/1802.03888).
-28. Chen, T., & Guestrin, C. (2016). [XGBoost: A Scalable Tree Boosting System](https://doi.org/10.1145/2939672.2939785). KDD.
-29. Breiman, L. (2001). [Random Forests](https://doi.org/10.1023/A:1010933404324). Machine Learning.
-30. Liu, L., dkk. (2022). [Error Prevalence in NIDS Datasets: A Case Study on CIC-IDS-2017 and CSE-CIC-IDS-2018](https://doi.org/10.1109/CNS56114.2022.9947235). IEEE CNS.
-31. Engelen, G., Rimmer, V., & Joosen, W. (2021). [Troubleshooting an Intrusion Detection Dataset: The CICIDS2017 Case Study](https://doi.org/10.1109/SPW53761.2021.00009). IEEE SPW.
-32. Cantone, M., Marrocco, C., & Bria, A. (2024). [Machine Learning in Network Intrusion Detection: A Cross-Dataset Generalization Study](https://doi.org/10.1109/ACCESS.2024.3472907). IEEE Access.
-33. Niculescu-Mizil, A., & Caruana, R. (2005). [Predicting Good Probabilities with Supervised Learning](https://doi.org/10.1145/1102351.1102430). ICML.
-34. Kull, M., Silva Filho, T., & Flach, P. (2017). [Beta calibration: a well-founded and easily implemented improvement on logistic calibration for binary classifiers](https://proceedings.mlr.press/v54/kull17a.html). AISTATS.
-35. Sommer, R., & Paxson, V. (2010). [Outside the Closed World: On Using Machine Learning for Network Intrusion Detection](https://doi.org/10.1109/SP.2010.25). IEEE Symposium on Security and Privacy.
-36. Moustafa, N., & Slay, J. (2015). [UNSW-NB15: A comprehensive data set for network intrusion detection systems](https://doi.org/10.1109/MilCIS.2015.7348942). MilCIS. [Halaman dataset](https://research.unsw.edu.au/projects/unsw-nb15-dataset).
+[37] SHARAFALDIN, I., LASHKARI, A.H., HAKAK, S. dan GHORBANI, A.A., 2019. Developing Realistic Distributed Denial of Service (DDoS) Attack Dataset and Taxonomy. *IEEE International Carnahan Conference on Security Technology*. [CIC-DDoS2019, Canadian Institute for Cybersecurity](https://www.unb.ca/cic/datasets/ddos-2019.html).
