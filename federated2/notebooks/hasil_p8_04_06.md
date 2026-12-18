@@ -1,4 +1,4 @@
-# Paper 8 — Hasil eksperimen lanjutan lokal
+# Paper 9 — Hasil eksperimen lanjutan lokal
 
 Sumber: delapan berkas NPZ dari S3, empat domain berurutan, tiga subklien, lima seed (42, 13, 101, 202, 303), 15 ronde per fase, satu epoch lokal per ronde. Tidak ada data sintetis. Skema non-IID menyimulasikan perbedaan proporsi kelas, bukan organisasi nyata. SHA-256 data tersimpan di manifest.json setiap direktori hasil.
 

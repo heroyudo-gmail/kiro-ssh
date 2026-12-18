@@ -255,7 +255,7 @@ Kami memasangkan metode berdasarkan urutan aliran dan benih acak $\{13,42,101,20
 
 Kami melaporkan rerata dan simpangan baku sampel (SD) dari pengulangan dengan metrik terdefinisi. Pengulangan memakai sumber data yang sama dan tidak mewakili sesi independen. Karena itu, analisis bersifat deskriptif dan tidak menggunakan jendela yang bertumpang tindih sebagai ulangan statistik.
 
-Kode lokal berada pada direktori `notebook3/`. Notebook 30 versi lokal menyiapkan data, notebook 31 menjalankan simulasi, dan notebook 32 menghitung ringkasan. Notebook 33 menjalankan eksperimen lanjutan dan menyimpan hasil terpisah di `out_p3/revision/`. Notebook 34 menjalankan validasi dan audit. Konfigurasi, jadwal permintaan label, hasil per benih dan audit irisan tersimpan di `out_p3/validation/`. Direktori `out_p3/` memuat identitas dan hash data, versi pustaka, catatan permintaan label, keputusan kandidat, matriks kebingungan serta hasil per benih.
+Kode lokal berada pada direktori `notebook4/`. Notebook 30 versi lokal menyiapkan data, notebook 31 menjalankan simulasi, dan notebook 32 menghitung ringkasan. Notebook 33 menjalankan eksperimen lanjutan dan menyimpan hasil terpisah di `out_p4/revision/`. Notebook 34 menjalankan validasi dan audit. Konfigurasi, jadwal permintaan label, hasil per benih dan audit irisan tersimpan di `out_p4/validation/`. Direktori `out_p4/` memuat identitas dan hash data, versi pustaka, catatan permintaan label, keputusan kandidat, matriks kebingungan serta hasil per benih.
 
 ## 5. Hasil eksperimen
 
@@ -268,7 +268,7 @@ Pada aliran campuran, setiap pengulangan menghasilkan satu episode penurunan MCC
 
 <a id="gambar-1"></a>
 
-![Gambar 1](folder3/p3_domains.png)
+![Gambar 1](figure-p4/p3_domains.png)
 
 **Gambar 1.** Jarak Wasserstein rata-rata pada skala logaritmik (atas) dan MCC M5 per blok 1.000 aliran (bawah) untuk lima benih acak. Bidang berwarna menunjukkan sumber data. Celah pada kurva MCC menunjukkan nilai yang tidak terdefinisi.
 
@@ -311,7 +311,7 @@ Pada aliran campuran dalam kondisi utama, M5 menggunakan 20 kesempatan pemeriksa
 
 <a id="gambar-2"></a>
 
-![Gambar 2](folder3/p3_decisions.png)
+![Gambar 2](figure-p4/p3_decisions.png)
 
 **Gambar 2.** Keputusan pembaruan M1--M5 pada kondisi utama aliran campuran. Kategori menunjukkan kandidat diterima, kandidat ditolak, sampel satu kelas, dan MCC verifikasi tidak terdefinisi. M0 tidak meminta label.
 
@@ -376,7 +376,7 @@ CIC tanggal 16 memperlihatkan pola berbeda (Tabel [10](#tabel-10) dan [11](#tabe
 
 <a id="gambar-3"></a>
 
-![Gambar 3](folder3/p3_scores.png)
+![Gambar 3](figure-p4/p3_scores.png)
 
 **Gambar 3.** Distribusi kumulatif empiris skor per kelas dari lima pengulangan. Transformasi logit memperlihatkan perbedaan skor kecil tanpa mengubah urutannya. CIC, UNSW dan AWS adalah segmen aliran campuran. Panel stable adalah kontrol, c15 dan c16 adalah sampel per tanggal.
 
@@ -437,7 +437,7 @@ Setelah mengganti 245 vektor CIC 16 yang cocok dengan hari sebelumnya, pada kuot
 ### 6.4 Perbandingan pemantau pada perubahan terkendali
 Kami melakukan eksperimen pemantauan terpisah tanpa memperbarui klasifikator. Semua metode menerima urutan yang sama berupa peringkat empiris skor Wasserstein pada distribusi acuan tambahan dari 18.000 contoh CIC 14. Peringkat berada pada rentang $[0,1]$. Sebelum pengujian, masing-masing pemantau menerima skor dari 12.000 contoh kalibrasi. Tiga kontrol kalibrasi tambahan masing-masing berisi 18.000 contoh CIC 14 yang terpisah dari data uji. Untuk setiap benih dan pemantau, kami memilih satu dari lima konfigurasi yang menghasilkan rerata jumlah sinyal paling dekat dengan satu per kontrol. Hasil uji tidak digunakan dalam pemilihan. Pencatatan sinyal menerapkan jarak minimal 1.250 aliran.
 
-Pembanding mencakup ambang peringkat satu jendela, CUSUM peringkat dengan kenaikan sebesar peringkat dikurangi 0,6, ADWIN, Page--Hinkley satu sisi naik (PH), dan KSWIN. Tiga metode terakhir memakai River 0.27.0. Tabel [14](#tabel-14) mencantumkan nilai yang diuji. Jika jarak terhadap target sama, kami memilih nilai pertama dalam urutan tabel. Grid dan hasil kalibrasi tersedia dalam `out_p3/revision/tuning.csv`. Transformasi peringkat dan prosedur kalibrasi berbeda dari eksperimen utama sehingga jeda kedua eksperimen dilaporkan terpisah.
+Pembanding mencakup ambang peringkat satu jendela, CUSUM peringkat dengan kenaikan sebesar peringkat dikurangi 0,6, ADWIN, Page--Hinkley satu sisi naik (PH), dan KSWIN. Tiga metode terakhir memakai River 0.27.0. Tabel [14](#tabel-14) mencantumkan nilai yang diuji. Jika jarak terhadap target sama, kami memilih nilai pertama dalam urutan tabel. Grid dan hasil kalibrasi tersedia dalam `out_p4/revision/tuning.csv`. Transformasi peringkat dan prosedur kalibrasi berbeda dari eksperimen utama sehingga jeda kedua eksperimen dilaporkan terpisah.
 
 Kontrol menggunakan CIC 14 acak. Pergeseran mendadak mengganti CIC dengan UNSW setelah 6.000 aliran. Pergeseran bertahap menaikkan peluang mengambil contoh UNSW secara linier dari nol ke satu selama 6.000 aliran berikutnya. Pada skenario berulang, CIC muncul kembali setelah segmen UNSW. Skenario prevalensi mempertahankan sumber CIC dan mengubah proporsi serangan menjadi 50% setelah 6.000 aliran. Label hanya digunakan untuk membangun skenario prevalensi. Skenario lintas domain memakai urutan CIC, UNSW dan AWS sebagaimana simulasi awal.
 
@@ -472,7 +472,7 @@ Tabel [15](#tabel-15) menunjukkan bahwa jumlah sinyal kontrol masih berbeda mesk
 ## 7. Validasi pada dua hari yang disisihkan
 
 ### 7.1 Protokol dan batas independensi
-Kami membekukan konfigurasi dan hash kode dalam `out_p3/validation/protocol.json` sebelum membaca hasil evaluasi CIC tanggal 21 dan 28 Februari 2018. Kedua berkas tidak dipakai untuk pengembangan metode Paper 3. Ini merupakan pemisahan waktu dalam satu lingkungan pengumpulan data. Tidak ada klaim independensi antarorganisasi atau praregistrasi eksternal.
+Kami membekukan konfigurasi dan hash kode dalam `out_p4/validation/protocol.json` sebelum membaca hasil evaluasi CIC tanggal 21 dan 28 Februari 2018. Kedua berkas tidak dipakai untuk pengembangan metode Paper 4. Ini merupakan pemisahan waktu dalam satu lingkungan pengumpulan data. Tidak ada klaim independensi antarorganisasi atau praregistrasi eksternal.
 
 Kami memakai model sumber, normalisasi, acuan, ambang awal dan parameter CUSUM yang sama seperti pada eksperimen awal. Setiap hari dimulai kembali dari model sumber. M0 mempertahankan model statis, M1 meminta label acak secara berkala dan M4 meminta label acak setelah sinyal CUSUM. Kedua metode adaptif memakai ambang dari skor penyesuaian, aturan alternatif untuk prediksi konstan, verifikasi terpisah 20 contoh, kuota 1% dan 5%, serta keterlambatan 250 aliran. Tidak ada pembalikan skor atau penyesuaian konfigurasi berdasarkan hasil kedua hari ini.
 

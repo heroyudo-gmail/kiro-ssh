@@ -1,0 +1,515 @@
+================================================================================
+PLAIN-TEXT VERSION FOR IJECE WORD TEMPLATE (copy-paste)
+Source: paper1-final.tex (8-page camera-ready)  |  Paper ID #42551
+Notes:
+  - Clean prose; LaTeX commands removed. Citations shown as [n] (already in final
+    IJECE numbering 1..30; the reference list at the bottom matches these numbers).
+  - Tables are tab-separated: in Word paste, then Insert > Table >
+    Convert Text to Table (separate at Tabs).
+  - Figures are marked [FIGURE n: ...]; insert the corresponding image/diagram
+    there. Only 2 figures remain (architecture, compression chart).
+  - The only formula is Shannon entropy in the Introduction; type it with the Word
+    Equation editor (linear form given inline).
+  - English (paper language). Fill ORCID + corresponding-author postal/phone/fax
+    in the template.
+================================================================================
+
+
+TITLE
+================================================================================
+Design of a cloud backup system based on multi-compression algorithms for
+ransomware attack mitigation
+
+
+AUTHORS
+================================================================================
+Hero Yudo Martono (1), Nafisah Rahmadani Harahap (2), Iwan Syarif (3),
+Ferry Astika Saputra (4)
+(1,2,3,4) Department of Informatics Engineering, Politeknik Elektronika Negeri
+Surabaya (PENS), Surabaya, Indonesia
+
+Corresponding Author:
+Hero Yudo Martono
+Department of Informatics Engineering, Politeknik Elektronika Negeri Surabaya
+Surabaya, Indonesia
+Email: hero@pens.ac.id
+[FILL: full postal address, telephone, and fax for the corresponding author]
+
+
+KEYWORDS
+================================================================================
+Air-gapped backup; Anomaly detection; Cloud backup and restore;
+Lossless compression; Ransomware resilience
+
+
+ABSTRACT
+================================================================================
+Ransomware threatens the availability and integrity of data in cloud storage, and
+conventional backups remained vulnerable when the repository was directly reachable
+from the primary system, while single-algorithm compression was inefficient for
+heterogeneous file types. This study proposed a cloud backup system that integrated
+a logical air-gapped mechanism with adaptive multi-algorithm lossless compression
+to improve resilience and storage efficiency. The system used SHA-256 hash
+verification, metadata analysis, and file-structure inspection to distinguish
+legitimate backup encryption from ransomware-induced modification. Evaluation was
+performed in a controlled manner using a simulated attack model, without executing
+real malware, on a limited synthetic dataset of 43 files of varying types and
+sizes, under both normal and attacked conditions, and replicated on AWS EC2
+(Windows and Linux). For low-entropy text files, compression reduced storage by up
+to 89.5% (logs) and 81.1% (CSV), whereas already-compressed files (JPG, XLSX)
+approached 0%, consistent with information theory. The adaptive strategy completed
+the whole dataset about 21x faster than static Gzip while still saving 43.3% of
+storage. The system recovered all 43 affected files without error and, under the
+controlled conditions, achieved 0% false positive rate (FPR) and 0% false negative
+rate (FNR). Overall, the proposed approach strengthened the security, resilience,
+and storage efficiency of cloud backup against ransomware.
+
+1. INTRODUCTION
+================================================================================
+Digital transformation, particularly in finance, produces large volumes of
+transaction records, logs, and audit documents that must be archived securely and
+efficiently [1], [2]. Ransomware is the most alarming threat: it encrypts victims'
+data for ransom, and modern variants also target network-connected backups [3], [4],
+[5]. Once backups are infected, recovery becomes impossible [6]; Sophos reports that
+about 43% of devices in financial organizations were affected in 2024 [10]. An
+air-gapped architecture, which isolates backup storage physically or logically from
+the primary network, is a proven countermeasure [7]; because a fully physical
+air-gap is costly for small and medium organizations, this study adopts a logical
+air-gap using controlled mounting and isolated media. The threat keeps growing, with
+global losses above USD 30 billion in 2023, an average ransom of USD 2.73 million in
+2024, and 21 days of average disruption [25], and with double/triple extortion and
+Ransomware-as-a-Service (RaaS) [14], [15]. Preventing infection alone is no longer
+sufficient [26], [30], so within the Detection-Avoidance-Mitigation (DAM) framework
+[26] this study addresses the mitigation and recovery stage, ensuring data remain
+recoverable even when early detection fails.
+Storage efficiency is equally important: lossless compression in cold cloud storage
+trims cost without harming integrity [8], yet prior work treats backup security,
+ransomware mitigation, and compression separately and mostly uses one static
+algorithm [9]. The link between compression and security is entropy. Shannon's limit
+H(X) = -SUM_i p(x_i) log2 p(x_i) implies that low-entropy files (CSV, logs) compress
+well, whereas high-entropy files (encrypted or already-compressed JPG) barely
+compress. Hence the algorithm should adapt to file type, and an entropy spike can
+signal illegitimate encryption, although Format-Preserving Encryption (FPE) can
+evade entropy-based detection. No single framework yet unites adaptive compression,
+ransomware-resilient backup isolation, and hash/metadata integrity verification.
+Accordingly, this study proposes a cloud backup system combining a logical air-gap
+with rule-based selection among five lossless algorithms (Gzip, Zstandard, Brotli,
+LZ4, Snappy) and anomaly detection based on SHA-256 hash, metadata, and file
+structure that separates ransomware from legitimate AES-256 encryption [10], [11].
+We hypothesize that entropy-aware adaptive selection trades a small, bounded loss in
+storage saving (single-digit percentage points relative to a slow high-ratio
+algorithm) for a much larger reduction in execution time (about an order of
+magnitude), while recovery time stays low and roughly linear in data volume
+regardless of attack type. This trade-off among storage saving, execution time, and
+recovery latency is the central claim evaluated in Section 4.
+
+2. RELATED WORK
+================================================================================
+Prior studies mostly address one aspect in isolation. Mazel et al. [21] and
+Jaranilla and Choi [22] evaluated lossless compression without a backup-security
+context; Shynu et al. [23] reduced cloud storage through secure deduplication but
+not ransomware recovery; and Novak et al. [17] proposed malware detection for backup
+systems without optimizing storage. Among ransomware detectors, classical ML
+achieves high accuracy with feature selection [19], deep models reach 96-99% on
+balanced datasets [18], and AES-NI monitoring can halt attacks after 10-15 files
+[20], yet they face outdated datasets and evasion such as FPE [27], fileless, and
+Living-off-the-Land attacks. This study does not compete on detection accuracy; it
+strengthens the mitigation/recovery layer, in line with backup-strategy work (3-2-1,
+immutable/WORM, air-gapped) [28] and structured incident response [29]. Its novelty
+is integrating air-gapped protection, adaptive multi-algorithm compression, and
+hash/metadata anomaly detection in one architecture, complementary to ML detectors:
+when detection fails, integrity checks and isolated recovery still guarantee
+availability.
+
+3. METHOD
+================================================================================
+This study uses a quantitative experimental design to evaluate a cloud backup system
+integrating multiple lossless compression algorithms [13], tested independently for
+storage efficiency, processing time, and resilience to simulated ransomware. The
+system adopts a hybrid air-gapped architecture combining offline local and cloud
+storage [12], [16], in an environment resembling real financial information systems
+[17].
+
+3.1 System architecture
+The architecture has three layers (Figure 1). The application layer manages upload,
+backup, and restore; each file gets a SHA-256 hash, metadata, and structure analysis
+forming an integrity baseline. The protection and compression layer first compresses
+with one of five algorithms and only then encrypts with AES-256 (symmetric, 256-bit
+key); this order is essential because encrypted data has high entropy and cannot be
+compressed effectively [6]. The storage and detection layer keeps the
+encrypted-compressed files in air-gapped storage, synchronizes them to cloud storage
+(Google Drive API or Amazon S3), and on detecting ransomware restores from the
+air-gapped copy by decryption and decompression.
+
+[FIGURE 1: Proposed system architecture integrating AES-256 encryption, multi-algorithm compression, and air-gapped backup for ransomware protection.] (draw/insert the diagram)
+
+
+3.2 Dataset and data acquisition
+The dataset is synthetically generated to resemble enterprise/financial backup
+structures adapted from PT Equnix; no real production data were used [16]. It was
+chosen because public ransomware datasets target malware classification rather than
+backup-recovery of victim documents, and synthetic data give full control for
+reproducible testing. Table 1 summarizes its 43 files. The size ranges describe the
+design space; the main experiments run on a representative subset of about 531 MB,
+while files up to 1 GB are used only in the recovery-time scalability test. The
+43-file set limits generalizability (see Conclusion).
+
+[TABLE 1] Characteristics of the dataset used in the experiments.
+No	Data Type	Format	Files	Size Range	Description
+1	Structured transaction data	CSV	9	500 KB - 1 GB	Structured text with repetitive patterns; sizes varied to analyze ratio and time.
+2	System log data	TXT/LOG	9	500 KB - 1 GB	Application logs/audit trails; common ransomware targets.
+3	Visual documents	JPG	14	154 - 249 KB	Binary already-compressed files; test lossless limits.
+4	Spreadsheet documents	XLSX	11	500 KB - 650 MB	Operational and financial reports.
+Total			43 files	
+
+
+3.3 Compression, backup, and attack simulation
+Compression uses a rule-based decision tree rather than machine learning, for low
+overhead and fast, predictable decisions suited to low-latency backup. Each file is
+assigned an algorithm priority order by type and size, with Gzip as the final
+fallback so every file is backed up: CSV/LOG/TXT up to 100 MB use Snappy, then LZ4,
+then Zstandard; larger text uses Zstandard, then Gzip; JPG uses Snappy, then LZ4,
+then Gzip; XLSX up to 250 MB uses LZ4, then Zstandard, and larger XLSX uses
+Zstandard, then Gzip; other types use Gzip. Five open-source algorithms are
+implemented in Python and applied identically to each file [21], [22], [23], [24],
+[13]. All five are evaluated for comparison, but the selector uses only a
+speed-oriented subset; Brotli serves as a high-ratio reference because its slow
+compression does not suit the low-latency path. Backup computes the SHA-256
+baseline, compresses, encrypts with AES-256, stages the result air-gapped, and
+mirrors it to the cloud. Recovery is triggered only by an anomaly (hash mismatch,
+metadata inconsistency, unauthorized encryption): data are retrieved from air-gapped
+storage, decrypted, decompressed, and validated against the baseline hash.
+Resilience was evaluated by simulating ransomware without real malware, based on
+three vulnerability patterns: CVE-2017-0144 (encrypt-and-hold), CVE-2021-36934
+(overwrite/corruption), and CVE-2018-8453 (metadata/header corruption). Detection
+combines SHA-256 verification, metadata analysis (size, modification time, type,
+extension), and air-gapped copy validation. Storage saving is the percentage size
+reduction after compression, the Recovery Time Objective (RTO) is the time from
+anomaly detection to full restoration, and detection reliability is the false
+positive rate (FPR) and false negative rate (FNR).
+
+3.4 Experimental setup and reproducibility
+The system is implemented in Python and evaluated on a local Windows 11 machine
+(development) and on AWS EC2 with Windows Server 2022 and Ubuntu 22.04 (primary
+measurement environment), as listed in Table 2. All reported compression,
+throughput, RTO, and repeated-trial figures come from controlled EC2 measurements.
+Cryptography uses PyCryptodome (AES-256) and hashlib (SHA-256). Compression settings
+are fixed and uniform: Gzip (level 6), Zstandard (level 3), Brotli (quality 11), LZ4
+(fast mode), and Snappy (default); the selector is deterministic, so no randomness
+enters the pipeline. Processing time is the wall-clock time around the compression
+call, throughput is dataset size divided by that time, CPU/RAM are sampled with
+psutil, and Shannon entropy is computed per byte over the full file. Each
+compression measurement on the full dataset (≈531 MB, 43 files) is repeated five
+times (mean and standard deviation). RTO is the wall-clock interval from anomaly
+detection to restoring and validating all 43 files. Dataset generation and the three
+attack patterns are scripted, so the whole backup-attack-recovery cycle can be
+regenerated end-to-end.
+
+[TABLE 2] Experimental setup across two test environments.
+Component	Local (Windows)	Cloud (AWS EC2)
+Operating System	Windows 11 (64-bit)	Windows Server 2022 & Ubuntu 22.04
+CPU	Intel Core i7-11800H (8-core)	t3.xlarge (4 vCPU) / t3.large (2 vCPU)
+RAM	16 GB	16 GB (Windows) / 8 GB (Linux)
+Language	Python 3.10	Python 3.11 / 3.10
+Compression	Gzip, Zstandard, Brotli, LZ4, Snappy	
+Cryptography	PyCryptodome (AES-256), hashlib (SHA-256)	
+Air-gapped media	External SSD / VHDX	Separate EBS volume (D: / /mnt/airgap)
+Cloud Storage	Google Drive API	Amazon S3
+
+
+4. RESULTS AND DISCUSSION
+================================================================================
+
+4.1 Compression performance and baseline comparison
+Table 3 reports the average storage saving by file type and, from five repeated runs
+on the full dataset (AWS EC2 Ubuntu 22.04), the mean±std time and throughput of each
+algorithm.
+
+[TABLE 3] Average storage saving (%) by file type, and time and throughput over 5 trials (43 files ≈531 MB).
+Algorithm	Log/TXT	CSV	XLSX	JPG	Time (s), mean±std	MB/s
+Gzip	88.5	79.9	1.1	0.1	17.427±0.062	30.5
+Brotli	89.5	81.1	0.0	0.0	10.468±0.237	50.7
+Zstandard	87.6	78.7	0.0	0.0	1.721±0.016	308.7
+LZ4	77.4	66.6	0.0	0.0	0.896±0.011	592.7
+Snappy	80.2	66.4	0.0	0.0	0.831±0.003	639.0
+
+Low-entropy text yields the highest savings (Log/TXT up to 89.5%, CSV up to 81.1%
+with Brotli; Gzip/Zstandard above 78%), while LZ4/Snappy give lower savings (66-80%)
+at far shorter times. JPG and XLSX (already compressed) approach 0%, confirming the
+lossless limit and validating file-type-based selection (Figure 2). This agrees with
+the Shannon entropy per file type (Table 4): CSV 4.573 and LOG 5.232 bits/byte
+(savings of 66.4% and 80.0%) versus XLSX 7.962 and JPG 7.940 bits/byte (savings ≈0).
+After an encrypt-and-hold attack all four types reach 8.000 bits/byte (ΔH of +3.453,
++2.777, +0.036, and +0.060), so entropy exposes encryption of text files but barely
+changes for already-high-entropy files, which is why we rely on hash/metadata
+integrity that detects any change. The very small std (Snappy 0.003 s, Zstandard
+0.016 s) shows stable performance; Snappy/LZ4 exceed 590 MB/s (≈20× Gzip's 30.5
+MB/s), Zstandard balances speed (308.7 MB/s) with a high ratio, and all algorithms
+are CPU-bound (near 100%) with RAM below 7 MB.
+
+[TABLE 4] Shannon entropy per file type: relation to storage saving, and change after a ransomware encryption attack.
+File Type	Entropy (bits/byte)	Saving (%)	After attack	ΔH
+CSV	4.573	66.4	8.000	+3.453
+LOG	5.232	80.0	8.000	+2.777
+XLSX	7.962	≈0	8.000	+0.036
+JPG	7.940	≈0	8.000	+0.060
+
+
+[FIGURE 2: Overall analysis results of the algorithms.] (insert the image)
+
+The adaptive strategy was compared with no compression, static Gzip, and static
+Zstandard on the full dataset (Table 5). Static Gzip achieves the highest saving
+(50.1%) but is slow (18.84 s; 28.2 MB/s). The adaptive strategy finishes in 0.87 s,
+≈21× faster than static Gzip and 2.2× faster than static Zstandard, while still
+saving 43.3%; trading 6.8 percentage points of saving for 611.8 vs 28.2 MB/s suits
+low-RTO, resource-constrained backup. The small difference in Gzip time between
+Table 3 (17.43 s) and Table 5 (18.84 s) reflects two protocols: a mean of five
+repeated runs with CPU/RAM profiling versus a single end-to-end comparison run.
+
+[TABLE 5] Comparison of the adaptive strategy against baselines (43 files, ≈531 MB).
+Strategy	Final Size (MB)	Saving (%)	Time (s)	Throughput (MB/s)
+No compression	531.2	0.00	-	-
+Static-Gzip	265.1	50.09	18.84	28.2
+Static-Zstandard	271.1	48.96	1.94	273.8
+Adaptive (proposed)	301.3	43.28	0.87	611.8
+
+
+4.2 Air-gapped backup, attack simulation, and recovery
+In the normal run, the system connected to cloud storage through token/role-based
+authentication (OAuth 2.0 for Google Drive; IAM role for S3), stored each file's
+SHA-256 hash and metadata as a JSON baseline, and flagged an anomaly only if either
+deviated; all files were verified as safe (detected_ransom_files: []) and AES-256
+encryption ran only after successful validation. The logical air-gap is a separate
+medium (external SSD/VHDX) mounted only during a backup or restore session, with
+backups organized by algorithm and a JSON file of SHA-256 values. This is weaker
+than a fully offline physical air-gap, but short mount durations, automatic
+disconnection, and restricted sessions mitigate the risk at low cost, and transfers
+are logged automatically with a dashboard of validation and restore status.
+Three damage types were applied to finance_log_500KB.log (500 KB). Encrypt-and-hold
+(CVE-2017-0144) fully changed the file (667 KB, unreadable); metadata/header
+corruption (CVE-2018-8453) overwrote the header with random characters (501 KB)
+while the lower part stayed readable; and overwrite-and-corrupt (CVE-2021-36934)
+replaced partial content with random characters (501 KB), making recovery from the
+primary copy impossible, hence the need for isolated backups. All attacked files
+produced SHA-256 hashes differing from their baselines, so hash checking detects
+content change even for partial damage. On a checksum mismatch the system marks the
+file as failed and restores all files from a dedicated isolated medium (Disk G:),
+reporting restore_mode={mode: "airgap", reason: "ransomware_detected", scope: "all"}
+with 43 files restored, 43 OK, and 0 errors. Recovered files are decrypted,
+decompressed, and validated by comparing SHA-256 checksums before and after
+recovery.
+Recovery time on AWS EC2 for a dataset of about 490 MB was 4.3-5.3 s for all attack
+types (Table 6), and Windows Server and Ubuntu gave practically identical
+compression savings (e.g., Log/TXT with Brotli 89.6% vs 89.5%, CSV 81.1% vs 81.1%)
+and perfect detection and recovery (43/43), so only RTO differs slightly due to
+hardware. Scalability was measured from 50 MB to 1 GB: recovery time rose
+approximately linearly from 0.344 s at 51.2 MB, through 1.797 s at 250.9 MB and
+4.020 s at 500.5 MB, to 7.731 s at 1001.0 MB (backup time 0.187-5.927 s), a fitted
+rate of ≈0.0073 s/MB (std 0.0005), so RTO can be projected proportionally for larger
+volumes.
+
+[TABLE 6] Measured recovery time (RTO, seconds) by attack type and platform; 43/43 files recovered in every case.
+Attack Type	Windows Server 2022	Ubuntu 22.04
+Encrypt-and-Hold	5.50	4.34
+Metadata Corruption	5.20	5.21
+Overwrite-and-Corrupt	5.32	5.34
+
+
+4.3 Detection accuracy and security analysis
+FPR and FNR were measured by comparing legitimate AES-256 backup encryption with
+simulated ransomware that modifies content and metadata. In the normal AES-256
+scenario 0 of 43 files were flagged (true negative), and in each of the three attack
+scenarios 43 of 43 files were detected and automatically restored from air-gapped
+backup (true positives), giving FPR = 0% and FNR = 0% (Table 7). These values follow
+logically from hash-integrity detection in a controlled environment and are not a
+claim of perfect real-world detection: any modification changes the SHA-256 hash,
+and legitimate encryption is never flagged because its baseline is recorded
+beforehand. Integrity checks detect that a file changed, not process behavior, so
+they remain vulnerable to evasion (FPE, fileless, Living-off-the-Land) not
+represented in our dataset. The figures validate the mitigation/recovery stage, not
+general detection accuracy. Unlike a physical air-gap, the logical air-gap leaves a
+window of vulnerability while mounted: other host processes can reach the volume,
+and memory-resident ransomware could wait for a mount event. We recommend strict IAM
+access control for mounting and writing, read-only mount during recovery,
+immutable/WORM storage (e.g., object lock), and minimal mount duration, pointing
+toward zero-trust backup in future work.
+
+[TABLE 7] Detection and recovery accuracy evaluation.
+Scenario	Total Files	Detected as Ransomware	Auto Air-Gapped Restore	Actual Status	Result
+Normal AES-256 backup encryption	43	0	No	Safe	True Negative
+Encrypt and Hold attack	43	43	Yes	Ransomware	True Positive
+Metadata/Header Corruption	43	43	Yes	Ransomware	True Positive
+Overwrite and Corrupt	43	43	Yes	Ransomware	True Positive
+
+
+5. CONCLUSION
+================================================================================
+A cloud backup system combining a logical air-gap with multi-algorithm lossless
+compression was developed to improve ransomware resilience and storage efficiency.
+Brotli/Zstandard achieved the highest ratios on low-entropy text (up to 89.5% for
+logs and 81.1% for CSV), Snappy/LZ4 were fastest, and already-compressed JPG/XLSX
+saved near zero. The adaptive strategy was about 21× faster than static Gzip while
+saving 43.3%. In controlled simulations of three CVE-based attack patterns on 43
+synthetic files, the system recovered all files (100%) from air-gapped storage with
+0% FPR and FNR on legitimate AES-256 operations. Limitations are the small synthetic
+dataset, simulation without real ransomware, and hash/metadata-based detection that
+does not handle sophisticated evasion. Future work includes machine-learning-based
+selection (e.g., Random Forest), real ransomware in a safe sandbox, immutable/WORM
+storage with zero-trust backup, stronger key management, enterprise-scale
+evaluation, and comparison with incremental backup and deduplication.
+
+ACKNOWLEDGEMENTS
+================================================================================
+The authors thank Politeknik Elektronika Negeri Surabaya for the research facilities
+and PT Equnix Business Solution for the collaboration and insight into enterprise
+backup practices that informed the design of the synthetic dataset.
+FUNDING INFORMATION
+================================================================================
+This research was funded by the Ministry of Higher Education, Science, and
+Technology of the Republic of Indonesia (Kementerian Pendidikan Tinggi, Sains, dan
+Teknologi Republik Indonesia) in 2026.
+AUTHOR CONTRIBUTIONS STATEMENT
+================================================================================
+This study employs the Contributor Roles Taxonomy (CRediT) to acknowledge individual
+author contributions, mitigate authorship conflicts, and enhance collaboration.
+(Use the CRediT matrix table from the IJECE template. Checkmarks per author:)
+Name of Author	C	M	So	Va	Fo	I	R	D	O	E	Vi	Su	P	Fu
+Hero Yudo Martono	v	v	v	v	v	v		v	v	v		v	v	v
+Nafisah Rahmadani H.		v	v		v	v	v	v	v		v			
+Iwan Syarif	v	v		v						v		v		
+Ferry Astika Saputra	v	v		v						v		v		
+Legend: C = Conceptualization, M = Methodology, So = Software, Va = Validation,
+Fo = Formal analysis, I = Investigation, R = Resources, D = Data Curation,
+O = Writing - Original Draft, E = Writing - Review & Editing, Vi = Visualization,
+Su = Supervision, P = Project administration, Fu = Funding acquisition.
+CONFLICT OF INTEREST STATEMENT
+================================================================================
+The authors declare that there is no conflict of interest regarding the publication
+of this paper.
+DATA AVAILABILITY
+================================================================================
+Datasets used in this study were synthetically generated based on operational data
+characteristics and backup structures adapted from PT Equnix Business Solution
+environments. No real financial or confidential production data were used in this
+study.
+REFERENCES (IEEE style)
+================================================================================
+[1] A. A. Majmuah, "Survey on technique to prevent ransomware attack," Bulletin of
+    Informatics and Data Science, vol. 1, no. 2, 2021.
+[2] K. Begovic, A. Al-Ali, and Q. Malluhi, "Cryptographic ransomware encryption
+    detection: survey," Computers & Security, vol. 132, art. 103349, 2023, doi:
+    10.1016/j.cose.2023.103349.
+[3] G. Lu, Y. Liu, Y. Chen, C. Zhang, Y. Gao, and G. Zhong, "A comprehensive
+    detection approach of WannaCry: principles, rules and experiments," in Proc. Int.
+    Conf. Cyber-Enabled Distributed Computing and Knowledge Discovery (CyberC), 2020,
+    pp. 41-49.
+[4] I. Athauda and H. Herath, "Windows elevation of privilege serious SAM
+    vulnerability (CVE-2021-36934)," Journal of Cybersecurity and Digital Forensics,
+    2022.
+[5] H. Oz, A. Aris, A. Levi, and A. S. Uluagac, "A survey on ransomware: evolution,
+    taxonomy, and defense solutions," ACM Computing Surveys, vol. 54, no. 11s, art.
+    238, 2022, doi: 10.1145/3514229.
+[6] Z. A. Syed and T. R. Soomro, "Compression algorithms: Brotli, Gzip and Zopfli
+    perspective," International Journal of Computer Science and Network Security, 2021.
+[7] F. A. Abdulazeez, I. T. Ahmed, and B. T. Hammad, "Performance comparison of
+    compression algorithms for large-scale log systems," Journal of Computer &
+    Electrical Engineering Sciences, 2024.
+[8] M. Sahu and J. Panda, "Performance evaluation of efficient hybrid compression
+    methods for Devanagari-encoded Hindi text using lossless algorithms," arXiv
+    preprint arXiv:2504.20747, 2025, doi: 10.48550/arXiv.2504.20747.
+[9] H. Zhang et al., "Optimized Snappy compression with enhanced encoding
+    strategies," Electronics, 2024.
+[10] Sophos, "The state of ransomware in financial services 2024," Sophos Ltd., 2024.
+    [Online]. Available: https://www.sophos.com
+[11] R. Pal, M. Shaikh, J. Sagvekar, and P. Tiwari, "Data resilience: secure
+    emergency backup on cloud," International Journal of Advanced Research in Science,
+    Communication and Technology, vol. 4, no. 7, 2024.
+[12] NIST, "Security guidelines for storage infrastructure (SP 800-209)," National
+    Institute of Standards and Technology, 2024. [Online]. Available:
+    https://nvlpubs.nist.gov
+[13] A. Nasif, Z. A. Othman, and N. S. Sani, "The deep learning solutions on lossless
+    compression methods for alleviating data load on IoT nodes in smart cities,"
+    Sensors, vol. 21, no. 12, p. 4223, 2021.
+[14] T. McIntosh, T. Susnjak, T. Liu, D. Xu, P. Watters, D. Liu, Y. Hao, A. Ng, and
+    M. Halgamuge, "Ransomware reloaded: re-examining its trend, research and
+    mitigation in the era of data exfiltration," ACM Computing Surveys, vol. 57, no.
+    1, art. 18, pp. 1-40, 2024, doi: 10.1145/3691340.
+[15] C. Beaman, A. Barkworth, T. D. Akande, S. Hakak, and M. K. Khan, "Ransomware:
+    recent advances, analysis, challenges and future research directions," Computers &
+    Security, vol. 111, p. 102490, 2021, doi: 10.1016/j.cose.2021.102490.
+[16] M. Dawood et al., "Cyberattacks and security of cloud computing: a complete
+    guideline," Symmetry, vol. 15, no. 11, p. 1981, 2023.
+[17] P. Novak et al., "Multistage malware detection method for backup systems,"
+    Technologies, vol. 12, no. 2, p. 23, 2024.
+[18] Kritika, "A comprehensive literature review on ransomware detection using deep
+    learning," Cyber Security and Applications, vol. 3, p. 100078, 2025, doi:
+    10.1016/j.csa.2024.100078.
+[19] N. Ebrahimi Majd and T. Mazumdar, "Ransomware classification using machine
+    learning," in Proc. 32nd Int. Conf. Advanced Information Networking and
+    Applications (AINA), IEEE, 2023.
+[20] S. Enomoto, H. Kuzuno, H. Yamada, Y. Shiraishi, and M. Morii, "Early mitigation
+    of CPU-optimized ransomware using monitoring encryption instructions,"
+    International Journal of Information Security, vol. 23, pp. 3393-3413, 2024, doi:
+    10.1007/s10207-024-00892-2.
+[21] K. Mazel, A. P. Maharani, C. Averill, and R. Patel, "Comparative study of data
+    compression algorithms: Zstandard, zlib and LZ4," in Proc. Int. Conf. on Computing
+    and Informatics, Lecture Notes in Networks and Systems, Springer, 2024, doi:
+    10.1007/978-3-031-72284-4_24.
+[22] C. Jaranilla and J. Choi, "Requirements and trade-offs of compression techniques
+    in key-value stores: a survey," Electronics, vol. 12, no. 20, art. 4280, 2023,
+    doi: 10.3390/electronics12204280.
+[23] P. G. Shynu, R. K. Nadesh, V. G. Menon, P. Venu, M. Abbasi, and M. R. Khosravi,
+    "A secure data deduplication system for integrated cloud-edge networks," Journal
+    of Cloud Computing, vol. 9, art. 61, 2020, doi: 10.1186/s13677-020-00214-6.
+[24] K. R. Vaidya, D. Kannur Munirathnam, and P. Seeling, "Lossless compression for
+    the model context protocol: energy consumption, latency, and bandwidth
+    trade-offs," Sensors, vol. 26, no. 14, art. 4582, 2026, doi: 10.3390/s26144582.
+[25] G. Nagar, "The evolution of ransomware: tactics, techniques, and mitigation
+    strategies," SSRN Electronic Journal, 2024, doi: 10.2139/ssrn.4881213.
+[26] A. Kapoor, A. Gupta, R. Gupta, S. Tanwar, G. Sharma, and I. E. Davidson,
+    "Ransomware detection, avoidance, and mitigation scheme: a review and future
+    directions," Sustainability, vol. 14, no. 1, p. 8, 2022, doi: 10.3390/su14010008.
+[27] J. Lee, J. Kim, H. Jeong, and K. Lee, "A machine learning-based ransomware
+    detection method for attackers' neutralization techniques using format-preserving
+    encryption," Sensors, vol. 25, no. 8, p. 2406, 2025, doi: 10.3390/s25082406.
+[28] J. Thomas and G. Galligher, "Improving backup system evaluations in information
+    security risk assessments to combat ransomware," Computer and Information Science,
+    vol. 11, no. 1, pp. 25-38, 2018, doi: 10.5539/cis.v11n1p25.
+[29] B. Bahl and R. Endicott, "Know thy ransomware response: a detailed framework for
+    devising effective ransomware response strategies," Digital Threats: Research and
+    Practice, vol. 4, no. 4, pp. 1-19, 2020, doi: 10.1145/3560022.
+[30] P. Yan and T. T. Khoei, "Securing the Internet of Things: a comprehensive review
+    of ransomware attacks, detection, countermeasures, and future prospects," Franklin
+    Open, vol. 11, art. 102056, 2025, doi: 10.1016/j.fraope.2025.102056.
+
+NOTE: all in-text citation markers [n] above and the reference list below are now
+in final sequential numbering [1]-[30]. No further renumbering is needed.
+
+BIOGRAPHIES OF AUTHORS  (exempt from APC page charge)
+================================================================================
+[Insert the 3x4 photo at left of each biography, and the ORCID/Scopus/WoS/Scholar
+icons with links at the end.]
+
+Hero Yudo Martono received his bachelor's degree from Institut Teknologi Sepuluh
+Nopember and his master's degree in Informatics Engineering from Institut Teknologi
+Bandung, Indonesia. He is a lecturer at Politeknik Elektronika Negeri Surabaya
+(PENS). His research interests are cybersecurity, artificial intelligence, and cloud
+computing. Email: hero@pens.ac.id.
+ORCID: 0009-0007-1309-4746
+
+Nafisah Rahmadani Harahap is pursuing the D4 degree in Informatics Engineering at
+PENS, Indonesia, and works as an ERP Project Manager. Her research interests are
+cybersecurity, information systems, and cloud computing. Email:
+nafisah@it.student.pens.ac.id.
+
+Iwan Syarif is a Professor in Informatics Engineering at PENS, Indonesia, and
+received his Ph.D. from the University of Southampton, United Kingdom. His research
+interests are cybersecurity, machine learning, and anomaly detection. Email:
+iwanarif@pens.ac.id.
+ORCID: 0000-0002-3132-0934
+
+Ferry Astika Saputra received his Ph.D. from Universitas Indonesia and is a lecturer
+at PENS, Indonesia, leading the Cyber Security Research Group. His research focuses
+on network intrusion detection and vulnerability management. Email:
+ferryas@pens.ac.id.
+ORCID: 0000-0003-0550-1608

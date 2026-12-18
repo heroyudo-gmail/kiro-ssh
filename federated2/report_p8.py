@@ -1,4 +1,4 @@
-"""Recompute Paper 8 descriptive results from saved CSVs only. No notebook execution."""
+"""Recompute Paper 9 descriptive results from saved CSVs only. No notebook execution."""
 import csv
 from pathlib import Path
 

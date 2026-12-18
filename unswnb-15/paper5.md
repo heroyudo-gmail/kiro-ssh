@@ -179,7 +179,7 @@ Di panel eksternal, serangan mencakup 88,6% observasi. AP sebesar 0,944 pada XGB
 | 18→17 | fwd iat max | 0.104 | 0.177 | 0.159 | 0.280 | 0.203 | 0.085 |
 | 18→17 | init_win_bytes_backward | 0.099 | 0.158 | 0.445 | 0.265 | 0.099 | 0.081 |
 
-![Kepentingan sumber dan pergeseran fitur pada dua arah transfer](figure-p4/p4_shift_day.png)
+![Kepentingan sumber dan pergeseran fitur pada dua arah transfer](figure-p5/p4_shift_day.png)
 
 *Gambar 1. Setiap titik mewakili satu fitur. Sumbu horizontal memakai ln(1 + W) untuk mengurangi pengaruh nilai ekstrem. Warna menunjukkan jarak distribusi atribusi. Titik yang berimpit dapat mewakili beberapa fitur.*
 
@@ -250,7 +250,7 @@ Penghapusan lima fitur SHAP teratas meningkatkan rerata MCC dari 0,057 ke 0,128 
 | 18→17 | RF | 2500 | -0.099 ± 0.051 | 0.706 ± 0.003 | 0.708 ± 0.005 | 0.705 ± 0.006 |
 | 18→17 | RF | 5000 | -0.099 ± 0.051 | 0.708 ± 0.002 | 0.709 ± 0.002 | 0.700 ± 0.022 |
 
-![Kurva MCC untuk empat strategi adaptasi dan acuan B0](figure-p4/p4_budget_day.png)
+![Kurva MCC untuk empat strategi adaptasi dan acuan B0](figure-p5/p4_budget_day.png)
 
 *Gambar 2. Rerata MCC per anggaran. Jarak antartitik menunjukkan urutan anggaran. Garis putus-putus menunjukkan B0.*
 
@@ -336,10 +336,10 @@ Pada panel 2017 ke 2018, XGB mempertahankan kemampuan pemeringkatan tinggi tetap
 
 Eksperimen lokal menggunakan Python 3.14.0, NumPy 2.5.1, pandas 3.0.3, SciPy 1.18.0, scikit-learn 1.9.0, XGBoost 3.3.0 dan Matplotlib 3.11.0. TreeSHAP dijalankan melalui XGBoost. [Petunjuk replikasi](notebook_xai/README.md) menjelaskan urutan skrip serta lokasi data.
 
-- [Berkas sumber](out_p4/files.csv), [skema](out_p4/schema.json) dan [audit panel](out_p4/audit.csv).
-- [Metrik dan matriks kebingungan per seed](out_p4/metrics.csv), [ablasi](out_p4/ablation.csv) dan [kontras berpasangan](out_p4/paired.csv).
-- [Pergeseran dan kepentingan 76 fitur](out_p4/features.csv), [ringkasan per seed](out_p4/other.csv) dan [stabilitas per pasangan](out_p4/stability.csv).
-- [Atribusi kelompok](out_p4/attr.csv) dan [nilai fitur serta atribusi lokal](out_p4/local.csv).
+- [Berkas sumber](out_p5/files.csv), [skema](out_p5/schema.json) dan [audit panel](out_p5/audit.csv).
+- [Metrik dan matriks kebingungan per seed](out_p5/metrics.csv), [ablasi](out_p5/ablation.csv) dan [kontras berpasangan](out_p5/paired.csv).
+- [Pergeseran dan kepentingan 76 fitur](out_p5/features.csv), [ringkasan per seed](out_p5/other.csv) dan [stabilitas per pasangan](out_p5/stability.csv).
+- [Atribusi kelompok](out_p5/attr.csv) dan [nilai fitur serta atribusi lokal](out_p5/local.csv).
 
 ## Ucapan Terima Kasih
 

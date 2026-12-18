@@ -1,14 +1,14 @@
 .env
-!figure11/l11_12_reliability.png
+!figure12/l11_12_reliability.png
 local_runtime/
-notebook11/out_l11_10/
-notebook11/out_l11_11/
-notebook11/out_l11_12/
+notebook12/out_l11_10/
+notebook12/out_l11_11/
+notebook12/out_l11_12/
 *.csv.gz
 *.jsonl
 *.joblib
 l11_01_xgb_seed42.json
-notebook11/out_l11_06/
+notebook12/out_l11_06/
 
 # artefak komputasi besar (simpan di S3), paket zip, dan folder build
 *.npy

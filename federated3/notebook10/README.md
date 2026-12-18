@@ -1,85 +1,51 @@
-# Replikasi Paper 10
+# Analisis lokal keandalan prediksi federatif
 
-## Revisi akhir E20–E25
+Buka [paper10.ipynb](paper10.ipynb) dari direktori ini. Mode awal membaca [lampiran](hasil.md) dan tiga grafik. Untuk melatih ulang jalankan dari terminal atau aktifkan RUN_ALL pada notebook. Pilih satu cara agar berkas tidak ditulis oleh dua proses. Proses penuh akan memperbarui artefak di out_p10 dan figure-p10. Naskah tidak ditimpa.
 
-Lihat [hasil tambahan](akhir.md), [audit AIT](ait.md) dan [lampiran pendahuluan](pendahuluan.md). Untuk replikasi dari nol, urutan tahap pada notebook adalah RUN_ALL, RUN_REVISION, RUN_FOLLOWUP lalu RUN_FINAL. RUN_AIT dapat diaktifkan terpisah untuk E20. Unduh ait_ads.zip dan labels.csv dari [Zenodo AIT-ADS](https://zenodo.org/records/8263181) ke ../out_p10/ sebelum menjalankan E20. Skrip memeriksa MD5 kedua berkas dan membaca JSON langsung dari arsip. Keluaran log per sensor tetap lokal.
+## Data masukan
 
-```powershell
-python -B ait20.py
-python -B phase20.py
-python -B context.py
-python -B stats22.py
-python -B accuracy23.py
-python -B profile24.py
-python -B report25.py
-```
+Direktori relatif ../../federated2/notebooks/p8_cache/ harus berisi pasangan NPZ train dan test untuk cic2017, cic2018, cic2019. Setiap berkas berisi X dengan 76 fitur, y biner, dan feats dengan nama kolom. Unduhan dataset mentah saja belum memuat konversi panel ini. Samakan SHA-256 dengan sumber.sha256 sebelum membandingkan angka. Tidak ada pengiriman data ke layanan eksternal.
 
-context.py kini menghasilkan 1.260 baris. final10.py tetap menyajikan subset studi awal untuk S2 dan S6. report25.py memeriksa konsistensi dengan ablation.csv dari tahap sebelumnya. Pengukuran peak_wset pada profile24.py memerlukan Windows. Pengukuran ulang dapat berbeda karena beban mesin. Angka waktu di naskah mengacu pada pengukuran awal dengan 30 pengulangan.
+## Langkah
 
-## E12–E19
-
-Lihat [hasil lanjutan](lanjutan.md). Notebook memakai RUN_FOLLOWUP untuk tahap ini. Jika mulai dari nol, jalankan dulu studi awal dan revisi faktorial agar detector.joblib dan external.pkl tersedia. Jangan aktifkan pemrosesan untuk sekadar membaca hasil.
-
-Masukan tambahan adalah DrDoS_NTP.csv, UDPLag.csv dan Syn.csv di ../../CICDDoS2019/data/CIC-DDoS2019-Dataset/01-12/. Periksa [checksum pengembangan](dev2019.sha256) dan [tujuh berkas uji](panel2019.csv). Penanda direktori digunakan sebagai identitas hari pengumpulan. Karena data 03-11 telah dianalisis sebelumnya, studi ini dilaporkan retrospektif.
+Gunakan Python 3.14.0 dan pustaka dalam requirements.txt. Jalankan berurutan dan hentikan bila suatu langkah gagal. Jangan menonaktifkan assert.
 
 ```powershell
-$env:OMP_NUM_THREADS='1'
-python -B panels12.py dev
-python -B panels12.py test
-python -B detect12.py
-python -B triage12.py
-python -B ablation.py
-python -B feedback.py
-python -B context.py
-python -B benchmark.py
-python -B final10.py
-```
-
-panels12.py memeriksa urutan waktu dan label terhadap sampel awal. detect12.py memisahkan data pengembangan berdasarkan waktu. triage12.py mengevaluasi panel dan dua berkas utuh. ablation.py menghitung batas Pareto, interval dan koreksi Holm. feedback.py membandingkan label acak dan label dari daftar pemeriksaan P8. context.py memakai seed pelatihan terpisah. benchmark.py mengukur waktu dan memori terlacak, yang bergantung pada perangkat. final10.py memeriksa konsistensi P20 lintas modul dan menulis lampiran serta grafik. Hasil E15 multisensor nyata belum tersedia. Tidak ada proses yang membuat sumber daya AWS.
-
-## Revisi faktorial dan validasi transfer
-
-Untuk membaca hasil, buka [lampiran](revisi.md). Kode perluasan dijalankan dengan RUN_REVISION pada notebook. Langkah ini terpisah dari RUN_ALL yang menjalankan studi awal. Replikasi dari awal memerlukan keduanya. Gunakan berkas model lokal hasil detector.py dan tujuh CSV di ../../CICDDoS2019/data/CIC-DDoS2019-Dataset/03-11/. Cocokkan ukuran dan checksum external_manifest.csv yang dihasilkan di out_p10 dengan [manifest acuan](panel2019.csv).
-
-```powershell
-$env:OMP_NUM_THREADS='1'
-python -B external.py
-python -B ranking.py
-python -B factor.py
-python -B revision.py
-```
-
-external.py memilih panel tanpa memakai label. ranking.py mengevaluasi panel dengan konfigurasi dalam [protokol](protocol.md). factor.py menghasilkan simulasi multisumber dan kontrol. revision.py memeriksa konsistensi kontras dan batas oracle, menulis revisi.md serta membuat faktorial.png. Pemeriksaan hitungan tetap berlaku untuk panel dengan checksum yang tercatat.
-
-Kolom precision menghitung temuan unik tepat waktu per tinjauan selesai. Kolom top5 adalah Precision@5 kandidat baru, yaitu jumlah episode positif berbeda yang diwakili lima bukti utama teratas dibagi lima pada setiap putaran berisi kandidat. Posisi kosong tidak mendapat kredit. NDCG mengabaikan putaran tanpa kandidat positif. Kedua kolom ini mengukur kualitas peringkat awal sebelum kelayakan anggaran dan antrean lama dipertimbangkan. Angka P13 hanya dipakai untuk batas cakupan.
-
-## Eksperimen awal
-
-Buka paper10.ipynb dengan direktori kerja notebook10. Mode bawaan membaca tabel dan gambar. Aktifkan RUN_ALL hanya untuk regenerasi dari CSV asli. Seluruh proses dijalankan di CPU dan dapat memerlukan beberapa menit. Gunakan lingkungan Python 3.14 dengan dependensi pada requirements.txt.
-
-## Masukan
-
-Empat berkas CSE-CIC-IDS2018 di ../../CICDDoS2018/data/ untuk tanggal 14, 15, 16 dan 20 Februari. Berkas 20 Februari mengikuti ejaan asli Thesday. File masukan lain di direktori tersebut hanya diaudit untuk keberadaan kolom. Bandingkan digest dengan sumber.sha256. Jangan memuat pickle atau joblib dari pihak luar. File antara mengandung informasi aliran yang dipseudonimkan, bukan data anonim.
-
-## Urutan terminal
-
-Jalankan dari folder ini. Hentikan jika salah satu perintah gagal. Gunakan direktori keluaran terpisah saat mempertahankan hasil lama.
-
-```powershell
-$env:OMP_NUM_THREADS='1'
-python -B audit.py
-python -B detector.py
-python -B score.py
-python -B real.py
-python -B stress.py
-python -B extra.py
-python -B synthetic.py
-python -B check.py
+python -m pip install -r requirements.txt
+python -B prepare.py
+python -B models.py
+python -B experiment.py
+python -B forecast.py
+python -B verify.py
 python -B report.py
 ```
 
-audit.py menyimpan potongan lokal di ../out_p10/ dan daftar kelengkapan skema. detector.py melatih detektor dan memilih ambang dari hari validasi. score.py menyimpan seluruh serangan dan aliran normal berskor minimal 0,5 untuk pemutaran ulang. traffic.csv merangkum semua aliran. real.py menghasilkan real.csv dan trace.csv. stress.py memeriksa kapasitas tambahan. extra.py menjalankan P7 yang dirumuskan setelah hasil awal diketahui.
+Uji terbatas dapat dijalankan dengan `python -B experiment.py --pilot` setelah persiapan data. Untuk melanjutkan pelatihan yang terputus gunakan `python -B experiment.py --resume` hanya jika data, kode dan konfigurasi tidak berubah. Versi ini melewati folder yang sudah memiliki performance.csv.
 
-synthetic.py dan check.py memakai queue10.py untuk simulasi, pengujian kontrol homogen dan verifikasi urutan waktu. report.py menulis hasil.md serta dua grafik di ../figure-p10/. Pemeriksaan jumlah pada report.py khusus edisi data penelitian ini. Naskah tidak ditimpa secara otomatis.
+## Hasil
 
-ID kandidat dan bukti utama pada jejak adalah indeks berbasis nol dalam urutan peringatan setelah ambang dan pengurutan menurut waktu tersedia. Nilai eid nol berarti bukti utama berlabel normal. Interval bootstrap hanya mengukur variasi antar-seed simulasi. Rekaman uji tidak memiliki label insiden independen atau inventaris aset.
+- prepare.py mencatat berkas masukan, hash, manifest ID, audit duplikasi dan panel per klien. Kolom seen, other_client dan conflict saling tumpang tindih. Hasil dibangun ulang dari enam berkas CIC, tanpa menggunakan bobot lama.
+- models.py mengimplementasikan MLP, satu epoch Adam serta Integrated Gradients pada logit. Pemeriksaan aditivitas menggunakan masukan acuan nol untuk jaringan tanpa bias awal. Pada jaringan terlatih galat integrasi dilaporkan dalam ig.csv.
+- experiment.py membangun lima urutan 20 fase. Kode S2K1, S2K2 dan S2K3 menunjukkan klien yang mengalami perubahan. Berkas phase_t.npz memakai kunci klien_model_indeks. Bobot bersama M0, M2, M4 disimpan sekali dengan awalan 1. predictions.npz memakai klien_faseEvaluasi_model. Indeks 5 menunjukkan M2 versi satu langkah lebih lama. Hasil tahap 20 disimpan tetapi tidak memiliki evaluasi berikutnya.
+- forecast.py membentuk prakiraan untuk fase 11–20. File source_records.csv berisi informasi yang tersedia saat prakiraan, tanpa target aktual. Gunakan kombinasi sc, seed, c, t sebagai kunci, dan forecast.csv untuk evaluasi retrospektif. Skor B0–B5 adalah prakiraan Brier, bukan probabilitas kebenaran satu peringatan.
+- verify.py memeriksa seluruh ID, Brier, FP dan FN. Bobot versi 1, 10, 19 diuji ulang, begitu juga acuan model beku dan pengaruh label yang belum tersedia pada titik 10, 15, 19.
+- report.py menyusun hasil.md dan tiga grafik. Timing bergantung perangkat. CSV serta bobot berada di ../out_p10/ yang tidak disertakan dalam Git.
+
+## Perluasan eksperimen
+
+Setelah tahap utama, jalankan urutan berikut dari notebook10. Notebook menyediakan sakelar RUN_EXTENSION secara terpisah. Untuk replikasi bersih gunakan direktori keluaran baru tanpa artefak sebelumnya. extend.py dan days.py melewati hasil yang sudah tersedia. Jangan menggunakan ulang hasil jika sumber atau kode berubah.
+
+```powershell
+python -B metadata.py
+python -B extend.py
+python -B days.py
+python -B analysis10.py
+python -B timing.py
+python -B appendix.py
+```
+
+metadata.py membutuhkan sepuluh CSV harian *TrafficForML*.csv pada ../../CICDDoS2018/data/. Periksa nama kolom dan tanggal sebelum menggunakan edisi lain. extend.py memproses bobot awal dan melatih S5. days.py merekonstruksi S3 dan S4 dan menjalankan lima seed masing-masing. analysis10.py membuat new_predictions.csv, new_summary.csv, ig2.csv dan review2.csv. timing.py mengukur ekstraksi sinyal pada CPU lokal. appendix.py menguji kembali angka utama B3 dan B4 dan menyusun [lampiran tambahan](tambahan.md). Verifikasi bobot oleh verify.py berlaku untuk lima urutan awal.
+
+## Batas penggunaan
+
+Lima urutan awal menyimulasikan prevalensi. S3 menggunakan hari pengamatan hanya pada K2. S4 dan S5 menyimulasikan perubahan keluarga dan ukuran paket pada K2. Panel acuan berisi 256 kasus per klien. Interpretasi kejadian penurunan memakai kenaikan Brier pada kumpulan aliran yang sama. Angka peninjauan mengukur pemilihan klien tanpa pengukuran perbaikan setelah intervensi.

@@ -5,7 +5,7 @@ Dokumen ini menetapkan kriteria keberhasilan SEBELUM melihat hasil, supaya klaim
 
 ## 1. Ide singkat
 
-SFM di `unswnb-15/paper1-jictra.tex` dijalankan terpusat: satu mesin melihat data dua dataset, memetakan fitur,
+SFM di `unswnb-15/paper2-jictra.tex` dijalankan terpusat: satu mesin melihat data dua dataset, memetakan fitur,
 lalu menyisakan irisan 9 fitur. Pada FL data tidak boleh dikumpulkan, dan klien berbeda dalam jumlah fitur.
 FSFM = pemetaan fitur semantik yang dijalankan terdistribusi, dengan **pemetaan bertingkat (tiered)**:
 
@@ -84,5 +84,5 @@ Pembacaan:
 
 ## 8. Pengaruh ke paper6
 
-`paper6-federated.tex` saat ini sengaja TIDAK mengklaim SFM. Penulisan ulang menunggu hasil jG_00 dan jG_01. Bila H1 dan H2 lolos,
+`paper7.tex` saat ini sengaja TIDAK mengklaim SFM. Penulisan ulang menunggu hasil jG_00 dan jG_01. Bila H1 dan H2 lolos,
 judul, abstrak, dan kontribusi berubah; sitasi paper SFM harus mencantumkan statusnya apa adanya.

@@ -89,7 +89,7 @@ Identitas aset dan pihak yang berkomunikasi dapat dipseudonimkan secara konsiste
 
 ### 3.2 Audit awal dan batas pemakaian data
 
-Berkas lokal `out_p9/source_records.csv` memuat skenario, seed, klien, fase, prakiraan B0–B5, batas label terakhir, dan masa berlaku. Setiap baris merangkum kualitas prediksi pada panel. Berkas tersebut tidak memuat identitas insiden, aset, atau waktu kedatangan peringatan individual. Prakiraan Brier tidak dapat ditafsirkan sebagai probabilitas bahwa suatu peringatan benar.
+Berkas lokal `out_p10/source_records.csv` memuat skenario, seed, klien, fase, prakiraan B0–B5, batas label terakhir, dan masa berlaku. Setiap baris merangkum kualitas prediksi pada panel. Berkas tersebut tidak memuat identitas insiden, aset, atau waktu kedatangan peringatan individual. Prakiraan Brier tidak dapat ditafsirkan sebagai probabilitas bahwa suatu peringatan benar.
 
 Dari sepuluh CSV harian CSE-CIC-IDS2018 lokal, hanya berkas 20 Februari yang memiliki alamat asal dan tujuan. Identitas ini diubah menjadi hash lokal. Semua aliran serangan pada hari tersebut memiliki satu label keluarga, satu alamat tujuan dan sepuluh alamat asal. Alamat asal tidak membuktikan identitas pelaku atau sensor. Karena tidak tersedia inventaris aset dan mutu beberapa sensor, P4–P6 diuji hanya dalam simulasi. Kami tidak memetakan nomor fase dari berkas prakiraan terdahulu ke waktu rekaman ini.
 
@@ -201,7 +201,7 @@ Kontras utama perluasan menggunakan S2, A1, C5, K=5 dan c=0,1. Kami melaporkan c
 
 ### 4.10 Protokol transfer P7
 
-Sebelum menghitung hasil transfer, kami menyimpan [protokol evaluasi](notebook10/protocol.md). Tujuh berkas CIC-DDoS2019 [34] dalam direktori 03-11 masing-masing menyumbang 100.000 baris melalui sampling acak tanpa pengembalian. Panel disatukan berdasarkan jam rekaman. Delapan fitur diselaraskan menurut makna kolom. Bobot detektor, ambang 0,70, formula P7, tambahan biaya, dan tenggat tidak disetel ulang pada panel ini. Episode menggunakan alamat asal, tujuan, keluarga dan jeda lebih dari 30 menit. Berkas berbeda tidak diperlakukan sebagai sensor berbeda. Bobot aset dan faktor keandalan dinetralkan. Jendela diselaraskan dengan putaran untuk semua kebijakan, berbeda dari jendela bergulir pada analisis awal. Pengujian ini mengukur transfer formula dan detektor secara bersama.
+Sebelum menghitung hasil transfer, kami menyimpan [protokol evaluasi](notebook11/protocol.md). Tujuh berkas CIC-DDoS2019 [34] dalam direktori 03-11 masing-masing menyumbang 100.000 baris melalui sampling acak tanpa pengembalian. Panel disatukan berdasarkan jam rekaman. Delapan fitur diselaraskan menurut makna kolom. Bobot detektor, ambang 0,70, formula P7, tambahan biaya, dan tenggat tidak disetel ulang pada panel ini. Episode menggunakan alamat asal, tujuan, keluarga dan jeda lebih dari 30 menit. Berkas berbeda tidak diperlakukan sebagai sensor berbeda. Bobot aset dan faktor keandalan dinetralkan. Jendela diselaraskan dengan putaran untuk semua kebijakan, berbeda dari jendela bergulir pada analisis awal. Pengujian ini mengukur transfer formula dan detektor secara bersama.
 
 ### 4.11 Pengembangan detektor target dan dekomposisi triase
 
@@ -253,7 +253,7 @@ Setiap putaran berisi 1.000 kandidat, masing-masing dengan satu atau empat lapor
 
 ### 5.1 Dari deteksi menuju pemeriksaan tepat waktu
 
-Pada CSE-CIC-IDS2018, pengelompokan mengurangi 302.871 alarm menjadi 61.926 kandidat (79,55%). Meski demikian, P0–P3 tidak menemukan episode tepat waktu pada kuota satu hingga sepuluh pemeriksaan. Dari 20 episode, hanya sepuluh memicu alarm. Aturan intensitas P7 yang dirumuskan setelah analisis awal menemukan sembilan episode pada kuota lima, tetapi hanya satu bila setiap anggota tambahan menghabiskan 0,1 unit biaya. [Lampiran A](notebook10/pendahuluan.md) memuat rincian diagnosis dan sensitivitas awal.
+Pada CSE-CIC-IDS2018, pengelompokan mengurangi 302.871 alarm menjadi 61.926 kandidat (79,55%). Meski demikian, P0–P3 tidak menemukan episode tepat waktu pada kuota satu hingga sepuluh pemeriksaan. Dari 20 episode, hanya sepuluh memicu alarm. Aturan intensitas P7 yang dirumuskan setelah analisis awal menemukan sembilan episode pada kuota lima, tetapi hanya satu bila setiap anggota tambahan menghabiskan 0,1 unit biaya. [Lampiran A](notebook11/pendahuluan.md) memuat rincian diagnosis dan sensitivitas awal.
 
 Ambang D1 sebesar 0,052036 menghasilkan recall validasi 1,65% dengan FPR 0,95%. D2 menggunakan ambang 0,009923 dengan recall validasi 17,87% dan FPR 0,93%. Perbedaan distribusi skor antarmodel membuat nilai ambang tidak dapat ditafsirkan sebagai tingkat keyakinan yang setara.
 
@@ -328,7 +328,7 @@ Terhadap P14, selisih P5 mencapai 1,61 poin [1,11, 2,17]. Terhadap P15, selisihn
 | P22 | I × H | 24,32% | 24,57% |
 | P10 | I × A × H | 23,76% | 30,02% |
 
-Pada S2, A1, C5, K=5 dan c=0,1, P19 menghasilkan cakupan episode tertinggi di antara delapan varian, sedangkan P20 menghasilkan cakupan dampak tertinggi. Penghapusan intensitas dari P10 meningkatkan kedua tujuan. [Lampiran B](notebook10/pendahuluan.md#lampiran-b) menyajikan kebijakan berbasis umur, tenggat dan sensitivitas biaya.
+Pada S2, A1, C5, K=5 dan c=0,1, P19 menghasilkan cakupan episode tertinggi di antara delapan varian, sedangkan P20 menghasilkan cakupan dampak tertinggi. Penghapusan intensitas dari P10 meningkatkan kedua tujuan. [Lampiran B](notebook11/pendahuluan.md#lampiran-b) menyajikan kebijakan berbasis umur, tenggat dan sensitivitas biaya.
 
 | Kontras eksploratif S2 | Tujuan | Selisih (poin persentase) | IK 95% | p Holm |
 |---|---|---:|---|---:|
@@ -341,7 +341,7 @@ Pada S2, A1, C5, K=5 dan c=0,1, P19 menghasilkan cakupan episode tertinggi di an
 
 Perbaikan P19 terhadap P8 di S2 relatif kecil. Hasil positif juga muncul pada S3 (+0,68 poin), sedangkan pada S4 pengaruhnya berbalik menjadi −1,99 poin (p Holm 0,00056). Pada S0, S1, S5 dan S6, tidak ada bukti perbedaan cakupan episode setelah koreksi. Untuk cakupan dampak P20 terhadap P18, perbaikan terdeteksi pada S2, S3 dan S6. Pada S1 dan S5, P26 mengungguli P20 untuk kedua tujuan. Pada S2, interval marginal P20−P26 untuk cakupan episode tidak mencakup nol tetapi uji terkoreksi Holm tidak mendukung klaim perbedaan. Tidak ada uji ekuivalensi.
 
-![Selisih dan interval marginal 95% per skenario. Hijau dan merah menunjukkan hasil positif dan negatif dengan p Holm di bawah 0,05. Abu-abu menunjukkan hasil lainnya.](figure-p10/reliability.png)
+![Selisih dan interval marginal 95% per skenario. Hijau dan merah menunjukkan hasil positif dan negatif dengan p Holm di bawah 0,05. Abu-abu menunjukkan hasil lainnya.](figure-p11/reliability.png)
 
 ### 5.5 Dua tujuan dan batas Pareto
 
@@ -358,7 +358,7 @@ Pada K=5 dan c=0,1, penghapusan intensitas dari P10 menghasilkan P20 dan meningk
 | P20 − P8 | 1 | −2,94 | [−3,29, −2,57] | 0,00008 |
 | P20 − P8 | 3 | +3,61 | [3,14, 4,14] | 0,00008 |
 
-![Batas Pareto delapan varian dan dekomposisi transfer](figure-p10/pareto-transfer.png)
+![Batas Pareto delapan varian dan dekomposisi transfer](figure-p11/pareto-transfer.png)
 
 Pada A0, cakupan berbobot P3 dan P4 berturut-turut 27,27% dan 22,53%. Ketika kepentingan aset berkorelasi dengan dampak (A1), nilainya menjadi 27,35% dan 29,45%. Pada A2, P4 turun menjadi 15,62%. Recall aset kritis P4 berubah dari 61,73% pada A1 menjadi nol pada A2. Pembalikan peringkat merupakan kondisi ekstrem dan tidak mengukur frekuensi kesalahan inventaris operasional.
 
@@ -411,9 +411,9 @@ Peningkatan recall detektor tidak selalu menghasilkan lebih banyak episode yang 
 
 ## Reproduksibilitas
 
-[Notebook](notebook10/paper10.ipynb), [petunjuk lokal](notebook10/README.md), [hasil awal](notebook10/hasil.md), [protokol transfer](notebook10/protocol.md), dan [lampiran perluasan](notebook10/revisi.md) menyertai naskah. [Hasil validasi lanjutan](notebook10/lanjutan.md) memuat dekomposisi D0–D2, sensitivitas, interval, kontrol dan pengukuran komputasi. Keluaran per aliran berada di `out_p10/`. Eksperimen menggunakan pemutaran ulang dan simulasi tanpa mitigasi aktif.
+[Notebook](notebook11/paper11.ipynb), [petunjuk lokal](notebook11/README.md), [hasil awal](notebook11/hasil.md), [protokol transfer](notebook11/protocol.md), dan [lampiran perluasan](notebook11/revisi.md) menyertai naskah. [Hasil validasi lanjutan](notebook11/lanjutan.md) memuat dekomposisi D0–D2, sensitivitas, interval, kontrol dan pengukuran komputasi. Keluaran per aliran berada di `out_p11/`. Eksperimen menggunakan pemutaran ulang dan simulasi tanpa mitigasi aktif.
 
-[Lampiran E21–E24](notebook10/akhir.md) memuat rerata per kebijakan, seluruh 56 kontras dan profil komputasi. [Audit AIT-ADS](notebook10/ait.md) memuat jumlah laporan serta hasil per skenario. [Lampiran awal](notebook10/pendahuluan.md) mempertahankan analisis pendahuluan.
+[Lampiran E21–E24](notebook11/akhir.md) memuat rerata per kebijakan, seluruh 56 kontras dan profil komputasi. [Audit AIT-ADS](notebook11/ait.md) memuat jumlah laporan serta hasil per skenario. [Lampiran awal](notebook11/pendahuluan.md) mempertahankan analisis pendahuluan.
 
 ## Referensi kerja
 

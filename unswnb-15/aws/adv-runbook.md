@@ -1,14 +1,14 @@
-# Runbook Paper 2 — Adversarial Real-Traffic di AWS (2-EC2)
+# Runbook Paper 3 — Adversarial Real-Traffic di AWS (2-EC2)
 
-> Kelanjutan Paper 1. Menguji **ketahanan adversarial** 4 model Paper 2
+> Kelanjutan Paper 2. Menguji **ketahanan adversarial** 4 model Paper 3
 > (baseline/fewshot/adv/fewshot_adv) pada **trafik AWS nyata**, dengan evasion
 > network-level (varian `evasion`) + FGSM functional-preserving pada fitur.
 > **Region:** ap-southeast-1. Semua hasil diunggah ke S3 sebelum infra dihapus.
 
 > **STATUS (per teardown terakhir):** Eksperimen SELESAI PENUH — 2 arah
 > (CIC→UNSW & UNSW→CIC) × 2 varian (clean/evasion) × 4 model × FGSM. Hasil masuk
-> `paper2-adversarial.tex` (Tabel `tab:aws` & `tab:aws_unsw`) + notebook 13 (sel 5b),
-> arsip 4 JSON di `unswnb-15/aws/paper2_aws/`. **Infra sudah DIHAPUS** (stack
+> `paper3.tex` (Tabel `tab:aws` & `tab:aws_unsw`) + notebook 13 (sel 5b),
+> arsip 4 JSON di `unswnb-15/aws/paper3_aws/`. **Infra sudah DIHAPUS** (stack
 > `adv-far-ec2` & `adv-far-vpc` = DELETE_COMPLETE; tidak ada biaya berjalan).
 > Untuk mengulang: ikuti bagian **JALUR CEPAT** di bawah.
 
@@ -18,13 +18,13 @@
 > #6 — TIDAK perlu deploy infra AWS lagi. nb15 melatih model benchmark, lalu uji 3-tahap
 > pada AWS labeled: S0 zero-shot → S1 +1% AWS few-shot → S2 +adv. Hasil `aws_stages_agg.csv`
 > → Tabel `tab:aws_stages`. Lihat Bagian 7 di bawah. **Dokumentasi induk seluruh percobaan
-> Paper 2 ada di `unswnb-15/documentation_adversarial.md`.**
+> Paper 3 ada di `unswnb-15/documentation_adversarial.md`.**
 
 ---
 
-## PELAJARAN dari eksekusi pertama (WAJIB dibaca — pakai pola Paper 1, jangan coba yang baru)
+## PELAJARAN dari eksekusi pertama (WAJIB dibaca — pakai pola Paper 2, jangan coba yang baru)
 
-Eksekusi pertama sempat gagal karena mengabaikan pengalaman Paper 1. Berikut akar
+Eksekusi pertama sempat gagal karena mengabaikan pengalaman Paper 2. Berikut akar
 masalah + solusi yang SUDAH TERBUKTI. Ikuti ini agar tidak terulang.
 
 1. **AWS CLI di instance RUSAK setelah `pip install`.** UserData menjalankan
@@ -51,10 +51,10 @@ masalah + solusi yang SUDAH TERBUKTI. Ikuti ini agar tidak terulang.
 
 5. **Hasil eksekusi pertama (varian clean, VALID):** 4789 flow (4167 attack, 622 benign).
    MCC clean: baseline -0,02 | fewshot -0,07 | adv -0,02 | fewshot\_adv 0,00. Semua model
-   runtuh zero-shot di AWS (MCC~0) — KONSISTEN temuan Paper 1 (perlu kalibrasi few-shot AWS).
+   runtuh zero-shot di AWS (MCC~0) — KONSISTEN temuan Paper 2 (perlu kalibrasi few-shot AWS).
    Tersimpan: `s3://.../unsw-far/paper2_aws/detect_clean_advmetrics.json`.
 
-> **Prinsip:** pakai pola operasional Paper 1 yang sudah terbukti (boto3 untuk unduh,
+> **Prinsip:** pakai pola operasional Paper 2 yang sudah terbukti (boto3 untuk unduh,
 > tool yang tersedia di AL2023, iface spesifik). Jangan mengulang eksperimen tool baru
 > yang belum tentu ada di lingkungan.
 
@@ -89,7 +89,7 @@ Kalau infra dimatikan lalu diulang, ikuti urutan minimal berikut. Estimasi total
    cp results/detect_evasion_advmetrics.json results/detect_evasion_UNSW_to_CIC.json
    ```
 5. Baca 4 JSON via SSM `cat` (JANGAN andalkan auto-upload S3 — lihat butir "jangan
-   diulang" #3). Salin angka ke `paper2-adversarial.tex` (Tabel~\ref{tab:aws} &
+   diulang" #3). Salin angka ke `paper3.tex` (Tabel~\ref{tab:aws} &
    `tab:aws_unsw`) + notebook `13_rangkuman_adversarial.ipynb` (sel 5b).
 6. **TEARDOWN** (Bagian 5): delete-stack `adv-far-ec2` lalu `adv-far-vpc`.
 
@@ -113,7 +113,7 @@ Kalau infra dimatikan lalu diulang, ikuti urutan minimal berikut. Estimasi total
 **Fakta lingkungan yang sudah dipastikan (tak perlu cek ulang):**
 - Model KEDUA arah ADA di S3 `unsw-far/paper2/{CIC_to_UNSW,UNSW_to_CIC}/`
   (baseline/fewshot/adv/fewshot_adv `.json` + `scaler.pkl`), verified.
-- Skrip Paper 2 di S3 `unsw-far/scripts-p2/`.
+- Skrip Paper 3 di S3 `unsw-far/scripts-p2/`.
 - iface = `ens5`. VPC `10.6.0.0/16`. Region `ap-southeast-1`. ProjectName `adv-far`.
 - Ground-truth timeline `atk2.sh`: clean=4789 flow (4167 atk/622 benign),
   evasion=3099 flow (3041 atk/58 benign).
@@ -128,7 +128,7 @@ Kalau infra dimatikan lalu diulang, ikuti urutan minimal berikut. Estimasi total
 
 ## 0. Arsitektur
 
-- **VPC** `10.6.0.0/16` (beda dari Paper 1 `10.5.0.0/16` agar bisa jalan berdampingan).
+- **VPC** `10.6.0.0/16` (beda dari Paper 2 `10.5.0.0/16` agar bisa jalan berdampingan).
 - **Attacker** (private): jalankan `adv-attack-scenario.sh` (clean & evasion).
 - **Target+Analyzer** (private, gabungan): layanan SSH/HTTP + **capture** (tcpdump -i ens5,
   BUKAN -i any) + NFStream 9 fitur + **inferensi 4 model** via `adv-extract-infer.py`.
@@ -141,7 +141,7 @@ Kalau infra dimatikan lalu diulang, ikuti urutan minimal berikut. Estimasi total
 
 **Bucket S3:** `ssh-detection-features-232032302717`.
 
-- **4 model Paper 2 + scaler** (dari notebook `11_adv_fewshot_pipeline.ipynb`): notebook itu
+- **4 model Paper 3 + scaler** (dari notebook `11_adv_fewshot_pipeline.ipynb`): notebook itu
   menyimpan ke `paper2_models/<ARAH>/` dan mengunggah ke
   `s3://.../unsw-far/paper2/`. Struktur per arah (mis. `CIC_to_UNSW/`):
   `baseline.json, fewshot.json, adv.json, fewshot_adv.json, scaler.pkl`.
@@ -290,7 +290,7 @@ Keluaran per model (baseline/fewshot/adv/fewshot_adv): `clean_mcc`, `clean_recal
 
 ```bash
 # unduh hasil ke lokal (opsional; sudah auto-upload)
-aws s3 cp s3://ssh-detection-features-232032302717/unsw-far/paper2_aws/ ./paper2_aws/ --recursive
+aws s3 cp s3://ssh-detection-features-232032302717/unsw-far/paper2_aws/ ./paper3_aws/ --recursive
 
 # HAPUS infra (urutan: EC2 dulu, lalu VPC)
 aws cloudformation delete-stack --stack-name adv-far-ec2 --region ap-southeast-1
@@ -308,7 +308,7 @@ aws cloudformation wait stack-delete-complete --stack-name adv-far-vpc --region 
   — cocok dengan `GT` di `adv-extract-infer.py`. Jangan ubah durasi fase tanpa mengubah GT.
 - **ARAH model**: default `CIC_to_UNSW` (scaler di-fit pada CIC). Bila ingin arah lain, pastikan
   folder model + scaler untuk arah itu tersedia di `/opt/adv/models/<ARAH>/`.
-- **Kejujuran**: laporkan MCC apa adanya. Bila model runtuh di trafik AWS (spt temuan Paper 1
+- **Kejujuran**: laporkan MCC apa adanya. Bila model runtuh di trafik AWS (spt temuan Paper 2
   zero-shot), itu temuan valid — bukan kegagalan eksperimen.
 - **Biaya**: dua t3.medium + NAT. Hapus infra segera setelah hasil ter-upload.
 
@@ -333,7 +333,7 @@ Tiga tahap × 2 arah (CIC→AWS, UNSW→AWS) × 5 seed:
 - Leakage: 1% few-shot HANYA dari AWS-train (stratified split disjoint per seed); scaler
   fit sumber saja.
 
-**Output:** `paper2_reviewer_out/aws_stages_agg.csv` + `aws_stages_rows.tex`, upload ke
+**Output:** `paper3_reviewer_out/aws_stages_agg.csv` + `aws_stages_rows.tex`, upload ke
 `s3://.../unsw-far/paper2_reviewer/`. Isi ke `tab:aws_stages`.
 
 **Hasil referensi (sanity-check):** CIC→AWS MCC clean S0 0,001 → S1 0,184 → S2 0,246

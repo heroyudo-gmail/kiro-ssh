@@ -1,4 +1,4 @@
-"""Paper 8 follow-up studies. Local CPU, read-only S3 fallback, no synthetic data."""
+"""Paper 9 follow-up studies. Local CPU, read-only S3 fallback, no synthetic data."""
 from pathlib import Path
 import os
 import hashlib

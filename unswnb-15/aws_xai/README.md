@@ -1,4 +1,4 @@
-# aws_xai — Komputasi AWS SageMaker untuk Paper 4 (XAI)
+# aws_xai — Komputasi AWS SageMaker untuk Paper 5 (XAI)
 
 Semua eksperimen `notebook_xai/` dijalankan di **AWS SageMaker** (bukan lokal), sesuai
 alur kerja proyek di `.kiro/steering/compute-workflow.md`.
@@ -11,15 +11,15 @@ alur kerja proyek di `.kiro/steering/compute-workflow.md`.
    - Sel pertama tiap notebook meng-`pip install` dependensi.
    - `01` meng-`aws s3 sync` CSV mentah dari S3 ke instance.
    - Sel terakhir tiap notebook meng-`aws s3 sync artifacts/ → S3`.
-4. **Lokal**: `aws s3 sync s3://<bucket>/paper4-xai/artifacts/ ./artifacts/` → pakai JSON
-   untuk mengisi `[ISI]` di `../paper4-xai.md`.
+4. **Lokal**: `aws s3 sync s3://<bucket>/paper5-xai/artifacts/ ./artifacts/` → pakai JSON
+   untuk mengisi `[ISI]` di `../paper5.md`.
 
 ## Prasyarat di S3 (ISI nama bucket milik mitra APN)
 
 ```
 s3://<bucket>/raw/cic-ids2017/       # CSV CICFlowMeter CIC-IDS2017  (referensi)
 s3://<bucket>/raw/cse-cic-ids2018/   # CSV CICFlowMeter CSE-CIC-IDS2018 (target)
-s3://<bucket>/paper4-xai/artifacts/  # tujuan upload hasil (dibuat otomatis)
+s3://<bucket>/paper5-xai/artifacts/  # tujuan upload hasil (dibuat otomatis)
 ```
 
 ## Instance SageMaker

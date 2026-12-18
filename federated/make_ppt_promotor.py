@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Buat PPTX presentasi METODE ke promotor (Bahasa Indonesia), 5 slide inti.
 
-Sumber isi: paper6-federated.tex / paper-survey.md (selaras). Gambar dari figure-fed/.
+Sumber isi: paper7.tex / paper-survey.md (selaras). Gambar dari figure-fed/.
 Jalankan: python make_ppt_promotor.py  -> menghasilkan ppt-promotor-metode.pptx
 """
 import os

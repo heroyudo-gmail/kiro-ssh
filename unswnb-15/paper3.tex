@@ -1,10 +1,10 @@
 % ============================================================
-% Paper 2 (versi Indonesia) - NASKAH FINAL
+% Paper 3 (versi Indonesia) - NASKAH FINAL
 % Adversarial Robustness pada Pipeline SFM + Few-Shot untuk NIDS Lintas-Jaringan
 % Lanjutan karya SFM+few-shot (generalisasi). Model: XGBoost tunggal, 9 fitur SFM.
 %
 % CATATAN: seluruh angka hasil dari eksperimen nyata (benchmark: notebook 12;
-% validasi AWS: unswnb-15/aws/paper2_aws/*.json). Gambar di figure-p2/.
+% validasi AWS: unswnb-15/aws/paper3_aws/*.json). Gambar di figure-p3/.
 % ============================================================
 \documentclass[11pt,a4paper]{article}
 \usepackage[T1]{fontenc}
@@ -23,7 +23,7 @@
 \usepackage{caption}
 \usepackage{multirow}
 \geometry{margin=2.5cm}
-\graphicspath{{figure-q1/}{figure-p2/}}
+\graphicspath{{figure-q1/}{figure-p3/}}
 
 \title{Adversarial Robustness of Cross-Network Intrusion Detection via
 \emph{Semantic Mapping} and \emph{Few-Shot} XGBoost}
@@ -320,7 +320,7 @@ evaluasi multi-ancaman.
 
 \begin{figure}[h]
 \centering
-\resizebox{0.95\linewidth}{!}{\input{figure-p2/tikz-p2-pipeline.tex}}
+\resizebox{0.95\linewidth}{!}{\input{figure-p3/tikz-p3-pipeline.tex}}
 \caption{Proposed pipeline architecture. Nine SFM features $\rightarrow$ data merge
 (source $+$ $1\%$ few-shot target, z-score fit train-only without leakage)
 $\rightarrow$ \emph{PCFS (protocol-consistent feature-space)} FGSM perturbation
@@ -781,7 +781,7 @@ adv                   & $-0{,}049 \pm 0{,}203$ & $-0{,}079 \pm 0{,}052$ \\
 % ----- Tabel multi-attack (robustness curve): FGSM 1-langkah vs PGD iteratif -----
 % Angka MCC diisi dari keluaran NYATA notebook 14_reviewer_experiments.ipynb
 % (kondisi fgsm_eps* / pgd_eps*, rerata 5 seed {13,42,101,202,303}, proyeksi PCFS
-% dgn rekonsiliasi laju). Sumber: paper2_reviewer_out/multiattack_mcc.csv.
+% dgn rekonsiliasi laju). Sumber: paper3_reviewer_out/multiattack_mcc.csv.
 \begin{table}[h]
 \centering
 \caption{Robustness curve: MCC of the four variants under attacks of \emph{increasing
@@ -1000,7 +1000,7 @@ hasilnya.
 
 % ----- Tabel pembanding pertahanan (diisi dari nb16) -----
 % CATATAN: angka diisi dari keluaran NYATA 16_defense_baselines.ipynb
-% (paper2_reviewer_out/defense_baselines_agg.csv, rerata 5 seed). JANGAN mengarang.
+% (paper3_reviewer_out/defense_baselines_agg.csv, rerata 5 seed). JANGAN mengarang.
 \begin{table}[h]
 \centering
 \caption{Comparison against alternative defense baselines, all built \emph{on top of}
@@ -1067,7 +1067,7 @@ fungsi tangga sejajar-sumbu sehingga sel keputusan pada domain bervarians-rendah
 terlalu tipis untuk menahan perturbasi \emph{adaptive} yang valid.
 \begin{figure}[h]
 \centering
-\includegraphics[width=0.8\linewidth]{figure-p2/paper2_CIC_to_UNSW.png}
+\includegraphics[width=0.8\linewidth]{figure-p3/paper3_CIC_to_UNSW.png}
 \caption{CIC$\rightarrow$UNSW: comparison of generalization (clean cross-network) vs
 robustness to \emph{adaptive PCFS evasion} ($\epsilon=0.1$) for the four variants.}
 \label{fig:p2c2u}
@@ -1075,7 +1075,7 @@ robustness to \emph{adaptive PCFS evasion} ($\epsilon=0.1$) for the four variant
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=0.8\linewidth]{figure-p2/paper2_UNSW_to_CIC.png}
+\includegraphics[width=0.8\linewidth]{figure-p3/paper3_UNSW_to_CIC.png}
 \caption{UNSW$\rightarrow$CIC: comparison of generalization vs robustness to
 \emph{adaptive PCFS evasion} ($\epsilon=0.1$). \emph{Few-shot} preserves
 generalization ($0{,}897$) but \emph{adaptive} robustness still collapses for all
@@ -1184,7 +1184,7 @@ terukur (bukti mekanistik, bukan identifikasi kausal), bukan sekadar plausibel.
 
 % ----- Tabel bukti empiris mekanisme sel keputusan (diisi dari nb17) -----
 % CATATAN: angka diisi dari keluaran NYATA 17_decision_cell.ipynb
-% (paper2_reviewer_out/decision_cell.csv). JANGAN mengarang angka.
+% (paper3_reviewer_out/decision_cell.csv). JANGAN mengarang angka.
 \begin{table}[h]
 \centering
 \caption{Empirical evidence for the ``narrow decision cells'' mechanism (few-shot
@@ -1238,7 +1238,7 @@ target relatif terhadap ambang \emph{split}.
 
 \begin{figure}[h]
 \centering
-\resizebox{0.95\linewidth}{!}{\input{figure-p2/tikz-p2-treeboundary.tex}}
+\resizebox{0.95\linewidth}{!}{\input{figure-p3/tikz-p3-treeboundary.tex}}
 \caption{2D schematic of why the same PCFS (protocol-consistent feature-space)
 perturbation ($\epsilon$, \emph{add-only}) collapses one direction but not the
 other --- the mechanism is quantified empirically in Table~\ref{tab:decisioncell}.
@@ -1285,7 +1285,7 @@ sekadar \emph{zero-shot}.
 
 % ----- Tabel validasi tiga-tahap AWS (diisi dari nb15) -----
 % CATATAN: angka diisi dari keluaran NYATA 15_aws_fewshot_calibration.ipynb
-% (paper2_reviewer_out/aws_stages_agg.csv, rerata 5 seed). Placeholder "--" untuk
+% (paper3_reviewer_out/aws_stages_agg.csv, rerata 5 seed). Placeholder "--" untuk
 % adversarial hanya diisi pada tahap S2. JANGAN mengarang angka.
 \begin{table}[h]
 \centering
@@ -1464,7 +1464,7 @@ menyesatkan. Pada trafik \emph{evasion}, seluruh varian sumber-UNSW mempertahank
 \emph{precision} tinggi ($0{,}96$--$0{,}98$) dengan \emph{recall} $0{,}43$--$0{,}70$.
 Tabel~\ref{tab:aws_unsw} kini melaporkan \emph{recall}/\emph{precision} secara
 eksplisit; \emph{specificity}/FPR dan matriks konfusi lengkap per potongan trafik
-tersedia sebagai artefak reproduktif (\texttt{aws/paper2\_aws/}) untuk membaca
+tersedia sebagai artefak reproduktif (\texttt{aws/paper3\_aws/}) untuk membaca
 trade-off ini secara utuh. Temuan ini
 memperkuat, bukan melemahkan, tesis makalah ini: (i) arah lintas-jaringan bersifat
 \emph{asimetris} bahkan di trafik cloud nyata --- konsisten dengan asimetri pada
@@ -1476,7 +1476,7 @@ yang digeser oleh kalibrasi \emph{few-shot};
 $-0{,}91$ pada \emph{adv} sumber-UNSW), menegaskan bahwa evasion \emph{feature-space}
 adalah ancaman nyata terlepas dari dataset sumber. Hasil lengkap empat berkas
 tersimpan di \texttt{detect\_\{clean,evasion\}\_\{CIC\_to\_UNSW,UNSW\_to\_CIC\}}
-(direktori \texttt{unswnb-15/aws/paper2\_aws/}).
+(direktori \texttt{unswnb-15/aws/paper3\_aws/}).
 
 % ============================================================
 \section{Conclusion and Future Work}

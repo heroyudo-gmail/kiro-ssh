@@ -1,7 +1,7 @@
-/out_p9/
-/notebook9/__pycache__/
-!/figure-p9/*.png
 /out_p10/
 /notebook10/__pycache__/
 !/figure-p10/*.png
-!/notebook10/panel2019.csv
+/out_p11/
+/notebook11/__pycache__/
+!/figure-p11/*.png
+!/notebook11/panel2019.csv

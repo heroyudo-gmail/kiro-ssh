@@ -1,8 +1,8 @@
-# notebook_xai — Eksperimen Paper 4 (XAI untuk NIDS)
+# notebook_xai — Eksperimen Paper 5 (XAI untuk NIDS)
 
-## Replikasi lokal untuk paper4-xai.md
+## Replikasi lokal untuk paper5.md
 
-Skrip aktif dan [notebook Paper 4](../notebook4/paper4.ipynb) kini berada di [notebook4](../notebook4/README.md). Jalankan perintah berikut dari sana. Lokasi local_data/ dan notebook 01 tetap di notebook_xai.
+Skrip aktif dan [notebook Paper 5](../notebook5/paper5.ipynb) kini berada di [notebook5](../notebook5/README.md). Jalankan perintah berikut dari sana. Lokasi local_data/ dan notebook 01 tetap di notebook_xai.
 
 Gunakan Python 3.14, NumPy 2.5.1, pandas 3.0.3, SciPy 1.18.0, scikit-learn 1.9.0, XGBoost 3.3.0 dan Matplotlib. Dari folder ini jalankan secara berurutan
 
@@ -13,7 +13,7 @@ python p4_report.py
 python p4_local.py
 ```
 
-Simpan MachineLearningCSV.zip di local_data/. Skrip membaca kamus ALIAS dari notebook 01 tanpa mengeksekusinya. Berkas 2018 dan 2019 dibaca dari ../../CICDDoS2018/data dan ../../CICDDoS2019/data/CIC-DDoS2019-Dataset/03-11. Daftar berkas ada di ../out_p4/files.csv. Proses menulis ulang panel lokal, hasil per arah dan seed di ../out_p4, serta grafik p4_budget_day.png di ../figure-p4. Tabel untuk Markdown ada di tables.json. Periksa narasi secara manual jika input berubah.
+Simpan MachineLearningCSV.zip di local_data/. Skrip membaca kamus ALIAS dari notebook 01 tanpa mengeksekusinya. Berkas 2018 dan 2019 dibaca dari ../../CICDDoS2018/data dan ../../CICDDoS2019/data/CIC-DDoS2019-Dataset/03-11. Daftar berkas ada di ../out_p5/files.csv. Proses menulis ulang panel lokal, hasil per arah dan seed di ../out_p5, serta grafik p4_budget_day.png di ../figure-p5. Tabel untuk Markdown ada di tables.json. Periksa narasi secara manual jika input berubah.
 
 Kolom source_year menunjukkan tahun sumber. Untuk B5, tahun pelatihan adalah tahun target. Pada metrics.csv, external selalu menguji data 2019. Pada attr.csv, total adalah ukuran kelompok penuh dan n adalah ukuran sampel SHAP. Kolom id di local.csv merupakan hash, baca sebagai teks. Prediksi dan SHAP pada sampel uji hanya digunakan untuk evaluasi.
 
@@ -21,7 +21,7 @@ Kolom source_year menunjukkan tahun sumber. Untuk B5, tahun pelatihan adalah tah
 
 Bagian berikut mendokumentasikan eksperimen lama. Notebook 02 memakai sebagian set uji untuk memilih ambang lalu mengevaluasi seluruh set tersebut. Jangan gunakan hasil kalibrasinya untuk naskah revisi. Notebook 01–05 dan gambar lama dipertahankan demi keterlacakan.
 
-Eksperimen pendukung `paper4-xai.md`. **Tanpa Semantic Feature Mapping.**
+Eksperimen pendukung `paper5.md`. **Tanpa Semantic Feature Mapping.**
 Lintas-dataset: **CIC-IDS2017 (referensi/latih) → CSE-CIC-IDS2018 (target transfer)**,
 keduanya CICFlowMeter. Arah utama **2017 → 2018** (replikasi langsung paper referensi JTIIK);
 arah balik 2018 → 2017 ikut dihitung sebagai penguat.
@@ -47,7 +47,7 @@ Alur kerja baku proyek ini (lihat `.kiro/steering/compute-workflow.md`):
 3. `03_shap_xai.ipynb` — SHAP sadar-kondisi (model gagal vs pulih), untuk kedua model
    → `artifacts/shap_results.json`.
 
-Angka dari file JSON di `artifacts/` dipakai mengisi placeholder `[ISI]` di `paper4-xai.md`.
+Angka dari file JSON di `artifacts/` dipakai mengisi placeholder `[ISI]` di `paper5.md`.
 
 ## Model
 
@@ -99,4 +99,4 @@ numpy pandas scipy scikit-learn xgboost imbalanced-learn shap
 ### Yang dibutuhkan untuk lanjut mengisi paper
 Cukup **folder `artifacts/`** hasil ketiga notebook (4 file JSON):
 `schema_summary.json`, `diagnosis_results.json`, `model_comparison.json`, `shap_results.json`.
-Download dari S3 ke lokal, lalu angka-angkanya mengisi semua `[ISI]` di `paper4-xai.md`.
+Download dari S3 ke lokal, lalu angka-angkanya mengisi semua `[ISI]` di `paper5.md`.

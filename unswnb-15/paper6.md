@@ -311,7 +311,7 @@ Kami menggunakan pembagian sumber 60/20/20 dengan pemilih LODO dan lima seed. Ke
 
 ## 4. Hasil eksperimen
 
-Hasil lengkap per kebijakan, analisis ambang dan sensitivitas tersedia dalam [lampiran hasil](notebook5/hasil.md). Pada eksperimen awal, tiga panel uji berisi 55.997 ID unik. Keenam skenario awal menggunakan kembali panel tersebut dengan detektor sumber yang berbeda. Jumlah ID unik tidak bertambah ketika seed diganti.
+Hasil lengkap per kebijakan, analisis ambang dan sensitivitas tersedia dalam [lampiran hasil](notebook6/hasil.md). Pada eksperimen awal, tiga panel uji berisi 55.997 ID unik. Keenam skenario awal menggunakan kembali panel tersebut dengan detektor sumber yang berbeda. Jumlah ID unik tidak bertambah ketika seed diganti.
 
 ### 4.1 Kelayakan pelatihan pemilih risiko
 
@@ -323,7 +323,7 @@ Dengan demikian, P5–P8 pada ketiga skenario tersebut hanya memiliki empat seed
 
 Pada S3, Brier score meningkat dari 0,3513 untuk skor mentah menjadi 0,4155 setelah Platt dan 0,4285 setelah isotonik. ECE juga meningkat dari 0,3976 menjadi 0,4378 dan 0,4460. Pada S4, isotonik sedikit menurunkan ECE dari 0,3735 menjadi 0,3690, tetapi Brier score memburuk dari 0,3380 menjadi 0,3510. Kalibrasi sumber tidak memberikan perbaikan yang konsisten di kedua jaringan tujuan.
 
-![Diagram reliabilitas untuk enam skenario](figure-p5/kalibrasi.png)
+![Diagram reliabilitas untuk enam skenario](figure-p6/kalibrasi.png)
 
 *Gambar 2. Setiap titik menggabungkan observasi dalam satu interval skor lintas seed. Ukuran titik mencerminkan jumlah prediksi. Garis putus-putus menunjukkan kalibrasi sempurna.*
 
@@ -342,7 +342,7 @@ Pada S3, Brier score meningkat dari 0,3513 untuk skor mentah menjadi 0,4155 sete
 
 Pada S3, risiko P4 hampir sama dengan P1. Selisihnya −0,029 poin persentase (IK 95% −0,062 hingga 0,003). Pada S4, P4 mengurangi risiko terhadap P1 sebesar 4,081 poin (IK selisih −4,243 hingga −3,904). Ketika P4 dibatasi pada empat seed yang juga tersedia bagi P8 di S4, risikonya 33,36% dibandingkan 38,14% untuk P8.
 
-![Kurva risiko terhadap cakupan](figure-p5/risiko.png)
+![Kurva risiko terhadap cakupan](figure-p6/risiko.png)
 
 *Gambar 3. Garis vertikal menunjukkan cakupan 90%. Kurva memakai langkah satu poin persentase. AURC dalam lampiran dihitung pada seluruh ukuran himpunan otomatis.*
 
@@ -363,7 +363,7 @@ Pada S1, P8 mengalihkan 460,2 FN berkeyakinan tinggi yang tidak dipilih P6, seda
 
 Pola tersebut tidak berulang pada transfer dua arah. Pada S3 dan S4 terdapat rata-rata 495,4 dan 5.158,0 FN berkeyakinan tinggi pada seed berpasangan. Seluruhnya tetap diputuskan otomatis oleh P6 dan P8. Pada S4, jumlah FN otomatis kedua metode sama, yaitu 5.237,0. Pengurangan rata-rata 61,25 FP menjelaskan seluruh penurunan risiko P8. SD antar-seed yang lebih besar daripada selisih rata-rata juga membatasi generalisasi hasil S4.
 
-![Perbandingan proporsi kesalahan yang dipilih](figure-p5/tinjauan.png)
+![Perbandingan proporsi kesalahan yang dipilih](figure-p6/tinjauan.png)
 
 *Gambar 4. Proporsi FP dan FN awal yang dialihkan untuk ditinjau. Tanda garis pada S3 menunjukkan tidak adanya FP awal. Kasus tertunda belum tentu dikoreksi.*
 
@@ -422,7 +422,7 @@ Pada S3, selisih risiko P8 terhadap P12 adalah +2,97 poin persentase (IK antar-s
 
 Koreksi Holm mencakup 60 pengujian sekunder, yakni enam kontras pada sepuluh skenario. Di antara sepuluh perbandingan P8 terhadap P12, dua memiliki nilai p terkoreksi di bawah 0,05. P8 lebih rendah 2,57 poin pada S9 (p = 0,0222) dan lebih tinggi 2,20 poin pada S6 (p = 0,0329). Pada hari uji yang sama dengan S9, pergantian sumber menjadi 2018 pada S10 mengubah arah selisih titik. Tidak tersedia bukti keunggulan yang konsisten lintas jaringan.
 
-![Selisih risiko P8 dan P12 serta kesalahan bersama](figure-p5/diagnosis.png)
+![Selisih risiko P8 dan P12 serta kesalahan bersama](figure-p6/diagnosis.png)
 
 *Gambar 5. Kiri, selisih risiko P8 terhadap P12 dengan IK t 95% antar-seed. Kanan, proporsi FN berkeyakinan tinggi XGBoost yang juga diprediksi normal dengan keyakinan minimal 95% oleh Random Forest. Proporsi dihitung dari total lintas seed.*
 
@@ -473,7 +473,7 @@ Interval t antar-seed untuk selisih awal P8 terhadap P6 pada S4 mencapai −1,45
 
 ### 4.11 Kontrol lintas keluarga dataset
 
-Setelah penyelarasan tiga fitur dan penyaringan vektor, panel UNSW-NB15 menyisakan 77.126 aliran dengan 38.341 serangan. Pada sumber 2017, risiko otomatis P8 dan P12 masing-masing 51,73% dan 49,64%. Pada sumber 2018 nilainya 50,95% dan 49,78%. Pada kedua sumber, P12 memiliki risiko titik lebih rendah daripada P8. Hasil ini hanya membandingkan metode pada skema tiga fitur yang sama. [Lampiran revisi](notebook5/revisi.md) memuat seluruh metode, kontrol CIC dengan tiga fitur, perbandingan antar-seed dan hasil per keluarga.
+Setelah penyelarasan tiga fitur dan penyaringan vektor, panel UNSW-NB15 menyisakan 77.126 aliran dengan 38.341 serangan. Pada sumber 2017, risiko otomatis P8 dan P12 masing-masing 51,73% dan 49,64%. Pada sumber 2018 nilainya 50,95% dan 49,78%. Pada kedua sumber, P12 memiliki risiko titik lebih rendah daripada P8. Hasil ini hanya membandingkan metode pada skema tiga fitur yang sama. [Lampiran revisi](notebook6/revisi.md) memuat seluruh metode, kontrol CIC dengan tiga fitur, perbandingan antar-seed dan hasil per keluarga.
 
 ## 5. Pembahasan dan keterbatasan
 
@@ -497,11 +497,11 @@ Untuk menentukan kapan keputusan perlu ditunda, evaluasi perlu memasangkan tiga 
 
 ## Reproduksibilitas dan ketersediaan data
 
-Data berasal dari CIC-IDS2017 [4], CSE-CIC-IDS2018 [5], CIC-DDoS2019 [23] dan UNSW-NB15 [36]. Ketentuan penggunaan mengikuti masing-masing penyedia. Paket analisis memuat [notebook](notebook5/paper5.ipynb), [petunjuk replikasi](notebook5/README.md), [versi dependensi](notebook5/requirements.txt), [skema fitur](notebook5/p5_schema.json) dan [sidik jari masukan](notebook5/inputs.sha256). Lingkungan pengujian menggunakan Python 3.14.0 di Windows 11. Belum ada DOI atau tautan repositori publik untuk paket kode.
+Data berasal dari CIC-IDS2017 [4], CSE-CIC-IDS2018 [5], CIC-DDoS2019 [23] dan UNSW-NB15 [36]. Ketentuan penggunaan mengikuti masing-masing penyedia. Paket analisis memuat [notebook](notebook6/paper6.ipynb), [petunjuk replikasi](notebook6/README.md), [versi dependensi](notebook6/requirements.txt), [skema fitur](notebook6/p5_schema.json) dan [sidik jari masukan](notebook6/inputs.sha256). Lingkungan pengujian menggunakan Python 3.14.0 di Windows 11. Belum ada DOI atau tautan repositori publik untuk paket kode.
 
 Kami membangun ulang tujuh panel CIC dari data mentah pada direktori terpisah. Fitur, label biner dan urutan ID cocok dengan berkas eksperimen. Pemeriksaan SHA-256 mencakup tiga larik dan metadata pada tiap panel, skema fitur serta masukan UNSW-NB15. Peringkat nol selalu menunjukkan prioritas tertinggi. Keputusan awal diperoleh dari skor mentah pada ambang 0,5. Status tinjauan diperoleh dengan membandingkan peringkat terhadap jumlah slot yang dibulatkan ke bawah. Penanda −1 menunjukkan bahwa pemilih tidak dapat dilatih dan kasus konfigurasi tersebut dikeluarkan dari agregasi.
 
-[Lampiran eksperimen awal](notebook5/hasil.md) dan [lampiran pengujian lanjutan](notebook5/revisi.md) melaporkan hasil per kebijakan beserta jumlah seed yang tersedia. Penghitungan ulang mencocokkan 318 nilai risiko awal pada kuota 10%. Sepuluh skenario CIC menggunakan 95.997 ID uji unik. Hasil kontrol tiga fitur dilaporkan terpisah. Estimasi waktu dan memori bergantung pada perangkat serta beban sistem.
+[Lampiran eksperimen awal](notebook6/hasil.md) dan [lampiran pengujian lanjutan](notebook6/revisi.md) melaporkan hasil per kebijakan beserta jumlah seed yang tersedia. Penghitungan ulang mencocokkan 318 nilai risiko awal pada kuota 10%. Sepuluh skenario CIC menggunakan 95.997 ID uji unik. Hasil kontrol tiga fitur dilaporkan terpisah. Estimasi waktu dan memori bergantung pada perangkat serta beban sistem.
 
 ## Referensi
 

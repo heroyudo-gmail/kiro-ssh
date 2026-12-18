@@ -1,4 +1,4 @@
-"""Adaptation of Li et al., CVPR 2024, eq. 3-5, for Paper 8 binary MLP."""
+"""Adaptation of Li et al., CVPR 2024, eq. 3-5, for Paper 9 binary MLP."""
 import numpy as np
 import p8_followup as p
 

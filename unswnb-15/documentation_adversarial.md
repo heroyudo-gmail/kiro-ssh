@@ -1,6 +1,6 @@
-# Dokumentasi Percobaan — Paper 2 (Adversarial Robustness NIDS)
+# Dokumentasi Percobaan — Paper 3 (Adversarial Robustness NIDS)
 
-> **Fungsi file ini:** memori persisten + laporan hasil Paper 2. Kalau konteks
+> **Fungsi file ini:** memori persisten + laporan hasil Paper 3. Kalau konteks
 > hilang/reset, BACA FILE INI DULU. Struktur file (satu dokumen utuh, tanpa
 > pengulangan):
 > - **Bagian I — Laporan Hasil** (A–J): narasi + rumus + tabel + grafik, dibaca runut
@@ -9,15 +9,15 @@
 >   tugas tersisa, cara ambil S3, konvensi kerja.
 >
 > **Untuk operasi AWS (deploy/serangan/inferensi):** lihat `aws/adv-runbook.md`.
-> **PETA MEMORI (2 file per paper).** Ini **Paper 2** (adversarial, lanjutan Paper 1):
-> file ini + `aws/adv-runbook.md`. **Paper 1** (SFM + few-shot) di `documentation.md` +
+> **PETA MEMORI (2 file per paper).** Ini **Paper 3** (adversarial, lanjutan Paper 2):
+> file ini + `aws/adv-runbook.md`. **Paper 2** (SFM + few-shot) di `documentation.md` +
 > `aws/runbook.md`. Sumber kebenaran detail tetap notebook (`notebooks/`) + `git log`.
 >
-> **Identitas:** file utama `unswnb-15/paper2-adversarial.tex`; judul *Adversarial
+> **Identitas:** file utama `unswnb-15/paper3.tex`; judul *Adversarial
 > Robustness of Cross-Network Intrusion Detection via Semantic Mapping and Few-Shot
 > XGBoost*; penulis Hero Yudo Martono, Iwan Syarif, Ferry Astika Saputra; isi Indonesia
 > (istilah/judul/caption/highlights Inggris); bibliografi `thebibliography` manual;
-> compile pdfLaTeX 2× di Overleaf (butuh folder `figure-p2/`); target JISA-like
+> compile pdfLaTeX 2× di Overleaf (butuh folder `figure-p3/`); target JISA-like
 > (Elsevier); angka desimal koma di `.tex`.
 
 ---
@@ -30,9 +30,9 @@
 
 ## A. Tujuan & pertanyaan riset
 
-Paper 2 melanjutkan Paper 1. Paper 1 menjawab **sumbu generalisasi** (model NIDS
+Paper 3 melanjutkan Paper 2. Paper 2 menjawab **sumbu generalisasi** (model NIDS
 runtuh lintas-jaringan karena *distribution shift*, dipulihkan dengan *few-shot*).
-Paper 2 menambah **sumbu kedua — ketahanan terhadap serangan *evasion* adversarial** —
+Paper 3 menambah **sumbu kedua — ketahanan terhadap serangan *evasion* adversarial** —
 dan menyelidiki **interaksi** keduanya.
 
 **Pertanyaan:** Dapatkah satu XGBoost ringan (9 fitur SFM) sekaligus (a) menjaga
@@ -111,7 +111,7 @@ bukan adversarial training.** (Sumber: nb11/12 `tab:p2main`, nb14 `tab:fewshot_s
 | CIC→UNSW (clean target) | ~0 | 0.650 ± 0.016 | −0.010 | 0.662 ± 0.012 |
 | UNSW→CIC (clean target) | ~0 | 0.899 ± 0.004 | −0.067 | 0.898 ± 0.004 |
 
-Varian `adv` (tanpa few-shot) gagal menutup celah lintas-jaringan (seperti Paper 1);
+Varian `adv` (tanpa few-shot) gagal menutup celah lintas-jaringan (seperti Paper 2);
 `few-shot` dan `few-shot+adv` memulihkan MCC ke 0.65–0.90. Menambah adversarial
 training **tidak merusak** generalisasi (paritas few-shot vs few-shot+adv).
 
@@ -229,15 +229,15 @@ granularitas pohon melainkan **posisi** sampel relatif terhadap ambang split.
 
 ## I. Grafik: generalisasi vs ketahanan per arah
 
-Dua gambar (`figure-p2/`) merangkum trade-off generalisasi (clean MCC) vs ketahanan
+Dua gambar (`figure-p3/`) merangkum trade-off generalisasi (clean MCC) vs ketahanan
 adaptif PCFS ε=0.1 untuk keempat varian.
 
-![CIC ke UNSW: generalisasi vs ketahanan](figure-p2/paper2_CIC_to_UNSW.png)
+![CIC ke UNSW: generalisasi vs ketahanan](figure-p3/paper3_CIC_to_UNSW.png)
 
 *Gambar 1. CIC→UNSW — few-shot memulihkan generalisasi; ketahanan adaptif bervariasi
 antar-varian.*
 
-![UNSW ke CIC: generalisasi vs ketahanan](figure-p2/paper2_UNSW_to_CIC.png)
+![UNSW ke CIC: generalisasi vs ketahanan](figure-p3/paper3_UNSW_to_CIC.png)
 
 *Gambar 2. UNSW→CIC — few-shot menjaga generalisasi (0.897) tetapi ketahanan adaptif
 tetap runtuh di arah ini untuk semua varian (temuan asimetri, dilaporkan apa adanya).*
@@ -264,12 +264,12 @@ tetap runtuh di arah ini untuk semua varian (temuan asimetri, dilaporkan apa ada
 
 ## K. Prinsip reproduksi
 
-> Notebook **11–17 SEMUA milik Paper 2** (notebook ≤10 milik Paper 1, mis.
+> Notebook **11–17 SEMUA milik Paper 3** (notebook ≤10 milik Paper 2, mis.
 > `10_wasserstein_shift.ipynb`). **JANGAN membuat notebook/sel baru yang menghitung
 > ulang hasil yang sudah ada.** Sebelum menambah eksperimen, cek peta di Bagian L —
 > kemungkinan besar sudah ada.
 
-Output notebook → `paper2_reviewer_out/` + S3
+Output notebook → `paper3_reviewer_out/` + S3
 `s3://ssh-detection-features-232032302717/unsw-far/paper2_reviewer/`.
 Data sumber (path SageMaker): `../../CICDDoS2018/data/cleaned_100.pkl`,
 `../data/UNSW_NB15_{testing,training}-set.csv`,
@@ -306,7 +306,7 @@ Data sumber (path SageMaker): `../../CICDDoS2018/data/cleaned_100.pkl`,
 | 14 | Dataset section tipis | ✅ tab:dataset + paragraf praproses |
 | 17 | Hasil buruk = aset | ✅ paragraf "Pesan utama" di conclusion |
 | 18 | Judul misleading | ✅ judul (keputusan penulis: judul awal dipertahankan) |
-| 19-B4 | Hubungan dgn Paper 1 | ✅ paragraf khusus di related work |
+| 19-B4 | Hubungan dgn Paper 2 | ✅ paragraf khusus di related work |
 | C | Polishing (bahasa/abstract/highlights) | ⏳ highlights ✅; abstract/referensi menyusul |
 
 Belum pernah muncul dari reviewer: #2, #4, #15, #16.
@@ -315,7 +315,7 @@ Belum pernah muncul dari reviewer: #2, #4, #15, #16.
 
 Reviewer menilai *core scientific story* sudah ada; rekomendasi **Major Revision**
 (bukan reject). Lima poin merah (wajib) + dua poin saran-data — SEMUA sudah
-dikerjakan di **kedua** naskah (ID `paper2-adversarial.tex` + EN `paper2-english.tex`),
+dikerjakan di **kedua** naskah (ID `paper3.tex` + EN `paper3-english.tex`),
 tanpa mengubah satu angka hasil pun.
 
 | Poin | Isi | Status |
@@ -330,8 +330,8 @@ tanpa mengubah satu angka hasil pun.
 | P6 (saran) | Tree-specific strong attack (MILP/AutoAttack) | ⏸️ **DITUNDA** (berat, butuh SageMaker + implementasi serangan baru; posisi sudah defensible stlh R1/R2 — hanya dikerjakan bila reviewer memaksa) |
 
 > **Catatan sinkronisasi EN↔ID.** Sejak putaran 2, **kedua naskah setara penuh**:
-> `paper2-adversarial.tex` (ID, desimal koma) dan `paper2-english.tex` (EN, desimal
-> titik, elsarticle authoryear, highlights di `highlights-p2.tex`). Setiap revisi
+> `paper3.tex` (ID, desimal koma) dan `paper3-english.tex` (EN, desimal
+> titik, elsarticle authoryear, highlights di `highlights-p3.tex`). Setiap revisi
 > diterapkan ke keduanya. Angka identik; hanya format desimal & bahasa yang beda.
 
 ## N. Tugas tersisa
@@ -348,8 +348,8 @@ tanpa mengubah satu angka hasil pun.
 > sempat berat (>3 jam) tapi versi teroptimasi (`N_SMOOTH` 10, `NEVAL=8000`,
 > `DUR_MIN`/`LOAD_CAP` clip, guard nan_to_num) sudah menghasilkan output valid.
 
-**Roadmap Paper 3 (belum mulai):** update/retraining online (AWS) terhadap drift —
-future work Paper 2. Nanti bikin `documentation_online.md` + runbook (pola sama).
+**Roadmap Paper 4 (belum mulai):** update/retraining online (AWS) terhadap drift —
+future work Paper 3. Nanti bikin `documentation_online.md` + runbook (pola sama).
 
 ## O. Cara ambil hasil dari S3 (terbukti jalan)
 
@@ -358,9 +358,9 @@ future work Paper 2. Nanti bikin `documentation_online.md` + runbook (pola sama)
 - AWS CLI + kredensial user `hero` (akun 232032302717) berfungsi dari workspace.
 - Pola download:
   ```
-  aws s3 cp s3://ssh-detection-features-232032302717/unsw-far/paper2_reviewer/<file> paper2_reviewer_out/ --region ap-southeast-1 > _dl.txt 2>&1
+  aws s3 cp s3://ssh-detection-features-232032302717/unsw-far/paper2_reviewer/<file> paper3_reviewer_out/ --region ap-southeast-1 > _dl.txt 2>&1
   ```
-- Artefak CSV kecil di-whitelist di `.gitignore` (`!unswnb-15/paper2_reviewer_out/*.csv`,
+- Artefak CSV kecil di-whitelist di `.gitignore` (`!unswnb-15/paper3_reviewer_out/*.csv`,
   `!unswnb-15/notebooks/aws_labeled/*.csv`) supaya ter-track.
 
 ## P. Konvensi kerja
@@ -385,8 +385,8 @@ future work Paper 2. Nanti bikin `documentation_online.md` + runbook (pola sama)
 > section (0-15), 7 blok hasil (section 4-10). Setiap sel kode diakhiri penanda
 > `=== SEL n SELESAI ===`.
 
-**Pola pemuatan data (sel 0).** Mendefinisikan `SEARCH_DIRS` = `['.', 'paper2_reviewer_out',
-'../paper2_reviewer_out', 'paper2_eval_out', 'paper2_models', '..']`, lalu helper
+**Pola pemuatan data (sel 0).** Mendefinisikan `SEARCH_DIRS` = `['.', 'paper3_reviewer_out',
+'../paper3_reviewer_out', 'paper2_eval_out', 'paper2_models', '..']`, lalu helper
 `load_json(name)` / `load_csv(name)` yang mencari file di dir-dir itu; bila tidak ada,
 mengembalikan `None` sehingga sel memakai **fallback** = angka nyata tertanam (identik
 hasil tercatat). Jadi notebook tetap jalan di mana saja; angka tak berubah.
@@ -406,11 +406,11 @@ hasil tercatat). Jadi notebook tetap jalan di mana saja; angka tak berubah.
 | **8. Hasil 5 (defense)** | md+code | Muat `defense_baselines_agg.csv`; mapping `DEF_ORDER`/`DEF_LABEL` (fewshot, fs_adv_fgsm, fs_adv_pgd, fs_gauss_aug, fs_rand_smooth); untuk tiap (arah,defense) ambil mcc_mean pada clean/fgsm_eps0.1/pgd_eps0.1. | defense_baselines_agg.csv (nb16) | tabel pembanding |
 | **9. Hasil 6 (AWS 3-tahap)** | md+code | Muat `aws_stages_agg.csv`; mapping `STAGE_LABEL` (S0_zeroshot/S1_fewshot/S2_fewshot_adv); ambil clean MCC/recall/precision + FGSM/PGD eps0.1 utk S2. | aws_stages_agg.csv (nb15) | tabel 3-tahap |
 | **10. Hasil 7 (decision-cell)** | md+code | Muat `decision_cell.csv`; tabel kappa/w_eff/d_boundary_med/crossing_p_eps0.10/n_leaf dua arah; bar chart dua-panel d_boundary & P_cross (lebih rendah d_boundary / lebih tinggi P_cross = lebih mudah dievasi). | decision_cell.csv (nb17, grid 0.002) | tabel + 2 bar chart (Inggris) |
-| **11. PoC AWS zero-shot** | md+code | DataFrame hasil PoC AWS nyata (hard-coded dari `aws/paper2_aws/*.json`): 2 arah x 4 varian x {clean,evasion} dengan MCC/recall/precision + FGSM PCFS eps0.1. Pivot per arah; sorot UNSW few-shot+adv (recall 0.954). | aws/paper2_aws/*.json | 2 pivot table + sorotan |
-| **12. Alur cerita** | md+code | Diagram 7 kotak alur (Motivation -> Foundation -> Question -> 4 variants x 2 directions -> 3 regimes PCFS -> Findings 7 result blocks -> Future work Paper 3) dengan panah. | - | 1 diagram alur (Inggris) |
+| **11. PoC AWS zero-shot** | md+code | DataFrame hasil PoC AWS nyata (hard-coded dari `aws/paper3_aws/*.json`): 2 arah x 4 varian x {clean,evasion} dengan MCC/recall/precision + FGSM PCFS eps0.1. Pivot per arah; sorot UNSW few-shot+adv (recall 0.954). | aws/paper3_aws/*.json | 2 pivot table + sorotan |
+| **12. Alur cerita** | md+code | Diagram 7 kotak alur (Motivation -> Foundation -> Question -> 4 variants x 2 directions -> 3 regimes PCFS -> Findings 7 result blocks -> Future work Paper 4) dengan panah. | - | 1 diagram alur (Inggris) |
 | **13. Rangkuman temuan** | md | Bullet angka nyata (generalisasi few-shot, adv tak merusak, CIC->UNSW dua-sumbu, UNSW->CIC runtuh, kurva multi-attack, signifikansi, ASR, defense, AWS). | - | - |
-| **14. Catatan promotor** | md | Posisi Paper 2 vs isu kausal Paper 1; 4 pesan utama; batas ruang-lingkup nb 11-17. | - | - |
-| **15. Kesimpulan final** | md | Ketangguhan dua-sumbu: tabel ringkas bukti + poin kunci + posisi jujur & arah lanjut (Paper 3). | - | - |
+| **14. Catatan promotor** | md | Posisi Paper 3 vs isu kausal Paper 2; 4 pesan utama; batas ruang-lingkup nb 11-17. | - | - |
+| **15. Kesimpulan final** | md | Ketangguhan dua-sumbu: tabel ringkas bukti + poin kunci + posisi jujur & arah lanjut (Paper 4). | - | - |
 
 **Catatan reproduksi nb13.**
 - Semua sel kode **idempoten & aman tanpa data**: bila CSV/JSON tak ditemukan di
@@ -418,8 +418,8 @@ hasil tercatat). Jadi notebook tetap jalan di mana saja; angka tak berubah.
   tabel/gambar tetap muncul dengan angka benar.
 - **Gambar (figur) berbahasa Inggris** (judul, label sumbu, legend, teks diagram) agar
   langsung dipakai di paper/slide; dipastikan 0 teks Indonesia di dalam figur.
-- nb13 **tidak menulis artefak** ke `paper2_reviewer_out/` maupun S3 (murni render);
+- nb13 **tidak menulis artefak** ke `paper3_reviewer_out/` maupun S3 (murni render);
   sumber kebenaran angka tetap notebook 11-17.
 - Untuk me-render gambar sebagai berkas (mis. PNG untuk slide), jalankan nb13 sekali di
-  Jupyter/SageMaker; ia memuat CSV dari S3/`paper2_reviewer_out/` yang sudah ada.
+  Jupyter/SageMaker; ia memuat CSV dari S3/`paper3_reviewer_out/` yang sudah ada.
 

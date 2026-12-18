@@ -1,50 +1,112 @@
-from audit import *
+"""Summary tables, source records and figures from completed training."""
+from forecast import *
+from prepare import FIG,ROOT
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-def read(name):return pd.read_csv(out/(name+'.csv'))
-s=read('synthetic');q=read('checks');a=read('real');e=read('extra');v=read('stress')
-j=s.query('cost==0 and lam==1')
-assert len(j)==840 and j.groupby(['k','policy']).size().eq(30).all()
-assert a.alerts.eq(302871).all() and a.query('interval==0').episodes.eq(20).all()
-def ci(x):
-    x=np.asarray(x)*100
-    d=np.random.default_rng(2026).choice(x,(10000,len(x))).mean(1)
-    return [x.mean(),*np.quantile(d,[.025,.975])]
-rows=[]
-for (k,c),z in s[s.lam==1].groupby(['k','cost']):
-    g=z.pivot(index='seed',columns='policy',values='priority')
-    for u,b in [(3,1),(4,3),(5,4),(5,6)]:
-        if b in g:rows.append([k,c,f'P{u}−P{b}',*ci(g[u]-g[b])])
-rows.append([5,0,'Homogen P5−P4',*ci(q.hom5-q.hom4)])
-t=pd.DataFrame(rows,columns=['K','biaya','kontras','selisih','bawah','atas'])
-t.to_csv(out/'ci.csv',index=False)
-print(t[t.K==5].round(3).to_string(index=False).replace('−','-'))
-print(s.query('k==5 and policy==5 and cost==0').groupby('lam').priority.mean())
-print(s.query('k==5 and lam==1').groupby(['cost','policy']).priority.mean().unstack())
-def md(x):
-    def fmt(v):
-        if pd.isna(v):return '—'
-        return f'{v:.4f}'.replace('.',',') if isinstance(v,float) else str(v)
-    return '\n'.join('| '+' | '.join(map(fmt,row))+' |' for row in [x.columns,['---']*len(x.columns),*x.itertuples(index=False,name=None)])
-lines=['# Hasil eksperimen triase','Kode policy 0–7 mengikuti naskah. Kolom interval bernilai 0 untuk episode berdasarkan jeda dan 600 untuk blok sepuluh menit. Waktu tunggu dalam menit dihitung hanya pada episode yang ditemukan. Kolom coverage dan priority adalah proporsi tepat waktu untuk semua episode dan episode penting. Selisih beserta batas interval pada tabel terakhir dalam poin persentase.']
-for title,x in [('Validasi detektor',read('validation')),('Trafik 20 Februari',pd.concat([a,e]).drop(columns=['important','priority','lam'])),('Kapasitas tambahan',v.drop(columns=['lam','priority','important'])),('Simulasi, rerata 30 seed',s.groupby(['k','policy','lam','cost'])[['coverage','priority','duplicates','mixed','delay']].mean().reset_index()),('Kontrol dan mutu korelasi',q.drop(columns='seed').mean().to_frame().T),('Bootstrap berpasangan',t)]:
-    lines+=['## '+title,md(x)]
-Path(__file__).with_name('hasil.md').write_text('\n\n'.join(lines)+'\n',encoding='utf8')
-plt.rcParams.update({'axes.spines.top':False,'axes.spines.right':False,'font.size':10})
-f,ax=plt.subplots(1,2,figsize=(10,4),layout='constrained')
-for p,color in zip([3,4,5,6],['#64748b','#1967a5','#00846e','#ac6130']):
-    r=j[j.policy==p].groupby('k').priority.mean()*100
-    ax[0].plot(r.index,r,marker='o',color=color,label='P'+str(p))
-    r=s.query('k==5 and lam==1 and policy==@p').groupby('cost').priority.mean()*100
-    if len(r)>1:ax[1].plot(r.index,r,marker='o',color=color,label='P'+str(p))
-for h,x,y in zip(ax,['Kuota per putaran','Biaya per anggota tambahan'],[[1,2,5,10],[0,.1,.5,1]]):
-    h.set(xlabel=x,xticks=y,ylabel='Episode penting tepat waktu (%)',ylim=(0,None));h.legend(frameon=False);h.grid(axis='y',alpha=.2)
-ax[0].set_title('Biaya per kandidat tetap');ax[1].set_title('Kuota lima unit')
-f.savefig(fig/'simulasi.png',dpi=200)
-f,ax=plt.subplots(1,2,figsize=(10,4),layout='constrained')
-for h,x,col,xlab in [(ax[0],e.query('interval==0 and cost==0 and window==300'),'k','Kuota per putaran'),(ax[1],e.query('interval==0 and k==5 and window==300'),'cost','Biaya per anggota tambahan')]:
-    h.bar(x[col].astype(str),x.hits,color='#0b7285')
-    h.set(ylim=(0,11),ylabel='Episode tepat waktu dari 20',xlabel=xlab)
-    h.axhline(10,ls='--',color='#ac6130',label='10 episode dengan alarm');h.legend(frameon=False,loc='lower center',bbox_to_anchor=(.5,1))
-f.savefig(fig/'episode.png',dpi=200)
+def load(name):return pd.read_csv(OUT/f'{name}.csv')
+def fmt(v):
+    if isinstance(v,str):return v
+    if pd.isna(v):return '—'
+    return f'{v:.5f}'.replace('.',',') if isinstance(v,float) else str(v)
+def table(f):
+    x=f.reset_index()
+    return '\n'.join('| '+' | '.join(map(fmt,r))+' |' for r in [x.columns,['---']*len(x.columns),*x.itertuples(index=False,name=None)])
+def run():
+    FIG.mkdir(exist_ok=True)
+    plots=[]
+    def add(name,df):
+        plots.extend(['## '+name,table(df)])
+    allf=load('forecast');f=allf[allf.alpha==10]
+    rev=load('review')
+    ci=load('paired')
+    ps=read('pairs')
+    ig=read('ig')
+    s=read('signals')
+    p=read('performance')
+    assert len(f)==4500 and not f.duplicated(['sc','seed','t','c','method']).any()
+    evalp=p[(p.phase>=11)&(p.model<5)]
+    group=f.pivot_table(index=['sc','seed','phase','c'],columns='method',values='ae').reset_index()
+    group['delta']=group.B4-group.B3
+    group.to_csv(OUT/'errors.csv',index=False)
+    add('Galat absolut prakiraan menurut kondisi',group.groupby('sc')[[f'B{i}' for i in range(6)]+['delta']].mean())
+    add('Galat menurut klien',group.groupby('c')[[f'B{i}' for i in range(6)]+['delta']].mean())
+    add('Sensitivitas penalti ridge',allf.pivot_table(index='alpha',columns='method',values='ae'))
+    add('Selisih B4 terhadap acuan, blok tiga fase',ci[ci.length==3].set_index(['reference','scope']))
+    add('Sensitivitas panjang blok',ci[(ci.scope=='all')&(ci.reference=='B3')].set_index('length'))
+    add('Deteksi dan kalibrasi fase 11–20',evalp.groupby(['c','model'])[['brier','ece','fp','fn','recall','fpr','mcc']].mean())
+    add('Konsistensi antarmodel, seluruh fase',ps[ps.pair.isin(['M1-M2','M3-M2'])].groupby(['pair','c'])[['gap','flip','distance','jaccard','sign']].mean())
+    add('Atribusi antarversi, hanya kelompok berisi observasi',ps[ps.pair.isin(['same','changed'])].groupby('pair')[['valid','distance','jaccard','sign']].agg('mean'))
+    add('Perubahan global antarversi, fase 2–19',s.groupby('c')[['change','flip','distance','jaccard','sign']].mean())
+    sens=ps[ps.pair.isin(['k3','k10','common','steps64'])].groupby('pair')[['distance','jaccard','sign']].mean()
+    sens.loc['primary42']=s[s.seed==42][['distance','jaccard','sign']].mean()
+    add('Sensitivitas atribusi pada seed 42',sens)
+    add('Galat kelengkapan dan detik per 256 aliran',ig.groupby('model')[['mae','p95','seconds']].mean())
+    review=rev.groupby(['threshold','method'])[['hits','harm','random','oracle']].sum()
+    review['capture']=review.hits/review.harm
+    review['false_reviews']=250-review.hits
+    add('Satu pemeriksaan per putaran, 250 slot',review)
+    wide=f.pivot(index=['sc','seed','c','t','phase','train_n','actual','delta'],columns='method',values='forecast').reset_index()
+    records=wide.merge(s[['sc','seed','c','t','distance','change']],on=['sc','seed','c','t'],validate='1:1')
+    records['latest_label']=records.t-1
+    records['valid_until']=records.phase
+    records=records.merge(p[p.model==2][['sc','seed','c','phase','brier']].rename(columns={'phase':'latest_label','brier':'last_measured'}),on=['sc','seed','c','latest_label'],validate='1:1')
+    records.drop(columns=['actual','delta']).to_csv(OUT/'source_records.csv',index=False)
+    assert len(records)==750
+    phase=group.groupby('phase')[['B3','B4','B5','delta']].mean()
+    add('Per fase',phase)
+    cal=[]
+    for sc in SCEN:
+        for seed in SEEDS:
+            with np.load(OUT/f'{sc}_{seed}/predictions.npz') as preds,np.load(OUT/f'{sc}_ids.npz') as ids:
+                for c in [1,2,3]:
+                    with np.load(OUT/f'K{c}_test.npz') as d:
+                        y=pd.Series(d['y'],index=d['ids']).loc[ids[f'{c}_test'][10:].ravel()].values
+                    for j in [1,2,3]:
+                        score=np.concatenate([preds[f'{c}_{t}_{j}'] for t in range(11,21)])
+                        bins=np.minimum((10*score).astype(int),9)
+                        for b in np.unique(bins):
+                            z=bins==b;cal.append([c,j,b,z.sum(),score[z].sum(),y[z].sum()])
+    cal=pd.DataFrame(cal,columns='c model bin n pred obs'.split()).groupby(['c','model','bin']).sum().reset_index()
+    for k in ['pred','obs']:cal[k]/=cal.n
+    cal.to_csv(OUT/'calibration.csv',index=False)
+    (ROOT/'notebook10/hasil.md').write_text('# Lampiran evaluasi federatif\n\nAngka adalah rata-rata lima seed dan lima urutan simulasi kecuali dinyatakan lain. Kode klien 1, 2, 3 mewakili CIC2017, CIC2018 dan CIC2019. Model 0–4 mengikuti M0–M4. Galat dihitung pada fase 11–20. Selisih negatif berarti B4 memiliki galat lebih rendah. Kolom random menyatakan ekspektasi jumlah temuan jika pemilihan acak. Kolom oracle menyatakan jumlah putaran dengan sedikitnya satu penurunan.\n\n'+'\n\n'.join(plots)+'\n',encoding='utf8')
+    plt.rcParams.update({'font.size':10,'axes.spines.right':False,'axes.spines.top':False,'axes.grid':True,'grid.alpha':.19})
+    colors=['#3064a9','#14806c','#c14f26']
+    def save(fig,name):
+        fig.savefig(FIG/(name+'.png'),dpi=180,bbox_inches='tight');plt.close(fig)
+    fig,axes=plt.subplots(1,3,figsize=(11.6,3.9),layout='constrained')
+    for c,ax in enumerate(axes,1):
+        ax.plot([0,1],[0,1],ls='--',color='#8296a0')
+        for j,col,label in zip([1,2,3],colors,['Lokal','Global','Personal']):
+            sub=cal[(cal.c==c)&(cal.model==j)]
+            ax.plot(sub.pred,sub.obs,'o-',label=label,color=col,ms=4)
+        ax.set(xlim=(-.02,1.02),ylim=(-.02,1.02),title=f'K{c}  ·  CIC{2016+c}',xlabel='Probabilitas prediksi')
+    axes[0].set_ylabel('Proporsi serangan');axes[0].legend(frameon=False)
+    save(fig,'reliabilitas')
+    fig,axes=plt.subplots(2,1,figsize=(9.8,6),layout='constrained',sharex=True)
+    for c,col in enumerate(colors,1):
+        sub=s[(s.sc=='S2K3')&(s.c==c)].groupby('t').distance.mean()
+        actual=p[(p.sc=='S2K3')&(p.c==c)&(p.model==2)].groupby('phase').brier.mean()
+        axes[0].plot(sub.index+1,sub,'o-',ms=4,color=col,label=f'K{c}')
+        axes[1].plot(actual.index,actual,'o-',color=col,ms=4)
+    axes[0].set_ylabel('Jarak atribusi t − 1 ke t')
+    axes[0].legend(ncol=3,frameon=False)
+    axes[1].set(ylabel='Brier fase t + 1',xlabel='Fase evaluasi (t + 1)',xticks=range(2,21))
+    for ax in axes:ax.axvspan(5.5,13.5,color='#e3af51',alpha=.15)
+    save(fig,'fase')
+    fig,axes=plt.subplots(1,2,figsize=(11.4,4.5),layout='constrained')
+    ax=axes[0]
+    for k,col in zip(['B3','B4','B5'],colors):
+        ax.plot(phase.index,phase[k],'o-',ms=4,color=col,label=k)
+    ax.set(xlabel='Fase evaluasi',ylabel='Galat absolut rata-rata',xticks=range(11,21));ax.legend(frameon=False)
+    ax=axes[1]
+    sub=ci.query("reference=='B3' and length==3").iloc[:9].copy()
+    for j,r in enumerate(sub.itertuples()):
+        ax.plot([r.lo,r.hi],[j,j],color=colors[0],lw=2)
+        ax.scatter(r.delta,j,color=colors[2],zorder=3)
+    ax.set_yticks(range(len(sub)),sub.scope.replace({'all':'Gabungan'}));ax.invert_yaxis()
+    ax.axvline(0,ls='--',color='gray');ax.set_xlabel('Selisih galat B4 − B3 dan IK 95%')
+    save(fig,'prakiraan')
+    print(group.mean(numeric_only=True).round(6))
+if __name__=='__main__':run()

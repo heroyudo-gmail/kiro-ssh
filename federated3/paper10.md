@@ -208,7 +208,7 @@ Pada K2, model personal lebih dekat dengan model global dalam pilihan fitur utam
 
 Pada perbandingan dua versi global berturutan, rerata median jarak atribusi mencapai 0,07438 ketika keputusan tetap dan 0,08934 ketika keputusan berubah. Hanya kelompok yang berisi observasi yang masuk perhitungan. Kelompok dengan keputusan berubah berisi rata-rata sekitar lima aliran per panel sehingga estimasinya lebih rentan terhadap variasi sampel.
 
-![Evaluasi keandalan model per klien](figure-p9/reliabilitas.png)
+![Evaluasi keandalan model per klien](figure-p10/reliabilitas.png)
 
 ### 4.2 Nilai tambahan atribusi (RQ2)
 
@@ -223,7 +223,7 @@ Pada perbandingan dua versi global berturutan, rerata median jarak atribusi menc
 
 B2 menghasilkan MAE terendah secara deskriptif. Perbandingan utama B4 dengan B3 mengisolasi penambahan empat ringkasan atribusi. Selisih MAE sebesar +0,000045 memiliki simpangan baku antar-seed 0,00017 dan interval kepercayaan 95% [−0,00029, 0,00029]. Blok dua dan empat fase juga menghasilkan interval yang mencakup nol. Hasil ini belum menunjukkan manfaat rata-rata yang konsisten maupun kesetaraan kedua pemantau.
 
-![Perbandingan prakiraan](figure-p9/prakiraan.png)
+![Perbandingan prakiraan](figure-p10/prakiraan.png)
 
 ### 4.3 Variasi antarurutan dan klien (RQ3)
 
@@ -237,7 +237,7 @@ B2 menghasilkan MAE terendah secara deskriptif. Perbandingan utama B4 dengan B3 
 
 B4 menurunkan galat pada dua dari lima urutan dan lima dari sepuluh fase evaluasi. Berdasarkan klien, selisihnya −0,00017 pada K1, −0,00034 pada K2, dan +0,00064 pada K3. Ketiga interval per klien mencakup nol. Rerata keseluruhan memberi bobot 60% pada perubahan mendadak karena S2 mencakup tiga urutan.
 
-![Galat prakiraan per fase](figure-p9/fase.png)
+![Galat prakiraan per fase](figure-p10/fase.png)
 
 Pada penalti ridge 1 dan 100, MAE B4 tetap lebih tinggi daripada B3. Pada seed 42, peningkatan jumlah titik integrasi dari 32 menjadi 64 mengubah jarak atribusi rata-rata antarversi dari 0,06910 menjadi 0,06891. Acuan median gabungan menghasilkan 0,06782. Jaccard untuk tiga, lima, dan sepuluh fitur berturut-turut sebesar 0,82669, 0,83286 dan 0,84691. Pemeriksaan ini menilai kestabilan pengukuran atribusi. Prakiraan utama hanya menggunakan konfigurasi 32 titik dan lima fitur.
 
@@ -265,7 +265,7 @@ Tabel berikut menunjukkan selisih MAE B4 dikurangi B3 pada lima urutan awal. Nil
 | M3 · Personal | +0,000344 | +0,001907 | +0,002091 | +0,001682 |
 | M4 · Replay | −0,000224 | −0,000179 | +0,001285 | +0,001106 |
 
-Untuk M4, penambahan IG menurunkan MAE Brier dari 0,008400 menjadi 0,008177, dengan interval selisih [−0,000528, 0,000027]. Pada M3, intervalnya [0,000091, 0,000635]. Untuk FNR dan HC-FNR, keenam selisih mengarah pada galat yang lebih besar dan seluruh batas bawah interval eksploratif berada di atas nol. ECE rata-rata M2 pada fase 11–20 adalah 0,03887. Hasil lintas target bersifat eksploratif karena banyak perbandingan dilakukan tanpa koreksi simultan. [Lampiran tambahan](notebook9/tambahan.md) memuat keenam pemantau dan interval setiap pasangan. Lampiran memakai indeks bootstrap yang sama untuk seluruh kontras sehingga batas interval M2 sedikit berbeda dari simulasi bootstrap awal.
+Untuk M4, penambahan IG menurunkan MAE Brier dari 0,008400 menjadi 0,008177, dengan interval selisih [−0,000528, 0,000027]. Pada M3, intervalnya [0,000091, 0,000635]. Untuk FNR dan HC-FNR, keenam selisih mengarah pada galat yang lebih besar dan seluruh batas bawah interval eksploratif berada di atas nol. ECE rata-rata M2 pada fase 11–20 adalah 0,03887. Hasil lintas target bersifat eksploratif karena banyak perbandingan dilakukan tanpa koreksi simultan. [Lampiran tambahan](notebook10/tambahan.md) memuat keenam pemantau dan interval setiap pasangan. Lampiran memakai indeks bootstrap yang sama untuk seluruh kontras sehingga batas interval M2 sedikit berbeda dari simulasi bootstrap awal.
 
 ### 4.6 Pergeseran berdasarkan hari, keluarga dan fitur
 
@@ -325,9 +325,9 @@ Pada tiga klien simulasi, penjelasan dapat berubah meskipun kelas prediksi tetap
 
 ## Reproduksibilitas
 
-[Notebook eksperimen](notebook9/paper9.ipynb), [petunjuk eksekusi lokal](notebook9/README.md), [checksum sumber](notebook9/sumber.sha256), dan [tabel rinci](notebook9/hasil.md) menyertai naskah. Skrip verifikasi memeriksa konsistensi prediksi dari bobot tersimpan, atribusi model beku dan batas waktu label. Ringkasan per sumber di `out_p9/source_records.csv` mencatat prakiraan beserta batas label terakhir dan fase berlakunya. Nilai prakiraan menyatakan galat probabilitas yang diharapkan pada satu panel dan tidak dapat ditafsirkan sebagai probabilitas serangan individual.
+[Notebook eksperimen](notebook10/paper10.ipynb), [petunjuk eksekusi lokal](notebook10/README.md), [checksum sumber](notebook10/sumber.sha256), dan [tabel rinci](notebook10/hasil.md) menyertai naskah. Skrip verifikasi memeriksa konsistensi prediksi dari bobot tersimpan, atribusi model beku dan batas waktu label. Ringkasan per sumber di `out_p10/source_records.csv` mencatat prakiraan beserta batas label terakhir dan fase berlakunya. Nilai prakiraan menyatakan galat probabilitas yang diharapkan pada satu panel dan tidak dapat ditafsirkan sebagai probabilitas serangan individual.
 
-[Lampiran perluasan](notebook9/tambahan.md) menyajikan hasil untuk tiga model, empat target, kontrol diagnostik, dan simulasi kapasitas pemeriksaan.
+[Lampiran perluasan](notebook10/tambahan.md) menyajikan hasil untuk tiga model, empat target, kontrol diagnostik, dan simulasi kapasitas pemeriksaan.
 
 ## Referensi
 

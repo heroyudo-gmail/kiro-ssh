@@ -337,7 +337,7 @@ Pada UNSW, selalu memantau dan selalu mengintervensi menghasilkan kerugian masin
 | Bukti pada model lokal F0−F2 | +9,42 [−0,21 hingga 19,06] | +77,07 [52,32 hingga 101,83] |
 | Bukti setelah federasi F1−F3 | −7,12 [−28,07 hingga 13,83] | −25,89 [−43,65 hingga −8,13] |
 
-![Efek pelatihan, bukti, interaksi dan gabungan menurut domain](figure13/l13_effects.png)
+![Efek pelatihan, bukti, interaksi dan gabungan menurut domain](figure14/l13_effects.png)
 
 **Figure 1. Paired loss reductions across domains.** Titik di kanan nol menunjukkan penurunan kerugian. Rentang sumbu berbeda antarpanel. Garis mendatar menggambarkan variasi rerata akibat pengulangan simulasi pada data tetap.
 
@@ -354,7 +354,7 @@ Pada CIC, penggunaan federasi saja menghemat 211,15 unit dibandingkan F0. Penamb
 | Org-3 | 2 | 46,26 | −102,85 | −46,68 | +962,03 |
 | Org-4 | 4 | 62,16 | −23,22 | +15,79 | +27,25 |
 
-![Sebaran manfaat pada setiap organisasi UNSW](figure13/l13_clients.png)
+![Sebaran manfaat pada setiap organisasi UNSW](figure14/l13_clients.png)
 
 **Figure 2. Within-client effects on UNSW-NB15.** Legenda di bagian atas membedakan setiap partisi tunggal (titik berwarna) dari rata-rata penerima (berlian gelap). Panel kiri membandingkan F3 dengan F0, sedangkan panel kanan mengisolasi penambahan bukti setelah federasi.
 
@@ -453,7 +453,7 @@ Pada CIC, manfaat gabungan positif pada 20 dari 24 susunan dengan rentang −122
 
 Pada UNSW, G₀ menghemat 24,09 unit terhadap F3 dan 16,97 terhadap F1 (nilai p Holm 0,0059 dan 0,0152). Pada CIC, selisih terhadap kedua acuan belum meyakinkan pada 20 pembagian (keduanya 0,2854). Untuk interaksi pada Tabel 6, nilai p terkoreksi sebesar 0,0822 pada UNSW dan kurang dari 0,001 pada CIC. Interval per kontras dalam Tabel 6 tidak dikoreksi untuk perbandingan berganda.
 
-![Kebijakan aktif yang lolos dan gagal serta keputusan yang kembali ke detektor](figure13/l13_boundary.png)
+![Kebijakan aktif yang lolos dan gagal serta keputusan yang kembali ke detektor](figure14/l13_boundary.png)
 
 **Figure 3. Frozen policy checks by recipient loss tolerance.** Hijau menunjukkan kebijakan aktif yang lolos pemeriksaan risiko. Jingga menunjukkan kebijakan aktif yang gagal. Abu-abu menunjukkan keputusan detektor tanpa pengaruh laporan. Setiap kolom mencakup 20 pembagian yang sama.
 
@@ -509,7 +509,7 @@ Pada UNSW, CVaR rata-rata meningkat dari 30,01 pada bobot 0,10 menjadi 131,70 pa
 
 Pada uji awal, pengendali keras berbasis skor, kunci dan ketersediaan laporan mempertahankan 14,40 dari 16,97 unit manfaat G₀ pada UNSW. Pada CIC satu hari dan gabungan, seluruh gelombang menolak bukti sehingga CVaR tambahan terhadap F1 turun dari 93,44 dan 35,71 menjadi nol. Keberhasilan ini terjadi tanpa perubahan tindakan pada gelombang tersebut.
 
-![Batas risiko-cakupan empiris dan perbandingan batas keamanan lintas rezim](figure13/l13_frontier.png)
+![Batas risiko-cakupan empiris dan perbandingan batas keamanan lintas rezim](figure14/l13_frontier.png)
 
 **Figure 4. Empirical risk–coverage frontier and cross-regime safety boundary checks.** Panel A membandingkan kurva penskalaan bobot $\lambda$ (garis putus-putus), sapuan margin RACE-Fusion $G_m$ (garis utuh) dan pelindung OOD tanpa label (bintang) pada UNSW dan CIC multi-hari. Panel B merangkum proporsi partisi yang aktif-lolos, aktif-gagal dan tanpa perubahan tindakan pada toleransi $\epsilon=25$ lintas empat rezim uji.
 
@@ -566,7 +566,7 @@ Pada toleransi 25 dan risiko 5%, jumlah aktif yang lolos pada empat tahap tetap 
 
 Tabel 19 menguji setiap metode langsung pada data akhir yang sama tanpa memilih pemenang dari data tersebut. Kolom terakhir menggunakan batas atas risiko satu sisi 97,5% pada 2.000 rangkaian dengan toleransi 25 unit dan risiko 5%. Ini adalah diagnostik risiko per metode, bukan sertifikasi gabungan pada Tabel 18. Gerbang belajar memberi manfaat tertinggi di UNSW di antara metode tanpa label uji. Median menghasilkan manfaat tertinggi di CIC gabungan tetapi gagal memenuhi kendala risiko pada seluruh pembagian. Oracle hanya memberikan acuan bagi perubahan yang tersedia dari F3.
 
-![Manfaat dan risiko ekor tiga pengendali](figure13/l13_adaptive.png)
+![Manfaat dan risiko ekor tiga pengendali](figure14/l13_adaptive.png)
 
 **Figure 5. Average benefit and tail risk relative to the federated detector.** Kedua pengendali pergeseran pada gambar ini memakai histogram skor yang sama. Penolakan keras menghasilkan nol pada kedua ukuran CIC karena keputusan F1 dipertahankan.
 
@@ -626,7 +626,7 @@ Durasi pemulihan merupakan asumsi skenario pada episode terpisah. Simulator tida
 
 ### 6.3 Reproducibility
 
-Rangkaian analisis tersedia dalam direktori `notebook13/`. Skrip `l13_04_factorial.py` mencatat sidik SHA-256 berkas masukan, versi perangkat lunak, ukuran partisi dan hasil setiap kondisi. Skrip `l13_05_summary.py` menghasilkan kontras berpasangan serta Gambar 1 dan 2, sedangkan `l13_06_checks.py` memverifikasi kembali kerugian dari frekuensi kesalahan dan menit gangguan, sensitivitas durasi, serta uji *leave-one-out* penerima. Skrip `l13_07_models.py` hingga `l13_11_replication.py` merekonstruksi model, menjalankan seleksi penerima, membandingkan MLP, menghasilkan Gambar 3 dan mengulangi analisis pada 100 pembagian tambahan. Skrip `l13_12_frontier_multiday.py`, `l13_13_decouple_mlp_boundary.py` dan `l13_14_q1_figures.py` menjalankan perluasan frontier kebijakan empiris, pelindung OOD tanpa label, transfer multi-hari CSE-CIC-IDS2018, kontrol dekopel `attack_cat`, pemeriksaan batas MLP-FedAvg/FedProx serta menghasilkan Gambar 4. Kami memastikan seluruh kerugian F0–F3 pada 20 pembagian heterogen awal terekam identik sebelum membandingkan kebijakan baru. Skrip l13_15 hingga l13_20 mencakup sertifikasi, gerbang adaptif, SFM, skala, pemeriksaan agregat dan pengukuran serialisasi. Waktu pengukuran dapat berbeda antarperangkat.
+Rangkaian analisis tersedia dalam direktori `notebook14/`. Skrip `l13_04_factorial.py` mencatat sidik SHA-256 berkas masukan, versi perangkat lunak, ukuran partisi dan hasil setiap kondisi. Skrip `l13_05_summary.py` menghasilkan kontras berpasangan serta Gambar 1 dan 2, sedangkan `l13_06_checks.py` memverifikasi kembali kerugian dari frekuensi kesalahan dan menit gangguan, sensitivitas durasi, serta uji *leave-one-out* penerima. Skrip `l13_07_models.py` hingga `l13_11_replication.py` merekonstruksi model, menjalankan seleksi penerima, membandingkan MLP, menghasilkan Gambar 3 dan mengulangi analisis pada 100 pembagian tambahan. Skrip `l13_12_frontier_multiday.py`, `l13_13_decouple_mlp_boundary.py` dan `l13_14_q1_figures.py` menjalankan perluasan frontier kebijakan empiris, pelindung OOD tanpa label, transfer multi-hari CSE-CIC-IDS2018, kontrol dekopel `attack_cat`, pemeriksaan batas MLP-FedAvg/FedProx serta menghasilkan Gambar 4. Kami memastikan seluruh kerugian F0–F3 pada 20 pembagian heterogen awal terekam identik sebelum membandingkan kebijakan baru. Skrip l13_15 hingga l13_20 mencakup sertifikasi, gerbang adaptif, SFM, skala, pemeriksaan agregat dan pengukuran serialisasi. Waktu pengukuran dapat berbeda antarperangkat.
 
 ## 7. Conclusion
 

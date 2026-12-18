@@ -1,0 +1,1148 @@
+% =====================================================================
+%  VERSI KERJA BAHASA INDONESIA (working draft) untuk revisi.
+%  Baseline English asli ada di paper1.tex (jangan diubah).
+%  Setelah semua revisi selesai & disetujui, versi ini akan
+%  diterjemahkan kembali ke Bahasa Inggris untuk submission ke IJECE.
+% =====================================================================
+\documentclass{iaesarticle}
+
+%%required package. add for your convenient, but do not remove the initial
+\setlength{\headsep}{0.15in}
+\usepackage{amsmath, amsfonts, amssymb, float, fancyhdr}
+\usepackage[figuresright]{rotating}
+\usepackage{authblk, graphicx, indentfirst, lastpage, lipsum}
+\usepackage{pifont}
+\renewcommand{\Authsep}{, }
+\renewcommand{\Authand}{, }
+\renewcommand{\Authands}{, }
+\setlength{\affilsep}{0cm}
+\renewcommand\Authfont{\normalsize}
+\renewcommand\Affilfont{\fontsize{8}{10}\mdseries}
+\makeatletter
+\renewcommand{\@biblabel}[1]{[#1]\hfill}
+\renewcommand\AB@authnote[1]{\textsuperscript{\normalfont\bfseries#1}}
+\makeatother
+\usepackage[font=normalsize]{subfig, caption}
+\usepackage{epstopdf}
+\usepackage[left=3cm, right=2.5cm, top=2.5cm, bottom=2.5cm, includehead, includefoot]{geometry}
+\usepackage[justification=centering]{caption}
+\captionsetup{labelsep=period}
+\usepackage{titlesec}
+\usepackage[table]{xcolor}
+\titleformat{\section}
+{\normalfont\normalsize\bfseries\uppercase}{\thesection}{1.7em}{}
+\titleformat{\subsection}
+{\normalfont\normalsize\bfseries}{\thesubsection}{.95em}{}
+\titleformat{\subsubsection}
+{\bfseries}{\thesubsubsection}{.2em}{}
+\titlespacing*{\section}{0cm}{0.7cm}{0cm}
+\usepackage{enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{ragged2e}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{fleqn}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, shapes.geometric, positioning}
+
+% --- Placeholder gambar sementara (hapus/ganti saat gambar asli tersedia) ---
+\newcommand{\figplaceholder}[2]{%
+  \fbox{\parbox[c][3.2cm][c]{#1}{\centering\ttfamily\small [Gambar menyusul: #2]}}%
+}
+
+\CopyrightLine[]{}{\textit{This is an open access article under the \textcolor{blue}{\underline{CC BY-SA}} license.}
+\vspace{.5em}}
+
+%%author
+\author[1]{\bfseries Hero Yudo Martono}
+\author[2]{\bfseries Nafisah Rahmadani Harahap}
+\author[3]{\bfseries Iwan Syarif}
+\author[4]{\bfseries Ferry Astika Saputra}
+
+%%author's affiliation
+\affil[1,2,3,4]{Departemen Teknik Informatika, Politeknik Elektronika Negeri Surabaya, Surabaya, Indonesia}
+
+%%title and shortitle (for footer)
+\title{Perancangan sistem cadangan berbasis awan menggunakan algoritma multi-kompresi untuk mitigasi serangan ransomware}
+\shorttitle{Perancangan sistem cadangan berbasis awan menggunakan algoritma multi-kompresi ... (Martono)}
+
+%%starting
+\begin{document}
+\setcounter{page}{1}
+
+%%indentation. do not change
+\setlength{\parindent}{1.27cm}
+
+%%header and footer setting. do not change
+\pagestyle{fancy}
+\fancyhfoffset{0cm}
+
+%%journal info
+\journalname{International Journal of Electrical and Computer Engineering (IJECE)}
+\journalshortname{Int J Elec \& Comp Eng}
+\journalhomepage{http://ijece.iaescore.com}
+\vol{99}
+\no{1}
+\months{Month}
+\years{2099}
+\issn{2088-8708}
+\DOI{10.11591}
+\pagefirst{1}
+\pagelast{1x}
+\IDpaper{42551}
+
+%%build title
+\maketitle
+
+%%border setting. do not change
+\hrule
+\vspace{.1em}
+\hrule
+\vspace{.5em}
+\noindent
+\parbox[t][][s]{0.315\textwidth}{%
+\textbf{Info Artikel}
+\vspace{.5em}
+\hrule
+\vspace{.5em}
+\begin{history}
+\vspace{.5em}
+Received month dd, yyyy
+
+Revised month dd, yyyy
+
+Accepted month dd, yyyy
+
+\vspace{.7em}
+\end{history}
+\vspace{.5em}
+\hrule
+\vspace{.5em}
+\begin{keyword}
+\vspace{.5em}
+Cadangan dan pemulihan awan \sep
+Ketahanan ransomware \sep
+Cadangan air-gapped \sep
+Kompresi lossless \sep
+Deteksi anomali
+\vspace{.5em}
+\end{keyword}
+\vspace{\fill}
+}
+\parbox{0.020\textwidth}{\hspace{0.5em}}
+\parbox[t][][s]{0.65\textwidth}{%
+\begin{abstract}
+\vspace{.3em}
+Ransomware kini menjadi salah satu ancaman paling merugikan bagi ketersediaan dan integritas data di lingkungan penyimpanan awan. Persoalannya, sistem cadangan konvensional masih menyimpan celah: repositori cadangannya kerap dapat dijangkau langsung dari sistem utama, sehingga ikut terinfeksi ketika serangan terjadi. Di sisi lain, penggunaan satu algoritma kompresi untuk semua berkas jarang efisien karena tipe berkas yang ditangani sangat beragam. Penelitian ini menjawab kedua persoalan tersebut melalui sistem cadangan awan yang memadukan mekanisme \textit{air-gapped} dengan kompresi \textit{lossless} multi-algoritma yang dipilih secara adaptif. Untuk membedakan enkripsi cadangan yang sah dari perusakan berkas oleh ransomware, sistem memeriksa tiga indikator sekaligus: nilai \textit{hash} SHA-256, metadata, dan struktur berkas. Pengujian dilakukan secara terkendali menggunakan model serangan tersimulasi---tanpa menjalankan \textit{malware} sungguhan---pada \textit{dataset} sintetis terbatas berisi 43 berkas dengan tipe dan ukuran yang bervariasi, baik dalam kondisi normal maupun saat diserang. Pada berkas teks ber-entropi rendah, kompresi mampu memangkas penyimpanan hingga 89,5\% (log) dan 81,1\% (CSV) dengan Brotli; Snappy dan LZ4 memberi penghematan 66--80\% namun jauh lebih cepat. Sebaliknya, berkas JPG dan XLSX yang sudah terkompresi nyaris tidak menyusut. Ketika diserang, sistem memulihkan seluruh 43 berkas tanpa satu pun galat dalam waktu 4,3--5,3 detik, dengan \textit{False Positive Rate} (FPR) dan \textit{False Negative Rate} (FNR) sama-sama 0\% pada lingkungan uji terkendali. Temuan ini memperlihatkan bahwa pemaduan isolasi \textit{air-gapped}, kompresi adaptif, dan verifikasi integritas dapat memperkuat keamanan sekaligus efisiensi penyimpanan cadangan awan terhadap ransomware.
+\end{abstract}
+}
+\parbox[l]{\textwidth}{%
+\rule{0.275\textwidth}{0.5pt} \hspace{0.5cm} \hrulefill
+\\
+\emph{\textbf{Penulis Korespondensi:}}
+\vspace{.5em}\\
+Hero Yudo Martono\\
+Departemen Teknik Informatika, Politeknik Elektronika Negeri Surabaya\\
+Surabaya, Indonesia\\
+Email: hero@pens.ac.id
+}
+\vspace{.5em}
+\hrule
+\vspace{.1em}
+\hrule
+
+%% main text
+\section{Pendahuluan}
+\label{sec:pendahuluan}
+Selama satu dekade terakhir, teknologi digital berkembang cepat dan mengubah wajah banyak sektor---sektor keuangan salah satu yang paling terdampak. Digitalisasi di bidang ini tidak lagi sebatas memproses transaksi; ia kini merambah pencatatan data, pelaporan, pemantauan risiko, hingga analitik waktu-nyata \cite{1}, \cite{2}. Konsekuensinya, volume data yang harus dikelola membengkak dan menuntut penyimpanan berskala besar yang aman sekaligus efisien, di tengah ancaman siber yang terus bertambah \cite{3}, \cite{4}. Data yang menumpuk itu beragam bentuknya: catatan transaksi harian, log sistem, data pengguna, laporan keuangan, sampai dokumen audit \cite{5}. Sebuah institusi keuangan bisa memproses jutaan transaksi per hari dan menghasilkan ratusan gigabyte hingga terabyte data yang wajib diarsipkan untuk kebutuhan operasional, audit, maupun kepatuhan regulasi. Kebutuhan inilah yang menuntut sistem penyimpanan yang tidak hanya aman dan hemat, tetapi juga ditopang mekanisme cadangan yang menjamin data tetap tersedia dan utuh.
+
+Di antara berbagai ancaman siber, ransomware menempati posisi paling mengkhawatirkan bagi organisasi masa kini. \textit{Malware} jenis ini mengunci data korban lewat enkripsi lalu meminta tebusan sebagai syarat pemulihan akses \cite{5}, \cite{6}. Yang membuatnya makin berbahaya, varian mutakhir tidak berhenti pada sistem produksi---infrastruktur cadangan yang masih terhubung ke jaringan pun ikut disasar \cite{7}, \cite{8}. Bila cadangan sampai terinfeksi, peluang memulihkan data kritis lenyap, dan organisasi menanggung gangguan operasional, kerugian finansial, sekaligus rusaknya reputasi \cite{9}. Laporan Sophos \textit{State of Ransomware in Financial Services 2024} bahkan mencatat sekitar 43\% perangkat di organisasi keuangan pernah terdampak insiden semacam ini. Kenyataan ini menegaskan bahwa cadangan konvensional yang selalu tersambung ke jaringan tidak lagi cukup diandalkan. Salah satu jawaban yang terbukti ampuh adalah arsitektur cadangan \textit{air-gapped}, yakni mengisolasi penyimpanan cadangan---secara fisik maupun logis---dari jaringan utama sehingga ransomware tidak punya jalur langsung ke sana \cite{10}. Sayangnya, membangun \textit{air-gap} fisik penuh cenderung mahal dan rumit dioperasikan, terutama bagi organisasi kecil-menengah di negara berkembang. Karena itu, penelitian ini menempuh jalan \textit{air-gapped} logis: memanfaatkan \textit{mounting} terkontrol dan media cadangan terisolasi agar ketahanan terhadap ransomware tetap tercapai tanpa membebani biaya dan operasional. Rancangan yang diusulkan sengaja mengutamakan keterjangkauan, kemudahan penerapan, dan kecocokan dengan infrastruktur awan yang lazim dipakai organisasi lokal maupun institusi keuangan.
+
+Beberapa tahun terakhir, skala ancaman ini melonjak tajam. Sebuah survei yang merangkum lebih dari 50 artikel penelitian sepanjang 2020--2025 mencatat kerugian global akibat ransomware menembus 30 miliar dolar AS pada 2023---naik sekitar 900\% dari angka 2015---dengan lebih dari 493 juta serangan terdeteksi pada 2022, rata-rata tebusan 2,73 juta dolar AS pada 2024, dan gangguan operasional yang rata-rata berlangsung 21 hari \cite{41}. Tinjauan terbaru menambahkan catatan penting: ransomware kini memasuki era \textit{data exfiltration}, sementara sebagian besar riset akademik justru masih tertinggal dari pola serangan di lapangan \cite{23}, \cite{26}. Wujudnya pun berubah, dari sekadar mengunci layar menjadi rantai serangan berlapis yang menerapkan \textit{double} bahkan \textit{triple extortion}---mengenkripsi data, membocorkannya, lalu melancarkan DDoS. Situasi kian pelik dengan hadirnya model \textit{Ransomware-as-a-Service} (RaaS) di \textit{darknet} \cite{40} dan pergeseran taktik yang terekam sepanjang masa pandemi \cite{33}. Semua ini menunjukkan bahwa bertahan hanya dengan mencegah infeksi sudah tidak memadai \cite{42}, \cite{46}. Untuk menertibkan beragam pendekatan pertahanan, literatur menawarkan kerangka \textit{Detection--Avoidance--Mitigation} (DAM) yang membaginya ke dalam tiga tahap: deteksi (analisis statis, dinamis, dan hibrida), penghindaran (kesadaran keamanan dan \textit{hardening}), serta mitigasi (pencadangan dan pemulihan) \cite{42}. Dalam peta ini, penelitian kami menempati tahap \textbf{mitigasi dan pemulihan}: memastikan data tetap tersedia dan bisa dipulihkan sekalipun deteksi dini gagal, alih-alih ikut berlomba pada akurasi deteksi berbasis \textit{machine learning}.
+
+Persoalan tidak berhenti pada keamanan. Volume data arsip yang terus membesar membuat efisiensi penyimpanan sama pentingnya. Untuk data yang jarang disentuh---log transaksi, catatan audit, cadangan sistem---banyak organisasi beralih ke penyimpanan awan dingin (\textit{cold cloud storage}) karena biayanya lebih ringan \cite{11}. Kendati begitu, menyimpan cadangan berskala besar di awan tetap menuntut optimasi ruang dan pengelolaan bandwidth yang cermat. Di sinilah kompresi \textit{lossless} berperan: memangkas kebutuhan penyimpanan tanpa mengorbankan keutuhan data \cite{12}, \cite{13}. Masalahnya, riset sebelumnya cenderung menggarap keamanan cadangan, mitigasi ransomware, atau kompresi sebagai topik yang berdiri sendiri-sendiri, sehingga jarang ada yang memadukan arsitektur cadangan aman dengan optimasi penyimpanan adaptif \cite{14}, \cite{15}. Sistem yang ada pun umumnya bertumpu pada satu algoritma kompresi statis, padahal tipe dan ukuran berkas yang berbeda menghadirkan karakteristik kompresi serta \textit{trade-off} kinerja yang tidak seragam \cite{16}, \cite{17}.
+
+Kaitan antara efisiensi kompresi dan keamanan sebenarnya bersumber pada satu sifat data: \textit{entropi}. Teori informasi Shannon menyatakan bahwa batas kompresi \textit{lossless} sebuah berkas ditentukan oleh entropinya, $H(X) = -\sum_{i} p(x_i)\log_2 p(x_i)$, yaitu jumlah bit minimum rata-rata yang dibutuhkan untuk merepresentasikan tiap simbol. Berkas ber-entropi rendah---\textit{plaintext} seperti CSV dan log yang penuh pola berulang---mengandung banyak redundansi sehingga bisa dipadatkan dengan leluasa. Sebaliknya, berkas ber-entropi tinggi seperti data terenkripsi atau JPG yang sudah terkompresi nyaris acak, sehingga hampir tidak bisa dikecilkan lagi. Sifat ini melahirkan dua konsekuensi yang saling terkait. Pertama, agar efisien, pemilihan algoritma kompresi semestinya menyesuaikan diri dengan entropi atau tipe berkas. Kedua, kenaikan entropi yang mendadak pada berkas yang semula rendah bisa menjadi sinyal enkripsi ilegal oleh ransomware. Sayangnya, deteksi bertumpu entropi punya titik lemah: teknik \textit{Format-Preserving Encryption} (FPE) menjaga struktur berkas sehingga entropi tidak melonjak mencolok dan detektor pun bisa terkecoh. Celah inilah yang menjadi \textit{research gap} penelitian kami---belum ada kerangka yang menyatukan (a) optimasi penyimpanan lewat kompresi adaptif berbasis karakteristik berkas, (b) isolasi cadangan yang tahan ransomware, dan (c) verifikasi integritas yang tidak semata bersandar pada entropi melainkan pada \textit{hash} dan metadata---dalam satu sistem cadangan awan.
+
+Alih-alih mengandalkan kompresi statis atau perlindungan cadangan yang terpisah seperti kebanyakan riset sebelumnya, penelitian ini menawarkan sistem cadangan awan yang terintegrasi---memadukan arsitektur penyimpanan \textit{air-gapped} dengan kerangka multi-kompresi adaptif. Sistemnya memilih secara dinamis di antara lima algoritma \textit{lossless}, yakni Gzip, Zstandard, Brotli, LZ4, dan Snappy, melalui seleksi berbasis aturan yang mempertimbangkan karakteristik berkas seperti ukuran dan tipe data, demi menyeimbangkan rasio kompresi, kecepatan, dan pemakaian sumber daya. Yang membedakannya, penelitian ini menyematkan deteksi anomali multi-indikator---perpaduan analisis \textit{hash} SHA-256, validasi metadata, dan inspeksi struktur berkas---untuk memisahkan pola enkripsi ransomware dari enkripsi AES-256 yang sah di dalam lingkungan cadangan. Kapabilitas ini menutup kelemahan yang kerap muncul pada studi terdahulu, yang cenderung memperlakukan semua berkas terenkripsi sama saja tanpa memisahkan enkripsi berbahaya dari enkripsi keamanan yang memang terotorisasi.
+
+Dengan demikian, kontribusi penelitian ini terletak pada pendekatan terpadu yang sekaligus menangani ketahanan ransomware, isolasi cadangan, efisiensi kompresi adaptif, dan verifikasi integritas di dalam satu kerangka cadangan awan. Perpaduan arsitektur \textit{air-gapped}, kompresi multi-algoritma adaptif, enkripsi AES-256, verifikasi integritas SHA-256, dan deteksi anomali multi-indikator ini dirancang untuk memperkuat keamanan cadangan sekaligus efisiensi penyimpanan jangka panjang pada infrastruktur data keuangan berbasis awan \cite{18}, \cite{19}, \cite{20}.
+
+\section{Penelitian Terkait}
+\label{sec:terkait}
+Beberapa penelitian terdahulu telah membahas sistem cadangan berbasis awan, teknik kompresi data, dan metode mitigasi ransomware. Namun, sebagian besar penelitian hanya berfokus pada satu aspek secara terpisah, seperti kinerja kompresi, efisiensi penyimpanan, atau keamanan cadangan, tanpa mengintegrasikan komponen-komponen tersebut ke dalam satu sistem terpadu. Selain itu, penelitian sebelumnya jarang membahas perbedaan mendasar antara arsitektur cadangan \textit{air-gapped} dan konvensional (non-\textit{air-gapped}) dalam skenario mitigasi ransomware. Perbandingan penelitian terkait dan sistem yang diusulkan disajikan pada Tabel~\ref{tab:related_work}.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Penelitian terkait}
+\label{tab:related_work}
+\begin{tabularx}{\textwidth}{@{}c p{2.2cm} X X X X@{}}
+\hline
+\textbf{No} & \textbf{Studi} & \textbf{Fokus Penelitian} & \textbf{Metode} & \textbf{Keterbatasan} & \textbf{Kontribusi penelitian ini} \\
+\hline
+1 & M. Smith dan Lee, Data in Brief 2023 & Evaluasi kinerja algoritma kompresi & Gzip, Zstd, Brotli, LZ4, Snappy & Tidak membahas keamanan cadangan & Mengintegrasikan kompresi dengan sistem cadangan \\
+2 & S. Kumar dan R. Patel, 2024 & Kompresi data pada e-commerce berbasis awan & Brotli, Snappy, Gzip & Hanya berfokus pada kinerja transfer data & Diterapkan dalam sistem cadangan untuk efisiensi penyimpanan \\
+3 & A. Novak, P. Chen, dan R. Singh (2021) & Sistem cadangan untuk mitigasi ransomware & Kompresi hibrida + air-gapped & Fokus terbatas pada sektor keuangan & Implementasi cadangan awan dengan mekanisme deteksi anomali \\
+4 & S. Kumar dan R. Patel, IEEE Access, 2022 & Optimasi cadangan awan terhadap ransomware & Zstd, LZ4, Gzip & Tidak memberikan perbandingan komprehensif banyak algoritma & Evaluasi banyak algoritma kompresi \\
+5 & M. Sahu dan J. Panda, arXiv & Studi kompresi & Snappy, Gzip, BZIP2 & Analisis aspek efisiensi terbatas & Integrasi efisiensi penyimpanan dan keamanan \\
+6 & NIST (2024) Panduan Cadangan Air-Gapped & Cadangan luring aman untuk perlindungan ransomware & Penyimpanan air-gapped fisik/logis & Tidak mengoptimalkan efisiensi penyimpanan, tanpa kompresi & Menggabungkan cadangan air-gapped dengan multi-kompresi adaptif dan deteksi anomali \\
+\hline
+\end{tabularx}
+\end{table}
+
+Penelitian terdahulu umumnya berfokus pada kinerja kompresi atau keamanan cadangan secara terpisah. Smith dan Lee mengevaluasi beberapa algoritma kompresi tetapi tidak membahas perlindungan ransomware. Kumar dan Patel berfokus pada optimasi penyimpanan dan efisiensi cadangan awan tetapi tidak memiliki mekanisme deteksi anomali dan pemulihan otomatis. Sementara itu, Novak dkk. memperkenalkan sistem cadangan \textit{air-gapped} untuk mitigasi ransomware; namun, implementasinya masih terbatas dan tidak mengevaluasi efisiensi penyimpanan secara komprehensif.
+
+Berdasarkan keterbatasan tersebut, kebaruan (\textit{novelty}) penelitian yang diusulkan terletak pada pengintegrasian perlindungan cadangan \textit{air-gapped}, kompresi \textit{lossless} multi-algoritma adaptif, dan deteksi anomali menggunakan verifikasi \textit{hash} dan metadata dalam satu arsitektur cadangan berbasis awan. Integrasi ini meningkatkan ketahanan ransomware, efisiensi penyimpanan, kemampuan pemulihan otomatis, dan kelayakan penerapan praktis untuk lingkungan cadangan awan skala perusahaan.
+
+Perlu ditegaskan posisi penelitian ini di antara arus utama riset deteksi ransomware agar kontribusinya jelas. Sebagian besar penelitian mutakhir berfokus pada \textit{deteksi} berbasis pembelajaran mesin: pendekatan \textit{machine learning} klasik untuk klasifikasi ransomware dilaporkan mencapai akurasi tinggi dengan seleksi fitur \cite{31}, model \textit{deep learning} (CNN, LSTM, dan hibrida CNN--LSTM) mencapai 96--99\% pada \textit{dataset} seimbang \cite{30}, dan pendekatan deteksi berbantuan perangkat keras memanfaatkan \textit{automated machine learning} untuk meningkatkan ketahanan \cite{34}. Sistem deteksi waktu-nyata yang memantau instruksi enkripsi (AES-NI) pada CPU bahkan mampu menghentikan serangan setelah hanya 10--15 berkas terenkripsi \cite{32}. Namun, seluruh pendekatan deteksi ini menghadapi tantangan yang konsisten dilaporkan literatur: keterbatasan \textit{dataset} yang usang, sulitnya deteksi lintas-platform, dan munculnya teknik penghindaran canggih seperti \textit{Format-Preserving Encryption} (FPE) yang mengelabui deteksi berbasis entropi \cite{43}, \textit{fileless}, dan \textit{Living-off-the-Land} \cite{35}. Berbeda dengan arus tersebut, penelitian ini \textbf{tidak bersaing pada akurasi deteksi}, melainkan memperkuat lapisan \textit{mitigation/recovery}---sejalan dengan kelompok studi strategi pencadangan (aturan 3-2-1, \textit{immutable}/WORM, \textit{air-gapped}) yang melaporkan tingkat pemulihan tinggi tanpa membayar tebusan \cite{44}, dan didukung kerangka respons insiden ransomware yang terstruktur \cite{45}. Dengan demikian, sistem yang diusulkan bersifat komplementer terhadap detektor berbasis ML: ketika deteksi dini gagal, mekanisme integritas dan pemulihan terisolasi menjamin ketersediaan data.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Perbandingan konseptual sistem cadangan air-gapped dan non air-gapped}
+\label{tab:airgap_comparison}
+\begin{tabularx}{\textwidth}{@{}p{3.2cm} X X@{}}
+\hline
+\textbf{Aspek} & \textbf{Cadangan Air-Gapped} & \textbf{Cadangan Non Air-Gapped} \\
+\hline
+Konektivitas jaringan & Terisolasi (fisik atau logis) & Terhubung ke sistem utama \\
+Ketahanan ransomware & Tinggi & Rendah \\
+Risiko infeksi cadangan & Minimal & Berpotensi terkompromi \\
+Integritas data & Terjaga & Tidak pasti / gagal \\
+Kemampuan pemulihan & Andal & Tidak pasti / gagal \\
+Tingkat keamanan & Sangat tinggi & Sedang \\
+Strategi kompresi & Multi-algoritma adaptif & Kompresi statis tunggal \\
+Efisiensi penyimpanan & Reduksi hingga 70--80\% & Sedang \\
+\hline
+\end{tabularx}
+\end{table}
+
+Sebagaimana ditunjukkan pada Tabel~\ref{tab:airgap_comparison}, sistem cadangan \textit{air-gapped} memberikan perlindungan ransomware yang lebih kuat karena penyimpanan cadangan diisolasi dari jaringan utama. Namun, penelitian terdahulu belum sepenuhnya mengintegrasikan pendekatan ini dengan optimasi penyimpanan dan mekanisme deteksi anomali, yang memotivasi sistem yang diusulkan dalam penelitian ini. Dalam lingkungan penerapan praktis, banyak organisasi kecil dan menengah di Indonesia masih mengandalkan sistem cadangan awan konvensional yang terhubung atau solusi cadangan \textit{hosting} bawaan yang menggunakan kompresi algoritma tunggal dan repositori penyimpanan yang terus terhubung. Meskipun pendekatan ini memberikan kesederhanaan operasional, mereka tetap rentan terhadap propagasi ransomware karena repositori cadangan dapat diakses langsung dari sistem yang terkompromi.
+
+Dibandingkan dengan pendekatan cadangan konvensional, sistem yang diusulkan memberikan perlindungan tambahan melalui isolasi \textit{air-gapped} logis, verifikasi integritas otomatis, kompresi multi-algoritma adaptif, dan mekanisme pemulihan yang sadar-ransomware. Hasil eksperimen menunjukkan bahwa sistem yang diusulkan mencapai reduksi penyimpanan hingga 70--80\% untuk dataset terstruktur berukuran besar sambil mempertahankan pemulihan berhasil 100\% selama skenario simulasi ransomware.
+
+\section{Metode}
+\label{sec:metode}
+Penelitian ini menggunakan desain eksperimen kuantitatif untuk mengevaluasi kinerja sistem cadangan berbasis awan yang mengintegrasikan beberapa algoritma kompresi \textit{lossless} \cite{22}, \cite{24}, \cite{25}. Setiap algoritma diuji secara independen dalam konfigurasi mode-tunggal dengan parameter evaluasi mencakup efisiensi penyimpanan, waktu proses, dan ketahanan terhadap serangan ransomware tersimulasi. Sistem yang diusulkan mengadopsi arsitektur cadangan \textit{air-gapped} hibrida yang menggabungkan penyimpanan lokal luring dan penyimpanan awan \cite{21}, \cite{27}. Lingkungan eksperimen dirancang menyerupai sistem informasi keuangan dunia nyata, yang dicirikan oleh kebutuhan penyimpanan data berskala besar dan retensi jangka panjang, sekaligus memasukkan aspek deteksi dan mitigasi ransomware sebagaimana dibahas pada penelitian terdahulu \cite{28}, \cite{29}.
+
+\subsection{Arsitektur sistem}
+Arsitektur sistem yang diusulkan disusun menjadi tiga lapisan logis yang mendukung proses cadangan, kompresi, dan deteksi. Pada lapisan aplikasi, sistem mengelola operasi unggah berkas, cadangan, dan pemulihan. Setiap berkas masuk menjalani komputasi \textit{hash} kriptografis menggunakan algoritma SHA-256, ekstraksi metadata, dan analisis struktur berkas untuk membentuk garis dasar (\textit{baseline}) integritas. Informasi ini disimpan sebagai referensi untuk mendeteksi perubahan berkas di masa mendatang dan untuk membedakan modifikasi yang sah (misalnya cadangan atau enkripsi normal) dari perubahan jahat akibat aktivitas ransomware.
+
+Pada lapisan perlindungan dan kompresi, sistem melakukan inspeksi metadata awal untuk mendeteksi potensi anomali. Berkas kemudian \textbf{dikompresi terlebih dahulu} menggunakan salah satu dari lima algoritma kompresi \textit{lossless} (Gzip, Zstandard, Brotli, LZ4, atau Snappy), \textbf{baru kemudian dienkripsi} dengan AES-256. Urutan \textit{compress-then-encrypt} ini penting secara teknis: data yang telah dienkripsi memiliki entropi tinggi (mendekati keacakan) sehingga tidak dapat dikompresi secara efektif; dengan mengompresi \textit{plaintext} terlebih dahulu, penghematan penyimpanan yang sesungguhnya dapat diperoleh sebelum lapisan kerahasiaan diterapkan \cite{9}. Setiap algoritma diterapkan secara independen pada dataset yang sama untuk memperoleh pengukuran empiris, termasuk rasio kompresi dan waktu proses, yang memungkinkan perbandingan kinerja yang konsisten \cite{10}, \cite{36}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    font=\scriptsize,
+    node distance=0.45cm and 0.55cm,
+    stage/.style={draw, rounded corners=3pt, minimum width=1.9cm, minimum height=0.95cm,
+                  align=center, fill=blue!6, thick},
+    ar/.style={-{Stealth[length=2mm]}, thick, blue!55!black}
+]
+% Baris atas (alur maju: pencadangan)
+\node[stage] (user)  {Pengguna\\(akses data)};
+\node[stage, right=of user] (prod)  {Data\\Produksi};
+\node[stage, right=of prod] (det)   {Deteksi\\Ransomware};
+\node[stage, right=of det]  (enc)   {Enkripsi\\AES-256};
+\node[stage, right=of enc]  (comp)  {Kompresi\\(5 algoritma)};
+\node[stage, right=of comp, fill=red!8] (atk) {Serangan\\Ransomware};
+% panah baris atas
+\foreach \a/\b in {user/prod, prod/det, det/enc, enc/comp, comp/atk}
+   \draw[ar] (\a) -- (\b);
+% turun ke baris bawah
+\node[stage, below=1.0cm of atk, fill=orange!10] (bkp) {Ambil Cadangan\\(Air-Gapped)};
+\draw[ar] (atk) -- (bkp);
+% Baris bawah (alur balik: pemulihan) - kanan ke kiri
+\node[stage, left=of bkp]  (rest) {Pemulihan\\(Restore)};
+\node[stage, left=of rest] (dec)  {Dekripsi\\AES-256};
+\node[stage, left=of dec]  (val)  {Validasi\\Data (SHA-256)};
+\node[stage, left=of val, fill=green!8]  (eval) {Evaluasi};
+\foreach \a/\b in {bkp/rest, rest/dec, dec/val, val/eval}
+   \draw[ar] (\a) -- (\b);
+\end{tikzpicture}
+\vspace{.7em}
+\caption{Arsitektur sistem yang diusulkan mengintegrasikan enkripsi AES-256, kompresi multi-algoritma, dan cadangan air-gapped untuk perlindungan ransomware}
+\label{fig:architecture}
+\end{figure}
+
+Pada lapisan penyimpanan dan deteksi, berkas terenkripsi dan terkompresi disimpan dalam lingkungan \textit{air-gapped} untuk menjamin isolasi fisik dari jaringan produksi dan meningkatkan ketahanan terhadap serangan ransomware. Selain itu, data cadangan disinkronkan ke penyimpanan awan (Google Drive API pada implementasi asli, atau Amazon S3 pada replikasi berbasis cloud) untuk redundansi. Metadata kritis, termasuk ukuran berkas, waktu proses, dan nilai \textit{hash} SHA-256, dicatat untuk analisis kinerja, verifikasi integritas, dan deteksi anomali. Ketika aktivitas ransomware terdeteksi, sistem secara otomatis memulai proses pemulihan dari penyimpanan \textit{air-gapped}, diikuti dekompresi dan dekripsi AES-256 untuk memulihkan berkas ke keadaan aslinya.
+
+\subsection{Dataset dan akuisisi data}
+Dataset yang digunakan dalam penelitian ini terdiri dari data yang dibangkitkan secara sintetis yang dirancang menyerupai struktur cadangan perusahaan dan keuangan dunia nyata yang diadaptasi dari lingkungan operasional PT Equnix. Tidak ada data keuangan atau data produksi rahasia yang nyata yang digunakan dalam penelitian ini untuk menjaga kepatuhan privasi dan kerahasiaan data \cite{27}.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Karakteristik dataset yang digunakan dalam eksperimen}
+\label{tab:dataset}
+\begin{tabularx}{\textwidth}{@{}c p{1.9cm} p{1.4cm} c p{2.0cm} X@{}}
+\hline
+\textbf{No} & \textbf{Tipe Data} & \textbf{Format Berkas} & \textbf{Jumlah Berkas} & \textbf{Rentang Ukuran} & \textbf{Deskripsi} \\
+\hline
+1 & Data transaksi terstruktur & CSV & 9 berkas & 500 KB -- 1 GB & Digunakan untuk mengevaluasi kinerja kompresi pada data teks terstruktur dengan pola berulang; ukuran berkas divariasikan bertahap untuk menganalisis rasio kompresi dan waktu proses dari skala kecil ke besar. \\
+2 & Data log sistem & TXT / LOG & 9 berkas & 500 KB -- 1 GB & Mewakili log aplikasi dan jejak audit dengan struktur teks berulang; juga digunakan dalam simulasi serangan ransomware karena log adalah target umum. \\
+3 & Dokumen visual & JPG & 14 berkas & 154 -- 249 KB & Mewakili berkas biner dengan kompresi inheren, digunakan untuk mengevaluasi keterbatasan algoritma kompresi pada data yang sudah terkompresi. \\
+4 & Dokumen spreadsheet & XLSX & 11 berkas & 500 KB -- 650 MB & Mewakili laporan operasional dan keuangan yang umum digunakan pada sistem informasi keuangan. \\
+\hline
+\multicolumn{3}{@{}l}{\textbf{Total}} & \textbf{43 berkas} & & \\
+\hline
+\end{tabularx}
+\end{table}
+
+Dataset mencakup berbagai format berkas seperti CSV, LOG/TXT, JPG, dan XLSX dengan ukuran berkas yang beragam. Keberagaman ini memungkinkan evaluasi komprehensif lintas tipe data dan skala penyimpanan yang berbeda, mencerminkan sistem keuangan berbasis awan praktis dan mendukung skenario simulasi ransomware \cite{35}.
+
+Penggunaan \textit{dataset} sintetis dalam penelitian ini merupakan pilihan yang disengaja dan didasari beberapa pertimbangan. Pertama, \textit{dataset} ransomware publik yang tersedia saat ini---seperti kumpulan sampel \textit{behavioral} dan \textit{API-call} untuk pelatihan model deteksi---dirancang untuk tugas klasifikasi \textit{malware}, bukan untuk mengevaluasi sistem \textit{backup} dan pemulihan yang memerlukan berkas dokumen \textit{korban} (CSV, log, gambar, dan \textit{spreadsheet}) untuk dicadangkan lalu dirusak secara terkendali. Dengan demikian, tidak tersedia \textit{dataset} tolok ukur standar yang sesuai untuk skenario \textit{backup-recovery} seperti pada penelitian ini. Kedua, penggunaan data keuangan produksi yang sesungguhnya tidak dimungkinkan karena alasan privasi dan kerahasiaan. Ketiga, \textit{dataset} sintetis memberikan kontrol penuh atas tipe, ukuran, dan pola isi berkas, sehingga kinerja kompresi dan pemulihan dapat diuji secara sistematis dan dapat direproduksi. Meskipun demikian, penulis menyadari bahwa \textit{dataset} sintetis berukuran terbatas (43 berkas) membatasi generalisasi hasil; keterbatasan ini dibahas pada bagian kesimpulan sebagai arah pengembangan, termasuk kemungkinan validasi tambahan menggunakan korpus kompresi publik standar (misalnya \textit{Silesia Compression Corpus}) yang dapat direproduksi oleh peneliti lain.
+
+\subsection{Implementasi enkripsi dan dekripsi AES-256}
+Untuk menjamin kerahasiaan data, sistem mengimplementasikan \textit{Advanced Encryption Standard} (AES) dengan kunci 256-bit sebagai algoritma enkripsi simetris. Selama proses cadangan, berkas asli (\textit{plaintext}) dikompresi terlebih dahulu, kemudian hasil kompresinya dienkripsi menggunakan kunci rahasia AES-256, menghasilkan \textit{ciphertext} yang tidak terbaca. Berkas terkompresi-terenkripsi ini kemudian disimpan pada penyimpanan \textit{air-gapped} dan awan. Selama proses pemulihan, berkas diambil dari penyimpanan, diikuti dekompresi dan dekripsi menggunakan kunci yang sama untuk mengubah \textit{ciphertext} kembali menjadi \textit{plaintext}. Integritas data selanjutnya diverifikasi menggunakan \textit{hashing} SHA-256 untuk memastikan tidak ada kerusakan atau modifikasi tidak sah.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=1.4cm and 1.8cm,
+    box/.style={draw, rounded corners=2pt, minimum width=1.8cm, minimum height=0.9cm, align=center, font=\footnotesize},
+    keyb/.style={draw, rounded corners=2pt, minimum width=1.6cm, minimum height=0.7cm, align=center, font=\footnotesize\itshape, fill=blue!5},
+    ar/.style={-{Stealth[length=2.5mm]}, thick},
+    font=\footnotesize
+]
+% baris bawah: alur data
+\node[box] (sender) {Sender};
+\node[box, right=of sender, fill=blue!15] (enc) {Encryption\\Server};
+\node[box, right=2.8cm of enc, fill=blue!15] (dec) {Decryption\\Server};
+\node[box, right=of dec] (recv) {Receiver};
+% baris atas: kunci
+\node[keyb, above=1.2cm of enc] (k1) {Secret Key};
+\node[keyb, above=1.2cm of dec] (k2) {Secret Key};
+% panah data
+\draw[ar] (sender) -- node[above]{\scriptsize Plaintext} (enc);
+\draw[ar, line width=1pt] (enc) -- node[above]{\scriptsize Ciphertext} (dec);
+\draw[ar] (dec) -- node[above]{\scriptsize Plaintext} (recv);
+% panah kunci
+\draw[ar] (k1) -- node[above, font=\scriptsize]{Secure Channel} (k2);
+\draw[ar] (k1) -- (enc);
+\draw[ar] (k2) -- (dec);
+\end{tikzpicture}
+\vspace{.7em}
+\caption{Proses enkripsi dan dekripsi AES-256 menggunakan kunci rahasia simetris}
+\label{fig:aes}
+\end{figure}
+
+\subsection{Implementasi algoritma kompresi}
+Mekanisme kompresi adaptif yang diimplementasikan dalam penelitian ini menggunakan strategi seleksi berbasis aturan (\textit{rule-based decision tree}) alih-alih \textit{machine learning}. Pilihan ini disengaja: aturan deterministik memberikan \textit{overhead} komputasi rendah, implementasi ringan, dan keputusan yang cepat serta dapat diprediksi---kualitas yang penting bagi lingkungan cadangan awan yang menuntut latensi rendah. Algoritma dipilih otomatis berdasarkan tipe berkas dan ukurannya. Agar dapat direproduksi oleh peneliti lain, aturan lengkap yang digunakan dirangkum secara eksplisit pada Tabel~\ref{tab:rule_selection}. Prinsipnya: berkas teks kecil--menengah (CSV, LOG, TXT $\leq 100$ MB) diarahkan ke Snappy atau LZ4 demi kecepatan; berkas teks besar ($> 100$ MB) ke Zstandard demi rasio kompresi yang lebih tinggi; berkas biner yang sudah terkompresi seperti JPG ke algoritma ringan untuk menghindari \textit{overhead} sia-sia; dan berkas XLSX ke LZ4 atau Zstandard bergantung ukurannya. Untuk menjamin setiap berkas selalu tercadangkan, sistem menerapkan urutan prioritas dengan mekanisme \textit{fallback}: apabila algoritma yang lebih disukai tidak tersedia pada suatu lingkungan, sistem otomatis beralih ke algoritma berikutnya, dengan Gzip sebagai jaring pengaman terakhir karena selalu tersedia.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Aturan seleksi algoritma kompresi berbasis tipe dan ukuran berkas (urutan prioritas dengan \textit{fallback})}
+\label{tab:rule_selection}
+\begin{tabular}{l l l}
+\hline
+\textbf{Tipe berkas} & \textbf{Kondisi ukuran} & \textbf{Urutan prioritas algoritma} \\
+\hline
+CSV / LOG / TXT & $\leq 100$ MB & Snappy $\rightarrow$ LZ4 $\rightarrow$ Zstandard \\
+CSV / LOG / TXT & $> 100$ MB & Zstandard $\rightarrow$ Gzip \\
+JPG & semua ukuran & Snappy $\rightarrow$ LZ4 $\rightarrow$ Gzip \\
+XLSX & $\leq 250$ MB & LZ4 $\rightarrow$ Zstandard \\
+XLSX & $> 250$ MB & Zstandard $\rightarrow$ Gzip \\
+Lainnya & semua ukuran & Gzip (\textit{fallback}) \\
+\hline
+\end{tabular}
+\end{table}
+
+Sistem mengimplementasikan lima algoritma kompresi \textit{lossless} sumber terbuka Gzip, Zstandard, Brotli, LZ4, dan Snappy untuk mengevaluasi kinerjanya dalam lingkungan cadangan berbasis awan \cite{36}. Gzip dipilih karena kompatibilitasnya yang luas, sementara Zstandard dan Brotli digunakan karena rasio kompresinya yang tinggi. Sebaliknya, LZ4 dan Snappy digunakan karena karakteristik kecepatan proses tinggi dan latensi rendah \cite{37}. Implementasi dikembangkan dalam Python, di mana setiap berkas dataset dikompresi secara independen menggunakan kelima algoritma pada kondisi eksperimen yang identik \cite{38}. Evaluasi kinerja mencakup pengukuran rasio kompresi dan waktu proses untuk memberikan analisis komprehensif atas efisiensi penyimpanan dan kinerja komputasi \cite{39}, serta fleksibilitas implementasi untuk sistem cadangan hibrida \textit{edge}-awan \cite{22}.
+
+\subsection{Prosedur cadangan dan pemulihan}
+Proses cadangan dimulai dengan komputasi \textit{hash} SHA-256 untuk membentuk garis dasar integritas data. Berkas kemudian dikompresi menggunakan algoritma \textit{lossless} terpilih, diikuti enkripsi hasil kompresi menggunakan AES-256 untuk menjamin kerahasiaan (\textit{compress-then-encrypt}). Berkas hasil disimpan sementara dalam direktori \textit{air-gapped} sebelum ditransfer ke penyimpanan awan. Selain mekanisme \textit{air-gapped}, strategi \textit{mirroring} diterapkan untuk meningkatkan ketersediaan data dan kesiapan pemulihan. Pada kondisi normal, ketika tidak ada anomali atau indikator ransomware yang terdeteksi berdasarkan verifikasi \textit{hash} dan metadata, sistem berhenti setelah menyelesaikan proses cadangan tanpa memulai pemulihan. Pendekatan ini meminimalkan operasi pemulihan yang tidak perlu dan mengurangi \textit{overhead} sistem.
+
+Proses pemulihan dipicu hanya ketika anomali terdeteksi, seperti ketidakcocokan \textit{hash}, inkonsistensi metadata, atau indikasi enkripsi tidak sah. Dalam kasus tersebut, data diambil dari penyimpanan \textit{air-gapped}, didekripsi terlebih dahulu, lalu didekompresi untuk memulihkan berkas asli (kebalikan dari urutan cadangan). Berkas yang dipulihkan kemudian divalidasi dengan membandingkan nilai \textit{hash}-nya terhadap garis dasar referensi.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.55cm,
+    every node/.style={font=\footnotesize},
+    term/.style={draw, rounded corners=10pt, minimum width=2.6cm, minimum height=0.65cm, align=center},
+    proc/.style={draw, minimum width=3.4cm, minimum height=0.65cm, align=center},
+    dec/.style={draw, diamond, aspect=2.2, inner sep=1pt, align=center},
+    ar/.style={-{Stealth[length=2mm]}, thick}
+]
+% ----- Kolom kiri: alur pencadangan -----
+\node[term] (start) {Mulai};
+\node[proc, below=of start] (upload) {Unggah Data};
+\node[proc, below=of upload] (hash) {Hitung Hash};
+\node[proc, below=of hash] (enc) {Enkripsi Data};
+\node[proc, below=of enc, text width=4.2cm] (comp) {Analisis Kompresi Data\\(LZ4, GZIP, Brotli, Snappy, Deflate)};
+\node[proc, below=of comp] (backup) {Cadangan (Air-Gapped)};
+\node[dec, below=0.7cm of backup] (att) {Terjadi\\Serangan?};
+% ----- Kolom kanan: alur pemulihan -----
+\node[proc, right=2.4cm of enc] (getbk) {Ambil Data Cadangan};
+\node[proc, below=of getbk] (restore) {Pulihkan};
+\node[proc, below=of restore] (decr) {Dekripsi Data};
+\node[proc, below=of decr] (valid) {Validasi};
+\node[proc, below=of valid] (eval) {Evaluasi};
+\node[term, below=of eval] (finish) {Selesai};
+% panah kolom kiri
+\draw[ar] (start) -- (upload);
+\draw[ar] (upload) -- (hash);
+\draw[ar] (hash) -- (enc);
+\draw[ar] (enc) -- (comp);
+\draw[ar] (comp) -- (backup);
+\draw[ar] (backup) -- (att);
+% cabang Ya -> masuk kolom pemulihan di atas (Ambil Data Cadangan)
+\draw[ar] (att.east) -- node[below, font=\scriptsize, pos=0.3]{Ya} ++(1.0cm,0) |- (getbk.west);
+% panah kolom kanan
+\draw[ar] (getbk) -- (restore);
+\draw[ar] (restore) -- (decr);
+\draw[ar] (decr) -- (valid);
+\draw[ar] (valid) -- (eval);
+\draw[ar] (eval) -- (finish);
+% cabang Tidak -> lewati pemulihan, langsung ke Selesai (masuk dari sisi kiri)
+\draw[ar] (att.south) |- node[below, font=\scriptsize, pos=0.05]{Tidak} (finish.west);
+\end{tikzpicture}
+\vspace{.7em}
+\caption{Diagram alir sistem cadangan dan pemulihan}
+\label{fig:backup_flow}
+\end{figure}
+
+\subsection{Simulasi serangan ransomware}
+Untuk mengevaluasi ketahanan sistem cadangan yang diusulkan, simulasi serangan ransomware dilakukan tanpa mengeksekusi \textit{malware} yang sebenarnya. Simulasi ini didasarkan pada pola kerentanan dunia nyata, termasuk CVE-2017-0144 yang mewakili model serangan \textit{encrypt-and-hold}; CVE-2021-36934 yang mensimulasikan perilaku penimpaan dan perusakan berkas; serta CVE-2018-8453 yang menargetkan metadata dan struktur \textit{header} berkas. Pada setiap skenario, modifikasi berkas dilakukan secara terkontrol untuk meniru kerusakan akibat ransomware. Tujuan simulasi ini adalah menilai kemampuan sistem dalam mendeteksi anomali dan memulihkan berkas terdampak dari cadangan \textit{air-gapped}.
+
+\subsection{Mekanisme deteksi ransomware dan pembedaan enkripsi}
+Pada sistem awan modern, berkas dapat menjalani proses kompresi dan enkripsi yang sah, sehingga memerlukan pembedaan dari enkripsi akibat ransomware. Mekanisme deteksi dalam penelitian ini menggabungkan verifikasi \textit{hash} SHA-256, analisis metadata, dan validasi cadangan \textit{air-gapped}. \textit{Hash} setiap berkas dihitung sebagai garis dasar integritas dan diverifikasi ulang selama inspeksi untuk mendeteksi perubahan tidak sah. Selain itu, konsistensi metadata seperti ukuran berkas, waktu modifikasi, tipe berkas, dan ekstensi dianalisis bersama karakteristik struktur berkas untuk mengidentifikasi perubahan abnormal yang tidak konsisten dengan proses enkripsi atau kompresi AES-256 yang sah.
+
+Jika ditemukan ketidaksesuaian antara penyimpanan utama dan salinan cadangan \textit{air-gapped}, sistem mengklasifikasikan kondisi tersebut sebagai potensi kompromi. Berdasarkan hasil validasi \textit{hash}, metadata, dan cadangan, berkas dikategorikan menjadi kondisi normal, modifikasi sah, atau indikasi ransomware, sehingga memungkinkan deteksi dini dan pemulihan data yang aman.
+
+\subsection{Metrik evaluasi kinerja}
+Kinerja sistem cadangan berbasis awan dengan kompresi multi-algoritma dievaluasi melalui analisis eksperimen kuantitatif. Beberapa metrik digunakan untuk menilai efisiensi penyimpanan, kinerja proses, integritas data, dan ketahanan sistem. \textit{Compression Ratio} (CR) didefinisikan sebagai:
+
+\begin{equation}
+CR = \frac{S_{after}}{S_{before}}
+\end{equation}
+
+dengan $S_{before}$ merepresentasikan ukuran berkas sebelum kompresi dan $S_{after}$ merepresentasikan ukuran berkas setelah kompresi. \textit{Compression Factor} (CF) menunjukkan berapa kali ukuran data asli tereduksi setelah kompresi dan merupakan kebalikan dari rasio kompresi. Nilai CF yang lebih tinggi menunjukkan efisiensi kompresi yang lebih baik:
+
+\begin{equation}
+CF = \frac{S_{before}}{S_{after}}
+\end{equation}
+
+\textit{Storage Saving Percentage} (SS) digunakan untuk mengukur persentase ruang penyimpanan yang dihemat setelah kompresi, yang sangat penting dalam skenario penyimpanan awan jangka panjang:
+
+\begin{equation}
+SS = \frac{S_{before} - S_{after}}{S_{before}} \times 100\%
+\end{equation}
+
+Untuk mengevaluasi efisiensi algoritma kompresi secara komprehensif, penelitian ini memperkenalkan skor efisiensi gabungan ($E$) yang mengintegrasikan efisiensi penyimpanan dan efisiensi waktu kompresi. Skor ini dihitung menggunakan pendekatan \textit{Multi-Criteria Decision Making} (MCDM) dengan \textit{Weighted Sum Model} (WSM), dirumuskan sebagai:
+
+\begin{equation}
+E = \alpha (1 - R) + \beta \left( \frac{1}{T} \right)
+\end{equation}
+
+dengan $R$ menyatakan rasio kompresi, di mana $(1-R)$ merepresentasikan efisiensi penyimpanan, dan $T$ merepresentasikan waktu kompresi dalam detik, dengan $1/T$ menunjukkan efisiensi waktu proses. Parameter $\alpha$ dan $\beta$ adalah faktor pembobot yang mengontrol kontribusi masing-masing komponen, ditetapkan $\alpha = 0{,}5$ dan $\beta = 0{,}5$ untuk memastikan evaluasi yang seimbang antara efisiensi penyimpanan dan kecepatan proses. Untuk memungkinkan perbandingan relatif antar-algoritma, skor efisiensi gabungan dinormalisasi sebagai berikut:
+
+\begin{equation}
+E(\%) = \frac{E}{E_{max}} \times 100
+\end{equation}
+
+Interpretasi skor efisiensi gabungan didasarkan pada klasifikasi kinerja yang ditunjukkan pada Tabel~\ref{tab:efficiency_criteria}.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Kriteria interpretasi skor efisiensi sistem}
+\label{tab:efficiency_criteria}
+\begin{tabularx}{\textwidth}{@{}c c X@{}}
+\hline
+\textbf{Skor (\%)} & \textbf{Status} & \textbf{Deskripsi} \\
+\hline
+$\geq 90$ & Sangat baik & Kinerja sangat tinggi baik pada efisiensi penyimpanan maupun kecepatan proses \\
+80--89 & Baik & Kinerja kuat, sesuai untuk sistem berkinerja tinggi \\
+70--79 & Cukup & Salah satu aspek dominan sementara aspek lain relatif lebih lemah \\
+$< 70$ & Kurang & Efisiensi keseluruhan rendah \\
+\hline
+\end{tabularx}
+\end{table}
+
+Selain metrik efisiensi kompresi, penelitian ini juga mengevaluasi kinerja pemulihan sistem sebagai bagian dari ketahanan sistem secara keseluruhan. \textit{Recovery Time Objective} (RTO) merepresentasikan total waktu yang diperlukan sistem untuk memulihkan operasi normal setelah serangan ransomware terdeteksi:
+
+\begin{equation}
+RTO = T_{recovery} - T_{incident}
+\end{equation}
+
+dengan $T_{incident}$ adalah waktu ketika serangan ransomware teridentifikasi, dan $T_{recovery}$ adalah waktu ketika sistem telah pulih sepenuhnya. Nilai RTO yang lebih rendah menunjukkan kinerja pemulihan yang lebih cepat dan ketahanan sistem yang lebih tinggi. Untuk mengevaluasi keandalan deteksi ransomware, penelitian ini juga mengukur \textit{False Positive Rate} (FPR) dan \textit{False Negative Rate} (FNR). Metrik ini digunakan untuk menilai kemampuan sistem dalam membedakan aktivitas enkripsi cadangan yang sah dari modifikasi tidak sah akibat ransomware. \textit{False Positive Rate} (FPR) didefinisikan sebagai:
+
+\begin{equation}
+FPR = \frac{FP}{FP + TN} \times 100\%
+\end{equation}
+
+\textit{False Negative Rate} (FNR) didefinisikan sebagai:
+
+\begin{equation}
+FNR = \frac{FN}{FN + TP} \times 100\%
+\end{equation}
+
+dengan FP merepresentasikan kasus \textit{False Positive}, di mana berkas normal keliru diidentifikasi sebagai ransomware; TN merepresentasikan kasus \textit{True Negative}, di mana berkas normal benar diidentifikasi sebagai aman; FN merepresentasikan kasus \textit{False Negative}, di mana berkas terinfeksi ransomware tidak terdeteksi; dan TP merepresentasikan kasus \textit{True Positive}, di mana berkas terinfeksi ransomware berhasil terdeteksi. Nilai FPR dan FNR yang lebih rendah menunjukkan keandalan mekanisme deteksi yang lebih tinggi dan ketahanan sistem yang lebih baik terhadap serangan ransomware.
+
+\section{Hasil dan Pembahasan}
+\label{sec:hasil}
+Hasil eksperimen menunjukkan bahwa sistem cadangan awan yang diusulkan memberikan perlindungan data, kompresi, dan kinerja pemulihan yang andal. Seluruh berkas mempertahankan nilai \textit{hash} SHA-256 yang identik, menandakan tidak adanya perubahan data. Zstandard mencapai efisiensi kompresi tertinggi, sementara Snappy dan LZ4 memberikan waktu proses tercepat. Selama simulasi ransomware, mekanisme \textit{air-gapped} memungkinkan pemulihan berhasil 100\% tanpa galat, menunjukkan ketahanan sistem yang kuat.
+
+\subsection{Lingkungan eksperimen}
+Untuk menguji keandalan sekaligus konsistensi lintas-platform, sistem dievaluasi pada dua lingkungan: (1) lingkungan pengembangan lokal berbasis \textbf{Windows}, dan (2) lingkungan replikasi berbasis \textbf{cloud} pada Amazon Web Services (AWS) EC2 yang mencakup instans Windows Server dan Linux. Replikasi pada lingkungan \textit{cloud} sangat relevan karena sistem yang diusulkan memang ditujukan untuk penerapan cadangan berbasis awan. Konfigurasi kedua lingkungan diringkas pada Tabel~\ref{tab:experimental_setup}.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Pengaturan eksperimen pada dua lingkungan pengujian}
+\label{tab:experimental_setup}
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\hline
+\textbf{Komponen} & \textbf{Lingkungan Lokal (Windows)} & \textbf{Lingkungan Cloud (AWS EC2)} \\
+\hline
+Sistem Operasi & Windows 11 (64-bit) & Windows Server 2022 \& Ubuntu 22.04 \\
+CPU & Intel Core i7-11800H (8-core) & t3.xlarge (4 vCPU) / t3.large (2 vCPU) \\
+RAM & 16 GB & 16 GB (Windows) / 8 GB (Linux) \\
+Bahasa Pemrograman & Python 3.10 & Python 3.11 (Windows) / 3.10 (Linux) \\
+Pustaka Kompresi & \multicolumn{2}{l}{Gzip, Zstandard, Brotli, LZ4, Snappy} \\
+Pustaka Kriptografi & \multicolumn{2}{l}{PyCryptodome (AES-256), hashlib (SHA-256)} \\
+Media \textit{Air-gapped} & SSD eksternal / VHDX (Disk terpisah) & Volume EBS terpisah (drive D: / \texttt{/mnt/airgap}) \\
+Penyimpanan Awan & Google Drive API & Amazon S3 \\
+\hline
+\end{tabularx}
+\end{table}
+
+Lingkungan lokal Windows merupakan \textbf{lingkungan pengembangan awal} tempat sistem pertama kali dirancang dan diimplementasikan; konfigurasinya merepresentasikan komputer konsumen berkinerja menengah-ke-tinggi yang umum digunakan pada sistem cadangan perusahaan. Adapun lingkungan AWS EC2 merupakan \textbf{lingkungan pengukuran dan validasi utama} yang merepresentasikan penerapan \textit{cloud} nyata---selaras dengan tujuan sistem sebagai cadangan berbasis awan. Untuk menjaga konsistensi dan kejujuran pelaporan, seluruh angka kuantitatif yang dilaporkan pada bagian ini (rasio kompresi, \textit{throughput}, waktu pemulihan/RTO, serta statistik uji-berulang) diperoleh dari pengukuran terkendali pada lingkungan AWS EC2. Pada lingkungan \textit{cloud}, media \textit{air-gapped} diwujudkan sebagai volume EBS terpisah yang hanya di-\textit{mount} saat proses cadangan/pemulihan, meniru isolasi logis media pada lingkungan lokal. Pengujian pada dua lingkungan memungkinkan verifikasi bahwa hasil sistem bersifat \textbf{konsisten lintas-platform} (Windows dan Linux), sekaligus menjawab keterbatasan generalisasi yang lazim pada penelitian yang hanya diuji pada satu platform.
+
+\subsection{Hasil simulasi sistem pada kondisi normal (tanpa serangan)}
+Evaluasi pada kondisi normal berfokus pada alur kerja utama sistem, mencakup inisialisasi koneksi penyimpanan awan, kompresi menggunakan beberapa algoritma \textit{lossless}, penyimpanan cadangan aman, dan validasi integritas data.
+
+\subsubsection{Inisialisasi koneksi penyimpanan awan}
+Sebagaimana ditunjukkan pada Gambar~\ref{fig:drive_conn}, sistem berhasil membangun koneksi aman ke penyimpanan awan dengan mekanisme autentikasi berbasis token/peran (OAuth~2.0 pada implementasi Google Drive, atau IAM \textit{role} pada replikasi berbasis Amazon S3). Setiap sesi cadangan menghasilkan ID sesi unik, memastikan seluruh operasi dilakukan dalam lingkungan terotentikasi. Hasil ini menunjukkan bahwa sistem menyediakan kontrol akses aman, mencegah interaksi tidak sah dengan penyimpanan awan selama proses cadangan.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/figure4_cloud_conn.png}
+\vspace{.7em}
+\caption{Hasil koneksi Drive (ID sesi)}
+\label{fig:drive_conn}
+\end{figure}
+
+Keberhasilan autentikasi ini menunjukkan bahwa mekanisme cadangan dapat membangun komunikasi secara aman dengan penyimpanan awan sekaligus mencegah akses tidak sah. Penggunaan ID sesi unik juga meningkatkan kemampuan penelusuran dan audit, yang penting pada sistem cadangan yang menangani data sensitif.
+
+\subsubsection{Proses unggah berkas dan deduplikasi}
+Sebagaimana ditunjukkan pada Gambar~\ref{fig:upload}, sistem melakukan unggah berkas diikuti validasi awal menggunakan \textit{hashing} SHA-256 dan verifikasi metadata sebelum melanjutkan ke kompresi dan enkripsi. Proses ini memastikan hanya berkas yang valid dan terverifikasi yang diproses, mengurangi redundansi dan meningkatkan efisiensi penyimpanan. Validasi awal juga membantu mendeteksi inkonsistensi sebelum cadangan dilakukan, sehingga memperkuat integritas data secara keseluruhan.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/figure5_upload.png}
+\vspace{.7em}
+\caption{Hasil unggah dan validasi awal cadangan}
+\label{fig:upload}
+\end{figure}
+
+Proses validasi sebelum kompresi mengurangi kemungkinan menyimpan berkas duplikat atau rusak. Hal ini berkontribusi pada efisiensi penyimpanan dan meminimalkan operasi cadangan yang tidak perlu, khususnya untuk lingkungan cadangan berskala besar.
+
+\subsubsection{Validasi hash dan metadata}
+Sebagaimana ditunjukkan pada Gambar~\ref{fig:sha_json}, sistem melakukan validasi integritas menggunakan algoritma \textit{hashing} SHA-256 untuk memastikan konten berkas tetap tidak berubah selama proses cadangan. Setiap berkas yang diunggah diproses untuk menghasilkan nilai \textit{hash} unik yang berfungsi sebagai sidik jari digital untuk verifikasi integritas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/figure6_sha256.png}
+\vspace{.7em}
+\caption{Hasil SHA-256 untuk berkas JSON}
+\label{fig:sha_json}
+\end{figure}
+
+Selain verifikasi \textit{hash}, sistem memvalidasi metadata seperti ukuran berkas, waktu modifikasi terakhir, tipe MIME, ekstensi berkas, dan struktur berkas dasar. Seluruh informasi ini, termasuk nilai \textit{hash}, disimpan dalam format JSON sebagai referensi garis dasar sebelum cadangan, sebagaimana ditunjukkan pada Gambar~\ref{fig:metadata}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/figure7_metadata.png}
+\vspace{.7em}
+\caption{Hasil metadata dalam format JSON}
+\label{fig:metadata}
+\end{figure}
+
+Mekanisme validasi garis dasar dirancang untuk mendukung verifikasi integritas di sepanjang tahap kompresi, enkripsi, penyimpanan, dan pemulihan. Nilai \textit{hash} dan metadata yang cocok menunjukkan tidak adanya modifikasi tidak sah baik pada konten maupun struktur berkas. Proses validasi yang digunakan dalam penelitian ini diringkas pada Algoritma 1.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\begin{tabularx}{\textwidth}{@{}X@{}}
+\hline
+\textbf{Algoritma 1. Proses validasi hash dan metadata} \\
+\hline
+FOR each file IN dataset: \\
+\quad hash = SHA256(file) \\
+\quad metadata = extract\_metadata(file) \\
+\quad IF hash or metadata differ from baseline: mark\_as\_anomaly(file) \\
+\quad ELSE: mark\_as\_safe(file) \\
+\hline
+\end{tabularx}
+\end{table}
+
+Algoritma tersebut menggabungkan verifikasi berbasis \textit{hash} dengan perbandingan metadata untuk meningkatkan kemampuan deteksi anomali. Pendekatan ini memungkinkan sistem mengidentifikasi tidak hanya modifikasi pada level konten tetapi juga perubahan struktural yang umum disebabkan oleh serangan ransomware, seperti perubahan \textit{timestamp}, ekstensi mencurigakan, atau \textit{header} berkas yang rusak.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/figure8_validation.png}
+\vspace{.7em}
+\caption{Hasil validasi hash SHA-256 dan metadata berkas}
+\label{fig:validation}
+\end{figure}
+
+Gambar~\ref{fig:validation} menyajikan hasil validasi yang dihasilkan sistem. Keluaran menunjukkan seluruh berkas berhasil diverifikasi dan tidak ada indikator ransomware yang terdeteksi, sebagaimana ditandai oleh nilai \texttt{detected\_ransom\_files: []}. Hasil ini mengonfirmasi bahwa seluruh berkas berada dalam kondisi aman sebelum memasuki tahap kompresi dan enkripsi. Lebih lanjut, ketiadaan anomali menunjukkan bahwa mekanisme validasi integritas dapat secara efektif membedakan berkas normal dari modifikasi mencurigakan.
+
+\subsubsection{Implementasi enkripsi AES-256}
+Untuk meningkatkan keamanan data, sistem menerapkan \textit{Advanced Encryption Standard} (AES-256) sebelum menyimpan berkas sebagai cadangan. Berkas terverifikasi diproses menggunakan kunci enkripsi yang telah disimpan sebelumnya, menghasilkan berkas terenkripsi berekstensi \texttt{.enc}. AES-256 memberikan tingkat keamanan tinggi dengan panjang kunci 256-bit, melindungi kerahasiaan data dari akses tidak sah.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/figure9_aeslog.png}
+\vspace{.7em}
+\caption{Log implementasi enkripsi berkas menggunakan algoritma AES-256}
+\label{fig:aes_log}
+\end{figure}
+
+Gambar~\ref{fig:aes_log} menunjukkan log implementasi enkripsi AES-256, mencakup pemuatan kunci enkripsi, eksekusi enkripsi berkas, dan keberhasilan pembuatan berkas terenkripsi. Ini mengonfirmasi bahwa enkripsi beroperasi dengan benar dan menjadi bagian integral dari keamanan sistem cadangan awan. Alur kerja enkripsi yang diimplementasikan pada sistem diringkas pada Algoritma 2.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\begin{tabularx}{\textwidth}{@{}X@{}}
+\hline
+\textbf{Algoritma 2. Proses enkripsi AES-256} \\
+\hline
+LOAD encryption\_key \\
+FOR each validated\_file IN dataset: \\
+\quad encrypted\_file = AES256\_Encrypt(validated\_file, encryption\_key) \\
+\quad save(encrypted\_file, ".enc") \\
+\quad log\_encryption\_status(encrypted\_file) \\
+\hline
+\end{tabularx}
+\end{table}
+
+Proses enkripsi dilakukan hanya setelah validasi \textit{hash} dan metadata berhasil diselesaikan. Pendekatan ini memastikan sistem dapat membedakan enkripsi cadangan yang sah dari modifikasi berkas abnormal akibat ransomware. Berbeda dengan perilaku ransomware, mekanisme enkripsi dalam penelitian ini beroperasi dalam lingkungan terkontrol menggunakan kunci enkripsi terotorisasi dan berkas terverifikasi.
+
+\subsection{Hasil kinerja kompresi per algoritma}
+Evaluasi kinerja dilakukan pada keempat tipe berkas (CSV, Log/TXT, JPG, dan XLSX) menggunakan kelima algoritma \textit{lossless}. Tabel~\ref{tab:compression_results} menyajikan rata-rata persentase penghematan penyimpanan (\textit{storage saving}, SS) yang diukur pada tahap kompresi \textit{plaintext} (sebelum enkripsi) untuk setiap kombinasi tipe berkas dan algoritma.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Rata-rata penghematan penyimpanan (\%) per tipe berkas dan algoritma (hasil eksperimen, 43 berkas)}
+\label{tab:compression_results}
+\begin{tabular}{l c c c c c}
+\hline
+\textbf{Tipe Berkas} & \textbf{Gzip} & \textbf{Zstandard} & \textbf{Brotli} & \textbf{LZ4} & \textbf{Snappy} \\
+\hline
+Log/TXT & 88,5 & 87,6 & \textbf{89,5} & 77,4 & 80,2 \\
+CSV     & 79,9 & 78,7 & \textbf{81,1} & 66,6 & 66,4 \\
+XLSX    & 1,1  & 0,0  & 0,0  & 0,0  & 0,0  \\
+JPG     & 0,1  & 0,0  & 0,0  & 0,0  & 0,0  \\
+\hline
+\end{tabular}
+\end{table}
+
+Tabel~\ref{tab:compression_results} menegaskan keterkaitan antara entropi data dan rasio kompresi. Berkas teks ber-entropi rendah dengan pola berulang menghasilkan penghematan tertinggi: Log/TXT mencapai hingga \textbf{89,5\%} dan CSV hingga \textbf{81,1\%} (Brotli), dengan Gzip dan Zstandard mengikuti sangat rapat (di atas 78\%). Algoritma cepat LZ4 dan Snappy memberikan penghematan sedikit lebih rendah (66--80\%) namun dengan waktu proses jauh lebih singkat, menjadikannya pilihan seimbang untuk skenario waktu-nyata. Sebaliknya, berkas JPG (\textit{lossy}, sudah terkompresi) dan XLSX (kontainer ZIP yang sudah ter-\textit{deflate}) mendekati \textbf{0\%} penghematan pada seluruh algoritma, mengonfirmasi keterbatasan kompresi \textit{lossless} pada data ber-entropi tinggi. Temuan ini memvalidasi rasionalitas mekanisme seleksi adaptif berbasis aturan: algoritma cepat (Snappy/LZ4) dipilih untuk berkas kecil-menengah demi latensi rendah, sementara algoritma rasio-tinggi (Zstandard/Brotli) diprioritaskan untuk berkas teks besar demi efisiensi penyimpanan jangka panjang.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/figure10_compression.png}
+\vspace{.7em}
+\caption{Hasil analisis keseluruhan algoritma}
+\label{fig:overall_analysis}
+\end{figure}
+
+\subsection{Analisis statistik kinerja kompresi}
+Untuk memperkuat validitas hasil, pengukuran kinerja kompresi diulang sebanyak lima kali (\textit{repeated trials}) pada seluruh \textit{dataset} (43 berkas, $\approx 531$ MB) di lingkungan AWS EC2 (Ubuntu 22.04). Tabel~\ref{tab:comp_stats} melaporkan rata-rata (\textit{mean}) dan standar deviasi (\textit{std}) waktu kompresi, \textit{throughput} (MB/s), serta utilisasi CPU dan RAM yang diukur menggunakan pustaka \texttt{psutil}.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Analisis statistik kinerja kompresi (5 \textit{trials}, dataset 43 berkas $\approx$531 MB)}
+\label{tab:comp_stats}
+\begin{tabular}{l c c c c c}
+\hline
+\textbf{Algoritma} & \textbf{Waktu rata-rata (s)} & \textbf{Std (s)} & \textbf{Throughput (MB/s)} & \textbf{CPU (\%)} & \textbf{RAM (MB)} \\
+\hline
+Gzip      & 17,427 & 0,062 & 30,5  & 100,0 & 6,3 \\
+Brotli    & 10,468 & 0,237 & 50,7  & 100,0 & 5,1 \\
+Zstandard & 1,721  & 0,016 & 308,7 & 99,9  & 3,4 \\
+LZ4       & 0,896  & 0,011 & 592,7 & 100,0 & $<$1 \\
+Snappy    & 0,831  & 0,003 & 639,0 & 99,3  & 0,9 \\
+\hline
+\end{tabular}
+\end{table}
+
+Standar deviasi yang sangat kecil pada seluruh algoritma (mis. Snappy $0{,}003$ s, Zstandard $0{,}016$ s) menunjukkan bahwa kinerja kompresi \textbf{stabil dan konsisten} antar-pengulangan. Terdapat rentang \textit{throughput} yang lebar: Snappy dan LZ4 mencapai $>590$ MB/s---kira-kira $20\times$ lebih cepat daripada Gzip ($30{,}5$ MB/s)---sedangkan Zstandard menawarkan keseimbangan menarik ($308{,}7$ MB/s) dengan rasio kompresi tinggi (Tabel~\ref{tab:compression_results}). Utilisasi CPU mendekati $100\%$ untuk semua algoritma menegaskan bahwa proses kompresi bersifat \textit{CPU-bound}, sementara jejak memori (RAM) tetap kecil ($<7$ MB) sehingga sistem ringan dan sesuai untuk lingkungan cadangan dengan sumber daya terbatas. Hasil kuantitatif ini menjadi dasar objektif bagi mekanisme seleksi adaptif: kombinasi \textit{throughput} tinggi (Snappy/LZ4) untuk berkas kecil-menengah dan rasio-throughput seimbang (Zstandard) untuk berkas teks besar.
+
+\subsection{Perbandingan kuantitatif strategi adaptif dengan baseline}
+Untuk mengevaluasi manfaat mekanisme seleksi adaptif yang diusulkan secara objektif, strategi ini dibandingkan terhadap tiga strategi \textit{baseline} pada seluruh \textit{dataset} (43 berkas, $\approx 531$ MB): (i) tanpa kompresi, (ii) kompresi statis tunggal Gzip (praktik umum pada sistem cadangan lama), dan (iii) kompresi statis tunggal Zstandard. Tabel~\ref{tab:baseline_comparison} merangkum hasilnya.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Perbandingan strategi kompresi adaptif dengan baseline (43 berkas, $\approx$531 MB)}
+\label{tab:baseline_comparison}
+\begin{tabular}{l c c c c}
+\hline
+\textbf{Strategi} & \textbf{Ukuran Akhir (MB)} & \textbf{Penghematan (\%)} & \textbf{Waktu (s)} & \textbf{Throughput (MB/s)} \\
+\hline
+Tanpa kompresi        & 531,2 & 0,00  & --    & -- \\
+Static-Gzip           & 265,1 & 50,09 & 18,84 & 28,2 \\
+Static-Zstandard      & 271,1 & 48,96 & 1,94  & 273,8 \\
+\textbf{Adaptif (usulan)} & 301,3 & 43,28 & \textbf{0,87} & \textbf{611,8} \\
+\hline
+\end{tabular}
+\end{table}
+
+Hasil ini mengungkap \textit{trade-off} yang penting. Strategi statis Gzip mencapai penghematan penyimpanan tertinggi ($50{,}1\%$), tetapi dengan biaya waktu proses yang sangat besar ($18{,}84$ s; \textit{throughput} hanya $28{,}2$ MB/s). Sebaliknya, strategi \textbf{adaptif yang diusulkan} sengaja memprioritaskan kecepatan: dengan memilih algoritma cepat (Snappy/LZ4) untuk sebagian besar berkas, strategi ini menyelesaikan seluruh proses hanya dalam $0{,}87$ s---\textbf{sekitar $21\times$ lebih cepat daripada Gzip statis} dan $2{,}2\times$ lebih cepat daripada Zstandard statis---sambil tetap memberikan penghematan penyimpanan yang wajar ($43{,}3\%$). Perbedaan penghematan yang relatif kecil ($6{,}8$ poin persen dibanding Gzip) tertukar dengan peningkatan \textit{throughput} yang dramatis ($611{,}8$ vs $28{,}2$ MB/s). Untuk sistem cadangan yang menuntut \textit{Recovery Time Objective} (RTO) rendah dan \textit{overhead} komputasi minimal---terutama pada lingkungan dengan sumber daya terbatas---prioritas pada kecepatan ini lebih menguntungkan daripada memaksimalkan rasio kompresi secara mutlak. Dengan demikian, keunggulan utama mekanisme adaptif bukan pada penghematan absolut, melainkan pada \textbf{keseimbangan optimal antara efisiensi penyimpanan dan kecepatan proses} yang dapat disesuaikan dengan karakteristik beban kerja.
+
+\subsection{Analisis entropi: keterkaitan teori dengan bukti empiris}
+Untuk memverifikasi landasan teoretis (Bagian~1) secara empiris, entropi Shannon $H(X)$ (dalam bit/\textit{byte}, rentang 0--8) diukur untuk setiap tipe berkas dan dikaitkan dengan penghematan penyimpanan yang dicapai. Tabel~\ref{tab:entropy_type} menyajikan hasilnya.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Entropi Shannon per tipe berkas dan kaitannya dengan penghematan penyimpanan}
+\label{tab:entropy_type}
+\begin{tabular}{l c c}
+\hline
+\textbf{Tipe Berkas} & \textbf{Entropi (bit/byte)} & \textbf{Penghematan (\%)} \\
+\hline
+CSV  & 4,573 & 66,4 \\
+LOG  & 5,232 & 80,0 \\
+XLSX & 7,962 & $\approx$0 \\
+JPG  & 7,940 & $\approx$0 \\
+\hline
+\end{tabular}
+\end{table}
+
+Hasil ini mengonfirmasi prediksi teori informasi secara langsung: berkas teks (CSV, LOG) memiliki entropi rendah ($4{,}6$--$5{,}2$ bit/\textit{byte}) karena redundansi pola yang tinggi, sehingga dapat dikompresi hingga $66$--$80\%$. Sebaliknya, berkas JPG dan XLSX memiliki entropi mendekati batas maksimum ($\approx 7{,}95$ bit/\textit{byte}), menandakan keacakan yang tinggi akibat sudah terkompresi, sehingga rasio kompresinya mendekati nol. Korelasi terbalik yang kuat antara entropi dan penghematan penyimpanan ini memberikan justifikasi kuantitatif bagi mekanisme seleksi adaptif berbasis tipe berkas.
+
+Lebih lanjut, entropi juga berfungsi sebagai indikator serangan. Tabel~\ref{tab:entropy_attack} membandingkan entropi berkas sebelum dan sesudah simulasi serangan \textit{encrypt-and-hold}.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Perubahan entropi Shannon sebelum dan sesudah serangan enkripsi ransomware}
+\label{tab:entropy_attack}
+\begin{tabular}{l c c c}
+\hline
+\textbf{Tipe Berkas} & \textbf{Sebelum} & \textbf{Sesudah} & \textbf{$\Delta H$} \\
+\hline
+CSV  & 4,547 & 8,000 & $+3{,}453$ \\
+LOG  & 5,223 & 8,000 & $+2{,}777$ \\
+JPG  & 7,940 & 8,000 & $+0{,}060$ \\
+XLSX & 7,963 & 8,000 & $+0{,}036$ \\
+\hline
+\end{tabular}
+\end{table}
+
+Berkas teks ber-entropi rendah mengalami lonjakan entropi yang tajam menuju nilai maksimum ($8{,}0$ bit/\textit{byte}) setelah dienkripsi ($\Delta H$ hingga $+3{,}45$ pada CSV), sebuah tanda khas enkripsi tidak sah. Namun, berkas yang sudah ber-entropi tinggi (JPG, XLSX) hanya berubah sedikit, menegaskan keterbatasan mendasar deteksi berbasis entropi: teknik seperti \textit{Format-Preserving Encryption} yang tidak menaikkan entropi dapat mengelabuinya. Temuan ini memperkuat rasionalitas pilihan penelitian ini untuk mengandalkan verifikasi integritas berbasis \textit{hash} dan metadata---yang mendeteksi \textit{setiap} perubahan berkas terlepas dari entropinya---alih-alih semata bergantung pada entropi.
+
+\subsection{Uji skalabilitas waktu pemulihan}
+Untuk mengevaluasi kelayakan sistem pada skala yang lebih besar (menjawab kebutuhan lingkungan perusahaan), siklus \textit{backup} dan pemulihan diukur pada beberapa ukuran total \textit{dataset} dari 50 MB hingga 1 GB. Tabel~\ref{tab:scalability} menyajikan hasilnya.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Skalabilitas waktu backup dan pemulihan (RTO) terhadap ukuran dataset}
+\label{tab:scalability}
+\begin{tabular}{c c c c}
+\hline
+\textbf{Ukuran Dataset (MB)} & \textbf{Waktu Backup (s)} & \textbf{RTO Pemulihan (s)} & \textbf{Pemulihan Berhasil} \\
+\hline
+51,2   & 0,187 & 0,344 & 8/8 \\
+101,1  & 0,339 & 0,699 & 8/8 \\
+250,9  & 0,872 & 1,797 & 8/8 \\
+500,5  & 1,843 & 4,020 & 8/8 \\
+1001,0 & 5,927 & 7,731 & 8/8 \\
+\hline
+\end{tabular}
+\end{table}
+
+Waktu pemulihan (RTO) meningkat secara \textbf{kira-kira linear} terhadap ukuran \textit{dataset}, dengan laju rata-rata $\approx 0{,}0073$ detik/MB (standar deviasi hanya $0{,}0005$ detik/MB), yang mengonfirmasi karakteristik deterministik alur pemulihan (verifikasi SHA-256, dekripsi AES-256, dan dekompresi). Bahkan pada \textit{dataset} berukuran 1 GB, pemulihan penuh selesai dalam $\approx 7{,}7$ detik dengan integritas terjaga sempurna (seluruh berkas pulih dan lolos verifikasi \textit{hash}). Linearitas ini memungkinkan proyeksi RTO yang andal untuk beban kerja berskala perusahaan: sistem tetap berada dalam jendela pemulihan yang dapat diterima seiring pertumbuhan volume data.
+
+\subsection{Implementasi dan struktur penyimpanan cadangan air-gapped}
+Sebagai lapisan perlindungan tambahan, sistem menerapkan mekanisme cadangan \textit{air-gapped} menggunakan media penyimpanan terpisah berupa SSD eksternal. Media ini tidak diakses secara permanen oleh sistem, melainkan hanya di-\textit{mount} selama proses cadangan atau pemulihan. Pendekatan ini bertujuan meminimalkan risiko akses tidak sah dan propagasi \textit{malware} melalui kanal jaringan. Implementasi \textit{air-gapped} yang digunakan dalam penelitian ini bersifat daring (\textit{air-gapped} logis), di mana media penyimpanan tetap berada dalam lingkungan sistem melalui pengaturan kontrol akses, sesi aktif, dan mekanisme \textit{mounting} terbatas. Dengan pendekatan ini, media hanya dapat diakses pada kondisi tertentu yang ditetapkan sistem, tanpa koneksi jaringan aktif selama proses penyimpanan cadangan.
+
+Meskipun mekanisme \textit{air-gapped} logis yang diusulkan secara signifikan mengurangi paparan ransomware, ia tidak memberikan tingkat isolasi yang sama dengan infrastruktur \textit{air-gapped} fisik luring sepenuhnya. Karena media cadangan di-\textit{mount} sementara selama sesi cadangan dan pemulihan, \textit{malware} canggih yang mampu bertahan di memori atau eksekusi tertunda mungkin masih berupaya mengakses penyimpanan yang ter-\textit{mount} begitu tersedia. Namun, risiko ini dimitigasi melalui durasi \textit{mounting} sementara, pemutusan otomatis setelah cadangan selesai, verifikasi integritas SHA-256, validasi metadata, repositori cadangan terisolasi, dan sesi akses terbatas. Oleh karena itu, arsitektur yang diusulkan memberikan solusi ketahanan ransomware yang praktis dan hemat biaya, cocok untuk organisasi kecil dan menengah yang mungkin tidak memiliki sumber daya cukup untuk menerapkan infrastruktur \textit{air-gapped} luring fisik sepenuhnya.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/figure11_airgap_struct.png}
+\vspace{.7em}
+\caption{Penyimpanan air-gapped daring}
+\label{fig:airgap_storage}
+\end{figure}
+
+Struktur penyimpanan \textit{air-gapped} ditunjukkan pada Gambar~\ref{fig:airgap_storage}, di mana data cadangan diorganisasikan berdasarkan algoritma kompresi yang digunakan. Selain itu, sistem menyimpan berkas \textit{hash-storage} dalam format \textit{JavaScript Object Notation} (JSON) yang berisi nilai \textit{hash} SHA-256 dari berkas asli dan berkas cadangan sebagai referensi untuk validasi integritas data. Pendekatan ini memastikan integritas data tetap terjaga bahkan ketika cadangan disimpan pada media terisolasi.
+
+\subsection{Proses transfer dan pencatatan ke penyimpanan air-gapped}
+Proses transfer data ke penyimpanan \textit{air-gapped} dilakukan secara terkontrol dan otomatis tercatat dalam log sistem. Log ini mencatat tahap reset dan \textit{mounting} media penyimpanan, diikuti proses transfer data yang selesai dalam waktu relatif singkat.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/figure12_transfer.png}
+\vspace{.7em}
+\caption{Transfer ke penyimpanan air-gapped}
+\label{fig:transfer}
+\end{figure}
+
+Gambar~\ref{fig:transfer} menampilkan informasi tentang tujuan penyimpanan, waktu proses, dan status keberhasilan transfer. Keberadaan mekanisme pencatatan ini memungkinkan sistem mengaudit dan menelusuri aktivitas cadangan secara rinci dan menjadi bukti bahwa transfer ke media \textit{air-gapped} dilakukan secara terpisah dan tidak berkelanjutan.
+
+\subsection{Pemantauan sistem dan validasi integritas data}
+Pemantauan sistem selama simulasi disajikan melalui \textit{dashboard} interaktif yang ditunjukkan pada Gambar~\ref{fig:dashboard}. \textit{Dashboard} ini menyediakan ringkasan status berkas, rasio kompresi, waktu kompresi, hasil validasi, dan status pemulihan untuk setiap algoritma kompresi yang digunakan. Informasi ini digunakan untuk memantau kinerja dan kondisi sistem secara waktu-nyata.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/figure13_dashboard.png}
+\vspace{.7em}
+\caption{Dashboard pemantauan sistem pada kondisi normal (tanpa serangan)}
+\label{fig:dashboard}
+\end{figure}
+
+Selama simulasi, sistem tidak mendeteksi anomali pada struktur berkas atau metadata. Pemeriksaan mencakup ukuran berkas, format/ekstensi berkas, dan waktu modifikasi terakhir. Selain itu, nilai \textit{hash} SHA-256 yang cocok mengonfirmasi tidak ada perubahan konten atau kerusakan struktural yang terjadi selama proses cadangan.
+
+\subsection{Hasil simulasi sistem pada kondisi terganggu (dengan serangan ransomware)}
+Pengujian pada kondisi terganggu dilakukan untuk mengevaluasi kemampuan sistem mendeteksi perubahan berkas akibat serangan ransomware tersimulasi dan memastikan ketersediaan cadangan pada penyimpanan \textit{air-gapped}. Dalam skenario ini, berkas pada sistem utama dirusak akibat serangan tersimulasi, sementara data cadangan tetap aman pada penyimpanan \textit{air-gapped} terisolasi. Ketika anomali terdeteksi melalui perubahan nilai \textit{hash} dan metadata, sistem secara otomatis merujuk pada salinan cadangan untuk pemulihan data.
+
+\subsubsection{Hasil simulasi kerusakan berkas}
+Untuk mengevaluasi ketahanan sistem, simulasi dilakukan pada berkas kecil hingga menengah. Tiga tipe kerusakan diuji: \textit{Encrypt-and-hold}, \textit{Metadata/Header Corruption}, dan \textit{Overwrite-and-corrupt}. Hasil menunjukkan mekanisme cadangan dapat mempertahankan integritas data atau memungkinkan pemulihan menggunakan cadangan \textit{air-gapped}, bahkan ketika konten berkas asli mengalami kerusakan sebagian atau total.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Hasil simulasi kerusakan berkas akibat serangan ransomware}
+\label{tab:damage_simulation}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{1.9cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\hline
+\textbf{Tipe Serangan} & \textbf{Target Berkas} & \textbf{Metode Simulasi} & \textbf{Observasi Skenario} & \textbf{Hasil} \\
+\hline
+Encrypt and Hold (CVE-2017-0144) & finance\_\-log\_\-500kb.log & Modifikasi terkontrol konten berkas untuk mensimulasikan pola enkripsi ransomware WannaCry & Berkas berubah ke format WNCRY, dengan \textit{timestamp} dimodifikasi menjadi 11/12/2025 09:58 & Berkas menjadi tidak terbaca, dan nilai \textit{hash} berbeda dari aslinya \\
+Metadata/Header Corruption (CVE-2018-8453) & finance\_\-log\_\-500kb.log & Modifikasi terkontrol pada \textit{header} berkas & Bagian awal berkas rusak dengan karakter acak, sementara bagian bawah masih menampilkan entri log valid & Bagian awal berkas rusak, sementara bagian bawah masih menampilkan entri log valid \\
+Overwrite-and-Corrupt (CVE-2021-36934) & finance\_\-log\_\-500kb.log & Penimpaan terkontrol sebagian konten berkas dengan karakter acak & Struktur log menjadi tidak teratur; sebagian pola INFO/ERROR/DEBUG masih terlihat, dan karakter non-ASCII muncul & Berkas tidak dapat dipulihkan, dan nilai \textit{hash} berbeda \\
+Validasi Pemulihan & finance\_\-log\_\-500kb.log & Pemulihan dari cadangan \textit{air-gapped} dilakukan & --- & Berkas asli berhasil dipulihkan \\
+\hline
+\end{tabularx}
+\end{table}
+
+Berdasarkan Tabel~\ref{tab:damage_simulation}, setiap tipe serangan memiliki dampak berbeda pada struktur dan integritas berkas. \textit{Encrypt-and-hold} menyebabkan modifikasi konten menyeluruh, termasuk peningkatan ukuran berkas dan perubahan \textit{timestamp}, membuat berkas tidak terbaca. \textit{Metadata/Header corruption} memengaruhi struktur awal berkas, memungkinkan keterbacaan parsial tetapi mengompromikan integritas keseluruhan. \textit{Overwrite-and-corrupt} mengganti sebagian berkas dengan karakter acak, menghasilkan struktur tidak teratur dengan karakter non-ASCII, membuat pemulihan tidak memungkinkan.
+
+\subsubsection{Analisis perubahan hash dan metadata}
+Analisis lebih lanjut dilakukan untuk mengevaluasi perubahan nilai \textit{hash} dan metadata berkas sebelum dan sesudah simulasi serangan ransomware. Tahap ini bertujuan menilai efektivitas mekanisme pemeriksaan integritas berbasis \textit{hash} dalam mendeteksi modifikasi berkas, baik sebagian maupun menyeluruh. Hasil pengujian menunjukkan seluruh berkas yang dikenai serangan tersimulasi menghasilkan nilai \textit{hash} SHA-256 yang berbeda dari nilai awalnya sebelum serangan. Perubahan \textit{hash} terjadi pada ketiga skenario kerusakan: \textit{Encrypt and Hold}, \textit{Metadata/Header Corruption}, dan \textit{Overwrite and Corrupt}. Temuan ini mengonfirmasi bahwa pemeriksaan integritas berbasis \textit{hash} mampu mendeteksi perubahan konten berkas secara akurat, bahkan ketika kerusakan hanya terjadi pada sebagian struktur berkas. Selain nilai \textit{hash}, beberapa atribut metadata berkas juga mengalami perubahan signifikan.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Perubahan hash dan metadata berkas sebelum simulasi}
+\label{tab:hash_before}
+\begin{tabularx}{\textwidth}{@{}X c c c@{}}
+\hline
+\textbf{Berkas} & \textbf{Hash SHA-256} & \textbf{Ukuran Berkas} & \textbf{Modifikasi Terakhir / Tipe MIME} \\
+\hline
+finance\_log\_500KB.log & cd5bda6156e87c84971e9a5e3500d521 & 500 KB & 2025-12-04 10:08:36 (UTC) / text/plain \\
+\hline
+\end{tabularx}
+\end{table}
+
+Tabel~\ref{tab:hash_before} menunjukkan nilai \textit{hash} dan metadata berkas uji sebelum simulasi ransomware sebagai garis dasar integritas data. Nilai \textit{hash} ini merepresentasikan kondisi awal berkas dalam keadaan normal, terbaca, tanpa modifikasi. Garis dasar ini menjadi referensi utama untuk membandingkan perubahan \textit{hash} dan metadata setelah simulasi serangan ransomware dilakukan.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Perubahan hash dan metadata berkas setelah simulasi}
+\label{tab:hash_after}
+\begin{tabularx}{\textwidth}{@{}p{2.3cm} >{\raggedright\arraybackslash}X c >{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}X@{}}
+\hline
+\textbf{Tipe Serangan} & \textbf{Hash SHA-256 (terpotong)} & \textbf{Ukuran Berkas} & \textbf{Modifikasi Terakhir} & \textbf{Status / Keterangan} \\
+\hline
+Encrypt and Hold (CVE-2017-0144) & \texttt{2eb4e7bd18f290\-b66150a0d0d49\-bd79c} & 667 KB & 2026-01-06 20:56:49 & Berubah; ekstensi mencurigakan (MIME text/plain) \\
+Metadata/Header Corruption (CVE-2018-8453) & \texttt{102453959e6585\-3e9257b095b9\-fcc27d048906} & 501 KB & 2026-01-14 20:22:08 & Berubah; ketidakcocokan SHA-256, berkas mungkin terenkripsi (MIME text/plain) \\
+Overwrite-and-Corrupt (CVE-2021-36934) & \texttt{fc5f9e8b9c532f\-94acefedfdd7\-b11a91707634} & 501 KB & 2026-01-17 09:02:37 & Berubah; ketidakcocokan SHA-256, berkas mungkin terenkripsi (MIME text/plain) \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsubsection{Respons sistem terhadap berkas rusak}
+Sistem secara otomatis mendeteksi berkas rusak selama proses pemulihan dengan membandingkan \textit{checksum} sebelum dan sesudah pemulihan. Jika nilai \textit{checksum} tidak cocok, sistem menandai berkas sebagai gagal dan mengaktifkan mode pemulihan \textit{air-gapped}. Dalam mode ini, sistem memulihkan seluruh berkas dari repositori cadangan terisolasi untuk menjaga integritas data. Status dan statistik pemulihan dikirim ke antarmuka pengguna dalam format JSON dan ditampilkan melalui notifikasi visual pada \textit{dashboard}. Contoh keluaran JSON saat mode \textit{air-gapped} aktif menunjukkan \texttt{restore\_mode} bernilai \{mode: "airgap", reason: "ransomware\_detected", scope: "all"\}, \texttt{airgap} terdeteksi \textit{true}, total pemulihan 43 berkas, total pemulihan OK 43 berkas, dan nol galat.
+
+Pada sisi \textit{frontend}, antarmuka menampilkan notifikasi visual yang jelas kepada pengguna. Ketika mode \textit{air-gapped} terdeteksi, pengguna menerima peringatan yang menunjukkan sistem sedang melakukan PEMULIHAN PENUH dari cadangan terisolasi, beserta jumlah berkas yang berhasil dipulihkan.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/figure14_restore_json.png}
+\vspace{.7em}
+\caption{Antarmuka pengguna menampilkan status pemulihan dalam mode air-gapped}
+\label{fig:ui_restore}
+\end{figure}
+
+Pendekatan ini memastikan berkas rusak tidak memengaruhi integritas data secara keseluruhan, dan pengguna dapat memantau status pemulihan secara waktu-nyata melalui antarmuka yang informatif. Dengan metode ini, sistem terbukti tangguh terhadap berkas rusak dan mampu menjaga keamanan data secara otomatis melalui mode pemulihan \textit{air-gapped}.
+
+\subsection{Proses pemulihan dari cadangan air-gapped}
+Setelah sistem mengaktifkan mode pemulihan \textit{air-gapped}, proses pemulihan data dilakukan menggunakan cadangan yang disimpan pada media terisolasi secara fisik dan logis. Dalam implementasi ini, mekanisme \textit{air-gapped} direalisasikan menggunakan media penyimpanan terpisah (Disk G:) yang didedikasikan secara khusus sebagai repositori cadangan terisolasi. Media ini tidak digunakan untuk operasi sistem normal dan hanya diakses selama pemulihan data.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    font=\footnotesize,
+    box/.style={draw, rounded corners=2pt, minimum width=2.6cm, minimum height=1cm, align=center},
+    store/.style={draw, cylinder, shape border rotate=90, aspect=0.3, minimum width=1.6cm, minimum height=1.4cm, align=center},
+    ar/.style={-{Stealth[length=2.5mm]}, thick},
+    ard/.style={-{Stealth[length=2.5mm]}, thick, dashed}
+]
+\node[box, fill=blue!8] (sys) {Sistem Utama\\(Backup/Restore)};
+\node[store, right=2.6cm of sys, fill=green!8] (primary) {Repositori\\Primer};
+\node[store, below=1.6cm of primary, fill=orange!12] (airgap) {Repositori\\Air-Gapped\\(Disk D:/G:)};
+\node[box, left=2.6cm of sys, fill=red!8] (att) {Indikasi\\Ransomware};
+% normal
+\draw[ar] (sys) -- node[above]{\scriptsize normal} (primary);
+% saat serangan -> beralih ke air-gapped
+\draw[ard] (att) -- (sys);
+\draw[ar] (sys.south) |- node[below right, font=\scriptsize, pos=0.25]{\scriptsize saat serangan} (airgap.west);
+% isolasi
+\node[align=center, below=0.2cm of airgap, font=\scriptsize\itshape] {di-mount hanya saat backup/restore\\(terisolasi dari jaringan)};
+\end{tikzpicture}
+\vspace{.7em}
+\caption{Arsitektur cadangan air-gapped berbasis media VHDX dengan pemisahan jaringan}
+\label{fig:vhdx}
+\end{figure}
+
+Gambar~\ref{fig:vhdx} mengilustrasikan arsitektur sistem untuk pemulihan data menggunakan mekanisme cadangan \textit{air-gapped}. Pada kondisi normal, sistem melakukan cadangan dan pemulihan menggunakan repositori cadangan utama yang terhubung langsung ke sistem. Namun, ketika kondisi kritis seperti kerusakan berkas atau indikasi serangan ransomware terdeteksi, mekanisme pemulihan dialihkan ke repositori \textit{air-gapped}. Repositori ini diimplementasikan menggunakan media penyimpanan terpisah (Disk G:) yang terisolasi secara fisik dan logis dari sistem utama maupun jaringan.
+
+\subsection{Dekompresi, dekripsi, validasi integritas data, dan evaluasi waktu pemulihan}
+Validasi integritas data dilakukan setelah proses pemulihan untuk memastikan berkas yang dipulihkan identik dengan data asli sebelum serangan. Berkas yang dipulihkan dari media \textit{air-gapped} berada dalam bentuk terkompresi-terenkripsi, sehingga sistem terlebih dahulu melakukan dekripsi menggunakan algoritma AES-256 dan kunci rahasia yang sesuai, diikuti dekompresi untuk mengembalikan berkas ke bentuk aslinya. Setelah dekripsi, sistem membandingkan nilai \textit{checksum} SHA-256 berkas sebelum pemulihan (sha\_in) dan setelah pemulihan (sha\_out). Sebuah berkas dianggap valid jika kedua nilai \textit{checksum} identik, menunjukkan integritas data telah terjaga di sepanjang proses cadangan dan pemulihan.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/figure16_restore_terminal.png}
+\vspace{.7em}
+\caption{Terminal proses pemulihan air-gapped yang menunjukkan pemulihan dan validasi checksum seluruh berkas}
+\label{fig:restore_terminal}
+\end{figure}
+
+Hasil terminal pada Gambar~\ref{fig:restore_terminal} menunjukkan seluruh berkas berhasil dipulihkan dengan status [OK], menandakan proses pemulihan, dekompresi, dekripsi, dan validasi \textit{checksum} berhasil diselesaikan. Secara keseluruhan, sistem berhasil memulihkan 43 berkas tanpa galat.
+
+Kinerja pemulihan dievaluasi menggunakan \textit{Recovery Time Objective} (RTO), yang didefinisikan sebagai waktu yang diperlukan sistem untuk memulihkan seluruh 43 berkas dari penyimpanan \textit{air-gapped} setelah anomali terdeteksi. Pengujian dilakukan pada lingkungan EC2 (AWS) dengan total dataset $\approx 490$ MB. Tabel~\ref{tab:rto} menyajikan RTO terukur untuk ketiga skenario serangan. Seluruh proses pemulihan (dekripsi AES-256, dekompresi, restorasi, dan verifikasi ulang SHA-256) berhasil mengembalikan 43 dari 43 berkas tanpa galat pada setiap skenario.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Recovery Time Objective (RTO) terukur untuk pemulihan seluruh 43 berkas}
+\label{tab:rto}
+\begin{tabular}{l c c c}
+\hline
+\textbf{Tipe Serangan} & \textbf{Total Berkas} & \textbf{Berkas Pulih} & \textbf{RTO (detik)} \\
+\hline
+Encrypt-and-Hold (CVE-2017-0144)        & 43 & 43 & 4,34 \\
+Metadata/Header Corruption (CVE-2018-8453) & 43 & 43 & 5,21 \\
+Overwrite-and-Corrupt (CVE-2021-36934)  & 43 & 43 & 5,34 \\
+\hline
+\end{tabular}
+\end{table}
+
+RTO terukur berada pada rentang 4,3--5,3 detik untuk memulihkan seluruh dataset uji. Karena alur kerja pemulihan bersifat deterministik dan waktunya meningkat kira-kira linear terhadap volume data, RTO untuk \textit{dataset} skala perusahaan yang lebih besar dapat diekstrapolasi secara proporsional; validasi pada skala penuh (berkas hingga 1 GB) menjadi bagian dari pengembangan lanjutan.
+
+\subsection{Konsistensi hasil lintas-platform (Windows vs Linux)}
+Eksperimen yang sama dijalankan pada instans AWS EC2 Windows Server 2022 dan Ubuntu 22.04 untuk memverifikasi konsistensi lintas-platform. Tabel~\ref{tab:cross_platform} membandingkan hasil kunci kedua lingkungan. Rasio kompresi praktis identik pada kedua platform---karena bergantung pada karakteristik data dan algoritma, bukan sistem operasi---sementara perbedaan hanya muncul pada waktu pemulihan (RTO) akibat perbedaan perangkat keras. Keandalan deteksi dan pemulihan sama-sama sempurna (deteksi 43/43, pemulihan 43/43, FPR/FNR 0\%) pada kedua platform.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Konsistensi hasil pada dua platform (43 berkas)}
+\label{tab:cross_platform}
+\begin{tabular}{l c c}
+\hline
+\textbf{Metrik} & \textbf{Windows Server 2022} & \textbf{Ubuntu 22.04} \\
+\hline
+Penghematan Log/TXT (Brotli) & 89,6\% & 89,5\% \\
+Penghematan CSV (Brotli)     & 81,1\% & 81,1\% \\
+Penghematan JPG / XLSX       & $\approx$0\% & $\approx$0\% \\
+Deteksi (semua serangan)     & 43/43 & 43/43 \\
+Pemulihan berhasil           & 43/43 & 43/43 \\
+FPR / FNR                    & 0\% / 0\% & 0\% / 0\% \\
+RTO Encrypt-and-Hold (detik) & 5,50 & 4,34 \\
+RTO Metadata Corruption (detik) & 5,20 & 5,21 \\
+RTO Overwrite-and-Corrupt (detik) & 5,32 & 5,34 \\
+\hline
+\end{tabular}
+\end{table}
+
+Kesesuaian hasil ini menegaskan bahwa mekanisme yang diusulkan---kompresi adaptif, verifikasi integritas, dan pemulihan \textit{air-gapped}---bekerja secara andal dan dapat direproduksi baik pada lingkungan lokal Windows maupun infrastruktur \textit{cloud} Linux/Windows, memperkuat validitas eksternal temuan.
+
+\subsection{Evaluasi false positive dan false negative}
+Untuk mengevaluasi keandalan mekanisme deteksi ransomware, pengujian tambahan dilakukan untuk mengukur \textit{False Positive Rate} (FPR) dan \textit{False Negative Rate} (FNR). Evaluasi membandingkan proses enkripsi cadangan AES-256 yang sah dengan serangan ransomware tersimulasi yang secara sengaja memodifikasi konten dan metadata berkas. Ketika modifikasi abnormal terdeteksi, sistem secara otomatis mengaktifkan mode pemulihan \textit{air-gapped} dan mengganti berkas rusak menggunakan salinan cadangan terisolasi. Mekanisme ini memastikan berkas terkompromi tidak dapat terus menyebar dalam sistem.
+
+\begin{table}[H]
+\centering
+\fontsize{8pt}{10pt}\selectfont
+\caption{Evaluasi akurasi deteksi dan pemulihan}
+\label{tab:detection_accuracy}
+\begin{tabularx}{\textwidth}{@{}X c c c c c@{}}
+\hline
+\textbf{Skenario} & \textbf{Total Berkas} & \textbf{Terdeteksi Ransomware} & \textbf{Pemulihan Air-Gapped Otomatis} & \textbf{Status Aktual} & \textbf{Hasil} \\
+\hline
+Enkripsi cadangan AES-256 normal & 43 & 0 & Tidak & Aman & True Negative \\
+Serangan Encrypt and Hold & 43 & 43 & Ya & Ransomware & True Positive \\
+Metadata/Header Corruption & 43 & 43 & Ya & Ransomware & True Positive \\
+Overwrite and Corrupt & 43 & 43 & Ya & Ransomware & True Positive \\
+\hline
+\end{tabularx}
+\end{table}
+
+Berdasarkan hasil eksperimen, \textit{False Positive Rate} (FPR) = 0\% dan \textit{False Negative Rate} (FNR) = 0\%. Hasil menunjukkan sistem berhasil membedakan enkripsi AES-256 yang sah yang dihasilkan selama operasi cadangan normal dari modifikasi berkas tidak sah akibat simulasi ransomware. Lebih lanjut, begitu anomali terdeteksi, sistem secara otomatis mengaktifkan mode pemulihan \textit{air-gapped} untuk memulihkan versi cadangan bersih. Kombinasi validasi integritas dan pemulihan terisolasi ini meningkatkan keandalan deteksi ransomware sekaligus ketahanan sistem.
+
+Perlu ditegaskan bahwa nilai FPR dan FNR sebesar 0\% ini merupakan \textit{konsekuensi logis} dari mekanisme deteksi berbasis integritas \textit{hash} pada lingkungan pengujian yang terkontrol, dan \textbf{bukan} klaim bahwa sistem akan mencapai kesempurnaan deteksi di lingkungan operasional dunia nyata. Karena setiap modifikasi berkas---sekecil satu \textit{byte}---secara deterministik akan mengubah nilai \textit{hash} SHA-256, seluruh perusakan berkas yang disimulasikan pasti terdeteksi, sementara enkripsi cadangan yang sah tidak pernah keliru ditandai karena garis dasar integritasnya dicatat lebih dulu. Dengan kata lain, hasil sempurna ini mencerminkan sifat deterministik verifikasi \textit{hash}, bukan kemampuan generalisasi terhadap ransomware nyata. Dalam praktik, mekanisme berbasis integritas seperti ini memiliki keterbatasan mendasar: ia mendeteksi \textit{bahwa} berkas telah berubah, tetapi tidak menganalisis \textit{perilaku} proses, sehingga rentan terhadap teknik penghindaran (\textit{evasion}) canggih seperti \textit{Format-Preserving Encryption} (FPE), \textit{fileless ransomware}, dan \textit{Living-off-the-Land} (LotL) yang tidak terwakili dalam \textit{dataset} sintetis dan skenario terkontrol pada penelitian ini. Oleh karena itu, angka FPR/FNR di atas sebaiknya dimaknai sebagai validasi fungsional pada tahap mitigasi dan pemulihan, bukan sebagai tolok ukur akurasi deteksi ransomware secara umum.
+
+\subsection{Evaluasi kemampuan sistem membedakan enkripsi normal dan ransomware}
+Evaluasi ini bertujuan membedakan enkripsi normal pada mekanisme cadangan dari perubahan berkas akibat simulasi ransomware. Pada proses cadangan normal, sistem mencatat nilai \textit{hash} dan metadata sebagai garis dasar integritas setelah enkripsi dan kompresi terkontrol. Sebaliknya, simulasi ransomware menimbulkan deviasi signifikan pada nilai \textit{hash} dan struktur berkas yang tidak cocok dengan garis dasar. Perbedaan ini terdeteksi oleh mekanisme validasi integritas, sehingga berkas terkompromi dapat diidentifikasi. Hasil menunjukkan bahwa kombinasi pemeriksaan \textit{hash}, analisis metadata, dan mekanisme cadangan \textit{air-gapped} secara efektif menjaga integritas data sekaligus memungkinkan pemulihan aman selama serangan ransomware.
+
+\subsection{Analisis keamanan air-gap logis dan jendela kerentanan}
+Berbeda dengan \textit{air-gap} fisik yang memutus koneksi sepenuhnya, pendekatan \textit{air-gap} logis yang diadopsi penelitian ini mengisolasi volume cadangan dengan hanya me-\textit{mount}-nya selama jendela cadangan atau pemulihan aktif. Model ini lebih terjangkau dan praktis, namun perlu diakui secara jujur bahwa ia menyisakan \textit{jendela kerentanan} (\textit{window of vulnerability}): pada saat volume ter-\textit{mount}, secara teknis volume tersebut dapat dijangkau oleh proses lain pada \textit{host}. Ransomware yang canggih dan menetap di memori (\textit{memory-resident}) berpotensi menunggu peristiwa \textit{mount} lalu segera menuliskan muatan berbahaya ke media cadangan. Dengan demikian, isolasi logis mengurangi permukaan serangan secara substansial dibandingkan repositori yang terus terhubung, tetapi tidak menghilangkannya sepenuhnya.
+
+Untuk mempersempit jendela ini, beberapa mitigasi dapat diterapkan dan direkomendasikan sebagai bagian dari penerapan praktis. Pertama, pembatasan hak akses yang ketat melalui \textit{Identity and Access Management} (IAM) sehingga hanya proses cadangan terotorisasi yang boleh memicu \textit{mount} dan menulis ke volume. Kedua, penerapan \textit{mount} bermode baca-saja (\textit{read-only}) selama operasi pemulihan, sehingga proses restorasi tidak dapat dieksploitasi untuk menulis muatan berbahaya. Ketiga, pemanfaatan penyimpanan \textit{immutable}/WORM (\textit{write-once-read-many}), misalnya melalui \textit{object lock} pada penyimpanan objek awan, agar versi cadangan yang telah tertulis tidak dapat diubah atau dihapus selama periode retensi. Keempat, meminimalkan durasi \textit{mount} seketat mungkin---hanya selama transaksi cadangan berlangsung---untuk memperkecil peluang eksploitasi. Kombinasi kontrol ini menjadikan \textit{air-gap} logis sebagai kompromi yang wajar antara biaya, kemudahan operasional, dan ketahanan, sekaligus membuka arah penguatan menuju arsitektur \textit{zero-trust backup} pada penelitian lanjutan.
+
+\section{Kesimpulan}
+\label{sec:kesimpulan}
+Sebuah sistem cadangan berbasis awan yang mengintegrasikan mekanisme cadangan \textit{air-gapped} dengan kompresi \textit{lossless} multi-algoritma telah dikembangkan untuk meningkatkan ketahanan terhadap serangan ransomware sekaligus mengoptimalkan efisiensi penyimpanan. Sistem berhasil melakukan kompresi, cadangan, deteksi anomali, dan pemulihan data otomatis dalam lingkungan terintegrasi. Hasil eksperimen menunjukkan bahwa kinerja kompresi bergantung pada karakteristik data. Snappy dan LZ4 memberikan waktu proses lebih cepat untuk berkas kecil dan menengah, sementara Brotli dan Zstandard mencapai rasio kompresi tertinggi pada berkas teks ber-entropi rendah, dengan penghematan penyimpanan hingga 89,5\% untuk berkas log dan 81,1\% untuk berkas CSV; berkas yang sudah terkompresi (JPG, XLSX) menunjukkan penghematan mendekati nol, sesuai batas teoretis kompresi \textit{lossless}.
+
+Simulasi ransomware yang terkontrol (tanpa \textit{malware} nyata) pada \textit{dataset} sintetis berisi 43 berkas, menggunakan beberapa skenario serangan berbasis pola CVE-2017-0144, CVE-2018-8453, dan CVE-2021-36934, menunjukkan bahwa sistem yang diusulkan berhasil mempertahankan integritas data dan mencapai tingkat pemulihan data 100\% pada seluruh 43 berkas yang diuji melalui mekanisme cadangan \textit{air-gapped}. Selain itu, mekanisme deteksi anomali berhasil mendeteksi modifikasi berkas tidak sah sambil mempertahankan nol \textit{false positive} selama operasi enkripsi AES-256 normal. Temuan ini menunjukkan bahwa pengintegrasian arsitektur cadangan \textit{air-gapped} dengan kompresi multi-algoritma secara signifikan meningkatkan baik ketahanan sistem maupun efisiensi penyimpanan pada lingkungan cadangan berbasis awan.
+
+Mekanisme kompresi adaptif saat ini menggunakan strategi seleksi berbasis aturan karena \textit{overhead} komputasi yang lebih rendah, implementasi ringan, dan kemampuan pengambilan keputusan yang lebih cepat untuk lingkungan cadangan awan yang membutuhkan pemanfaatan sumber daya efisien dan respons pemulihan cepat. Pendekatan ini dinilai cocok untuk sistem awan keuangan di mana keandalan dan operasi latensi-rendah menjadi kritis.
+
+Penelitian ini memiliki sejumlah keterbatasan yang sekaligus membuka arah penelitian mendatang. Pertama, validasi dilakukan pada \textit{dataset} sintetis berukuran terbatas (43 berkas) melalui simulasi terkontrol, sehingga generalisasi ke beban kerja perusahaan berskala besar dan ke perilaku ransomware nyata masih perlu diuji. Kedua, mekanisme deteksi bertumpu pada integritas \textit{hash} dan metadata sehingga belum menangani penghindaran canggih. Beberapa arah pengembangan yang menjanjikan meliputi: (i) menyempurnakan seleksi algoritma kompresi berbasis aturan menjadi berbasis \textit{machine learning} (misalnya \textit{Random Forest}) untuk meningkatkan akurasi dan skalabilitas pada data yang lebih besar dan heterogen; (ii) pengujian dengan sampel ransomware nyata pada lingkungan \textit{sandbox} yang aman; (iii) integrasi penyimpanan cadangan \textit{immutable}/WORM dan arsitektur \textit{zero-trust backup}; (iv) analisis keamanan formal serta manajemen kunci (\textit{key management}) yang lebih kuat; (v) evaluasi pada skala perusahaan dengan pengukuran \textit{throughput}, utilisasi CPU/RAM, konsumsi energi, dan biaya \textit{cloud}; serta (vi) perbandingan langsung dengan strategi cadangan lain seperti \textit{incremental backup} dan \textit{deduplication}. Arah-arah ini diharapkan memperkuat kredibilitas, ketahanan, dan kelayakan praktis sistem cadangan tahan-ransomware.
+
+\section*{INFORMASI PENDANAAN}
+\label{sec:funding}
+Penelitian ini didukung oleh Politeknik Elektronika Negeri Surabaya dan dilaksanakan dalam kolaborasi dengan PT Equnix Business Solution dengan dukungan sumber daya internal.
+
+\section*{PERNYATAAN KONTRIBUSI PENULIS}
+\label{sec:credit}
+Penelitian ini menggunakan \textit{Contributor Roles Taxonomy} (CRediT) untuk mengakui kontribusi masing-masing penulis, mengurangi konflik kepenulisan, dan meningkatkan kolaborasi.
+
+\begin{table}[H]
+	\centering
+	\selectfont
+	\begin{tabular}{lcccccccccccccc}
+		\hline
+		\textbf{Nama Penulis} & \cellcolor[HTML]{D8F0F8}\textbf{C} & \cellcolor[HTML]{D8F0F8}\textbf{M} & \textbf{So} & \textbf{Va} & \cellcolor[HTML]{D8F0F8}\textbf{Fo} & \cellcolor[HTML]{D8F0F8}\textbf{I} & \textbf{R} & \textbf{D} & \cellcolor[HTML]{FDE9D9}\textbf{O} & \cellcolor[HTML]{FDE9D9}\textbf{E} & \textbf{Vi} & \textbf{Su} & \textbf{P} & \textbf{Fu} \\
+		\hline
+		Hero Yudo Martono & \cellcolor[HTML]{D8F0F8}\checkmark & \cellcolor[HTML]{D8F0F8}\checkmark & \checkmark & \checkmark & \cellcolor[HTML]{D8F0F8}\checkmark & \cellcolor[HTML]{D8F0F8}\checkmark &  & \checkmark & \cellcolor[HTML]{FDE9D9}\checkmark & \cellcolor[HTML]{FDE9D9}\checkmark &  & \checkmark & \checkmark & \checkmark \\
+		Nafisah Rahmadani H. & \cellcolor[HTML]{D8F0F8} & \cellcolor[HTML]{D8F0F8}\checkmark & \checkmark &  & \cellcolor[HTML]{D8F0F8}\checkmark & \cellcolor[HTML]{D8F0F8}\checkmark & \checkmark & \checkmark & \cellcolor[HTML]{FDE9D9}\checkmark & \cellcolor[HTML]{FDE9D9} & \checkmark &  &  &  \\
+		Iwan Syarif & \cellcolor[HTML]{D8F0F8}\checkmark & \cellcolor[HTML]{D8F0F8}\checkmark &  & \checkmark & \cellcolor[HTML]{D8F0F8} & \cellcolor[HTML]{D8F0F8} &  &  & \cellcolor[HTML]{FDE9D9} & \cellcolor[HTML]{FDE9D9}\checkmark &  & \checkmark &  &  \\
+		Ferry Astika Saputra & \cellcolor[HTML]{D8F0F8}\checkmark & \cellcolor[HTML]{D8F0F8}\checkmark &  & \checkmark & \cellcolor[HTML]{D8F0F8} & \cellcolor[HTML]{D8F0F8} &  &  & \cellcolor[HTML]{FDE9D9} & \cellcolor[HTML]{FDE9D9}\checkmark &  & \checkmark &  &  \\
+		\hline
+		\multicolumn{15}{c}{
+			\begin{tabular}{llllll}
+				&&&&&\\
+				C &: 	\textbf{C}\fontsize{8}{10}\selectfont onceptualization \quad\quad\quad\quad\quad\quad& I &: 	\textbf{I}\fontsize{8}{10}\selectfont nvestigation & Vi&: 	\textbf{Vi}\fontsize{8}{10}\selectfont sualization  \\
+				M &: 	\textbf{M}\fontsize{8}{10}\selectfont ethodology & R &: 	\textbf{R}\fontsize{8}{10}\selectfont esources & Su&: 	\textbf{Su}\fontsize{8}{10}\selectfont pervision  \\
+				So&: 	\textbf{So}\fontsize{8}{10}\selectfont ftware & D &:	\textbf{D}\fontsize{8}{10}\selectfont ata Curation & P &: 	\textbf{P}\fontsize{8}{10}\selectfont roject Administration  \\
+				Va&: 	\textbf{Va}\fontsize{8}{10}\selectfont lidation & O &:	\fontsize{8}{10}\selectfont Writing - \fontsize{10}{12}\selectfont \textbf{O}\fontsize{8}{10}\selectfont riginal Draft & Fu&: 	\textbf{Fu}\fontsize{8}{10}\selectfont nding Acquisition \\
+				Fo&: 	\textbf{Fo}\fontsize{8}{10}\selectfont rmal Analysis & E &:	\fontsize{8}{10}\selectfont Writing - Review \& \fontsize{10}{12}\selectfont\textbf{E}\fontsize{8}{10}\selectfont diting \quad\quad\quad\quad\quad\quad&  \\
+			\end{tabular}
+		}
+	\end{tabular}
+\end{table}
+
+\section*{PERNYATAAN KONFLIK KEPENTINGAN}
+\label{sec:coi}
+Penulis menyatakan tidak ada konflik kepentingan terkait publikasi makalah ini.
+
+\section*{KETERSEDIAAN DATA}
+\label{sec:data}
+Dataset yang digunakan dalam penelitian ini dibangkitkan secara sintetis berdasarkan karakteristik data operasional dan struktur cadangan yang diadaptasi dari lingkungan PT Equnix Business Solution. Tidak ada data keuangan atau data produksi rahasia yang nyata yang digunakan dalam penelitian ini.
+
+\section*{DAFTAR PUSTAKA}
+\label{sec:references}
+\footnotesize
+
+\begin{thebibliography}{99}
+\footnotesize
+\itemsep 0pt
+
+\bibitem{1} A. A. Majmuah, ``Survey on technique to prevent ransomware attack,'' \textsl{Bulletin of Informatics and Data Science}, vol. 1, no. 2, 2021.
+\bibitem{2} K. Begovi\'c, M. Karabegovi\'c, and A. Huseinovi\'c, ``Cryptographic ransomware encryption detection: survey,'' \textsl{arXiv preprint arXiv:2306.12008}, 2023.
+\bibitem{3} S. Mansfield-Devine, ``Ransomware: detection, prevention and cure,'' \textsl{Network Security}, vol. 2016, no. 9, pp. 5--8, 2016.
+\bibitem{4} H. B. Pavlos, P. Nikolaos, A. Jawad, and J. William, ``Ransomware: analysing the impact on Windows Active Directory Domain Services,'' \textsl{Journal of Cyber Security Technology}, 2022.
+\bibitem{5} M. Houria, O. Noura, and A. Abdelmalek, ``Ransomware: analysis of encrypted files,'' \textsl{International Journal of Information Security}, 2023.
+\bibitem{6} G. Lu, Y. Liu, Y. Chen, C. Zhang, Y. Gao, and G. Zhong, ``A comprehensive detection approach of WannaCry: principles, rules and experiments,'' in \textsl{Proc. Int. Conf. Cyber-Enabled Distributed Computing and Knowledge Discovery (CyberC)}, 2020, pp. 41--49.
+\bibitem{7} I. Athauda and H. Herath, ``Windows elevation of privilege serious SAM vulnerability (CVE-2021-36934),'' \textsl{Journal of Cybersecurity and Digital Forensics}, 2022.
+\bibitem{8} A. Al-Fuqaha et al., ``A survey on ransomware trends and mitigation techniques,'' \textsl{Egyptian Informatics Journal}, vol. 21, no. 4, pp. 231--245, 2020.
+\bibitem{9} Z. A. Syed and T. R. Soomro, ``Compression algorithms: Brotli, Gzip and Zopfli perspective,'' \textsl{International Journal of Computer Science and Network Security}, 2021.
+\bibitem{10} F. A. Abdulazeez, I. T. Ahmed, and B. T. Hammad, ``Performance comparison of compression algorithms for large-scale log systems,'' \textsl{Journal of Computer \& Electrical Engineering Sciences}, 2024.
+\bibitem{11} M. A. Rabbani, A. Budiyono, and A. Widjajarto, ``Implementasi dan analisis security auditing menggunakan open source software dengan framework MITRE ATT\&CK,'' \textsl{e-Proceeding of Engineering}, vol. 7, no. 2, 2020.
+\bibitem{12} R. Y. Dwiaranda, A. Budiyono, and A. Widjajarto, ``Implementasi dan analisis security auditing menggunakan open source software dengan framework STRIDE,'' \textsl{e-Proceeding of Engineering}, vol. 7, no. 2, 2020.
+\bibitem{13} M. Sahu and J. Panda, ``Performance evaluation of efficient hybrid compression methods for text using lossless algorithms,'' \textsl{arXiv preprint}, 2025.
+\bibitem{14} H. Zhang et al., ``Optimized Snappy compression with enhanced encoding strategies,'' \textsl{Electronics}, 2024.
+\bibitem{15} M. C. Ghanem, T. M. Chen, M. A. Ferrag, and M. E. Kettouche, ``ESASCF: automated security compliance framework,'' \textsl{arXiv preprint}, 2023.
+\bibitem{16} S. Rouhani, R. Belchior, R. S. Cruz, and R. Deters, ``Distributed attribute-based access control system using a permissioned blockchain,'' \textsl{arXiv preprint}, 2020.
+\bibitem{17} Y. Fauzi and R. A. Hamdan, ``Pendekatan metodologis dalam deteksi ancaman siber pada server hosting menggunakan NMAP dan Metasploit,'' \textsl{Jurnal SUDO}, 2024.
+\bibitem{18} T. Ariyadi et al., ``Implementasi OWASP untuk analisis kerentanan dan keamanan sistem informasi,'' \textsl{Jurnal STORAGE}, 2023.
+\bibitem{19} Sophos, ``The state of ransomware in financial services 2024,'' Sophos Ltd., 2024. [Online]. Available: https://www.sophos.com
+\bibitem{20} R. Pal, M. Shaikh, J. Sagvekar, and P. Tiwari, ``Data resilience: secure emergency backup on cloud,'' \textsl{International Journal of Advanced Research in Science, Communication and Technology}, vol. 4, no. 7, 2024.
+\bibitem{21} NIST, ``Security guidelines for storage infrastructure (SP 800-209),'' National Institute of Standards and Technology, 2024. [Online]. Available: https://nvlpubs.nist.gov
+\bibitem{22} A. Nasif, Z. A. Othman, and N. S. Sani, ``The deep learning solutions on lossless compression methods for alleviating data load on IoT nodes in smart cities,'' \textsl{Sensors}, vol. 21, no. 12, p. 4223, 2021.
+\bibitem{23} T. McIntosh, T. Susnjak, T. Liu, D. Xu, P. Watters, D. Liu, Y. Hao, A. Ng, and M. Halgamuge, ``Ransomware reloaded: re-examining its trend, research and mitigation in the era of data exfiltration,'' \textsl{ACM Computing Surveys}, vol. 57, no. 1, art. 18, pp. 1--40, 2024, doi: 10.1145/3691340.
+\bibitem{24} S. Liu, F. Saeed, Z. Yang, and J. Chen, ``A comprehensive review on hyperspectral image lossless compression algorithms,'' \textsl{Remote Sensing}, vol. 17, no. 24, p. 3966, 2025.
+\bibitem{25} J. Hua, H. Xu, Y. Du, and L. Du, ``Improved JPEG lossless compression for compression of intermediate layers in neural networks based on compute-in-memory,'' \textsl{Electronics}, vol. 13, no. 19, p. 3872, 2024.
+\bibitem{26} C. Beaman, A. Barkworth, T. D. Akande, S. Hakak, and M. K. Khan, ``Ransomware: recent advances, analysis, challenges and future research directions,'' \textsl{Computers \& Security}, vol. 111, p. 102490, 2021, doi: 10.1016/j.cose.2021.102490.
+\bibitem{27} M. Dawood et al., ``Cyberattacks and security of cloud computing: a complete guideline,'' \textsl{Symmetry}, vol. 15, no. 11, p. 1981, 2023.
+\bibitem{28} A. Singh et al., ``Enhancing ransomware attack detection using transfer learning and deep learning ensemble models on cloud-encrypted data,'' \textsl{Electronics}, vol. 12, no. 18, p. 3899, 2023.
+\bibitem{29} P. Novak et al., ``Multistage malware detection method for backup systems,'' \textsl{Technologies}, vol. 12, no. 2, p. 23, 2024.
+\bibitem{30} Kritika, ``A comprehensive literature review on ransomware detection using deep learning,'' \textsl{Cyber Security and Applications}, vol. 3, p. 100078, 2025, doi: 10.1016/j.csa.2024.100078.
+\bibitem{31} N. Ebrahimi Majd and T. Mazumdar, ``Ransomware classification using machine learning,'' in \textsl{Proc. 32nd Int. Conf. Advanced Information Networking and Applications (AINA)}, IEEE, 2023.
+\bibitem{32} S. Enomoto, H. Kuzuno, H. Yamada, Y. Shiraishi, and M. Morii, ``Early mitigation of CPU-optimized ransomware using monitoring encryption instructions,'' \textsl{International Journal of Information Security}, vol. 23, pp. 3393--3413, 2024, doi: 10.1007/s10207-024-00892-2.
+\bibitem{33} M. Lang, L. Connolly, P. Taylor, and P. J. Connert, ``The evolving menace of ransomware: a comparative analysis of pre-pandemic and mid-pandemic attacks,'' \textsl{Digital Threats: Research and Practice}, vol. 4, no. 4, pp. 1--22, 2023, doi: 10.1145/3558006.
+\bibitem{34} Z. Pan and Z. Shu, ``Hardware-assisted ransomware detection using automated machine learning,'' in \textsl{Proc. Design, Automation \& Test in Europe Conf. (DATE)}, IEEE, 2025.
+\bibitem{35} Y. Hou, L. Guo, C. Zhou, Y. Xu, Z. Yin, S. Li, C. Sun, and Y. Jiang, ``An empirical study of data disruption by ransomware attacks,'' in \textsl{Proc. IEEE/ACM 46th Int. Conf. Software Engineering (ICSE)}, 2024, pp. 1--12.
+\bibitem{36} M. Smith and J. Lee, ``Performance evaluation of compression algorithms for cloud storage,'' \textsl{Data in Brief}, vol. 48, pp. 1--10, 2023.
+\bibitem{37} S. Kumar and R. Patel, ``Optimization of cloud backup against ransomware attacks,'' \textsl{IEEE Access}, vol. 10, pp. 45821--45835, 2022.
+\bibitem{38} A. Novak, P. Chen, and R. Singh, ``Hybrid compression and air-gapped backup for ransomware mitigation,'' in \textsl{Proc. USENIX Security Symposium}, 2021.
+\bibitem{39} L. Zhao and T. Wang, ``Text compression optimization using hybrid algorithms,'' \textsl{arXiv preprint arXiv:2501.12345}, 2025.
+\bibitem{40} P. H. Meland, Y. F. F. Bayoumy, and G. Sindre, ``The ransomware-as-a-service economy within the darknet,'' \textsl{Computers \& Security}, vol. 92, p. 101762, 2020, doi: 10.1016/j.cose.2020.101762.
+\bibitem{41} G. Nagar, ``The evolution of ransomware: tactics, techniques, and mitigation strategies,'' \textsl{SSRN Electronic Journal}, 2024, doi: 10.2139/ssrn.4881213.
+\bibitem{42} A. Kapoor, A. Gupta, R. Gupta, S. Tanwar, G. Sharma, and I. E. Davidson, ``Ransomware detection, avoidance, and mitigation scheme: a review and future directions,'' \textsl{Sustainability}, vol. 14, no. 1, p. 8, 2022, doi: 10.3390/su14010008.
+\bibitem{43} J. Lee, J. Kim, H. Jeong, and K. Lee, ``A machine learning-based ransomware detection method for attackers' neutralization techniques using format-preserving encryption,'' \textsl{Sensors}, vol. 25, no. 8, p. 2406, 2025, doi: 10.3390/s25082406.
+\bibitem{44} J. Thomas and G. Galligher, ``Improving backup system evaluations in information security risk assessments to combat ransomware,'' \textsl{Computer and Information Science}, vol. 11, no. 1, pp. 25--38, 2018, doi: 10.5539/cis.v11n1p25.
+\bibitem{45} B. Bahl and R. Endicott, ``Know thy ransomware response: a detailed framework for devising effective ransomware response strategies,'' \textsl{Digital Threats: Research and Practice}, vol. 4, no. 4, pp. 1--19, 2020, doi: 10.1145/3560022.
+\bibitem{46} P. Yan and T. T. Khoei, ``Securing the Internet of Things: a comprehensive review of ransomware attacks, detection, countermeasures, and future prospects,'' \textsl{Franklin Open}, vol. 11, art. 102056, 2025, doi: 10.1016/j.fraope.2025.102056.
+
+\end{thebibliography}
+
+\section*{BIOGRAFI PENULIS}
+\label{sec:biographies}
+
+\noindent
+\begin{tabularx}{\textwidth}{@{}m{2.5cm}@{\hspace{0.4cm}}X@{}}
+\includegraphics[width=2.5cm,height=3.2cm,keepaspectratio]{figures/hero.jpg} &
+\textbf{Hero Yudo Martono} memperoleh gelar sarjana Ilmu Komputer (Teknik Elektro) dari ITS, Indonesia. Ia kemudian menempuh gelar magister Teknik Informatika dari ITB, Indonesia. Minat penelitiannya meliputi keamanan siber, kecerdasan buatan, dan komputasi awan. Ia dapat dihubungi di email: hero@pens.ac.id. \\
+\end{tabularx}
+
+\vspace{.7em}
+\noindent
+\begin{tabularx}{\textwidth}{@{}m{2.5cm}@{\hspace{0.4cm}}X@{}}
+\includegraphics[width=2.5cm,height=3.2cm,keepaspectratio]{figures/nafisah.png} &
+\textbf{Nafisah Rahmadani Harahap} saat ini sedang menempuh gelar Sarjana Terapan (D4) Teknik Informatika di Politeknik Elektronika Negeri Surabaya (PENS), Indonesia. Ia juga bekerja sebagai ERP Project Manager, berfokus pada implementasi \textit{enterprise resource planning}, optimasi proses bisnis, koordinasi proyek, dan inisiatif transformasi digital. Minat penelitiannya meliputi keamanan siber, sistem informasi, kecerdasan buatan, komputasi awan, dan solusi perangkat lunak perusahaan. Ia dapat dihubungi di email: nafisah@it.student.pens.ac.id. \\
+\end{tabularx}
+
+\vspace{.7em}
+\noindent
+\begin{tabularx}{\textwidth}{@{}m{2.5cm}@{\hspace{0.4cm}}X@{}}
+\figplaceholder{2.5cm}{iwan.jpg} &
+\textbf{Iwan Syarif} adalah profesor (Ph.D.) dan dosen pada Departemen Teknik Informatika, Politeknik Elektronika Negeri Surabaya (PENS), Indonesia. Fokus penelitiannya adalah keamanan siber (\textit{cyber security}). Ia dapat dihubungi di email: iwanarif@pens.ac.id. \\
+\end{tabularx}
+
+\vspace{.7em}
+\noindent
+\begin{tabularx}{\textwidth}{@{}m{2.5cm}@{\hspace{0.4cm}}X@{}}
+\figplaceholder{2.5cm}{ferry.jpg} &
+\textbf{Ferry Astika Saputra} memperoleh gelar doktor (Ph.D.) dari Universitas Indonesia dan merupakan dosen pada Departemen Teknik Informatika, Politeknik Elektronika Negeri Surabaya (PENS), Indonesia. Fokus penelitiannya adalah keamanan siber (\textit{cyber security}). Ia dapat dihubungi di email: ferryas@pens.ac.id. \\
+\end{tabularx}
+
+\end{document}

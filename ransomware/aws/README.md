@@ -6,7 +6,7 @@ Rekonstruksi sistem paper IJECE #42551: cadangan awan yang menggabungkan
 tanpa NAT) dengan satu EBS terpisah sebagai penyimpanan air-gapped.
 
 > Tujuan: menghasilkan angka nyata (rasio kompresi, RTO, FPR/FNR) untuk mengisi
-> placeholder `⚠️[EST]` di `../rangkuman.md` dan `../ijece-id.tex`.
+> placeholder `⚠️[EST]` di `../paper1-rangkuman.md` dan `../paper1id.tex`.
 
 ## Isi folder
 
@@ -107,7 +107,7 @@ Output ada di `./results/`:
 ## Langkah 5 - Isi angka ke paper
 
 Ambil nilai dari `experiment_summary.json` -> `paper_ready`, lalu ganti placeholder
-`⚠️[EST]` di `../rangkuman.md` (Bagian 3) dan angka di `../ijece-id.tex`.
+`⚠️[EST]` di `../paper1-rangkuman.md` (Bagian 3) dan angka di `../paper1id.tex`.
 
 ## Alur eksperimen (yang dilakukan `run_experiment.py`)
 
@@ -131,4 +131,4 @@ Ambil nilai dari `experiment_summary.json` -> `paper_ready`, lalu ganti placehol
 Angka yang dihasilkan berasal dari implementasi ini dan lingkungan EC2 -- dapat
 berbeda dari draf paper. Ganti placeholder paper HANYA dengan angka hasil run ini.
 Nilai FPR/FNR 0% (bila terjadi) adalah konsekuensi deteksi berbasis hash pada
-lingkungan terkontrol -- sudah dijelaskan jujur di `../ijece-id.tex`.
+lingkungan terkontrol -- sudah dijelaskan jujur di `../paper1id.tex`.

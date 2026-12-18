@@ -2,8 +2,8 @@
 
 % ============================================================
 % Paper (versi Bahasa Indonesia) — draft kerja. SATU sumber, DUA versi via toggle:
-%   Paper 1 (\adversarialfalse): Generalisasi Cross-Dataset NIDS (SFM+few-shot+AWS)
-%   Paper 2 (\adversarialtrue) : Paper 1 + evaluasi adversarial (untuk submit)
+%   Paper 2 (\adversarialfalse): Generalisasi Cross-Dataset NIDS (SFM+few-shot+AWS)
+%   Paper 3 (\adversarialtrue) : Paper 2 + evaluasi adversarial (untuk submit)
 % CSE-CIC-IDS2018 x UNSW-NB15 + validasi trafik cloud nyata (AWS)
 % CATATAN: seluruh angka berasal dari eksperimen NYATA (T3-T9),
 %          disimpan di unswnb-15/*.json. Bukan angka ilustratif.
@@ -31,23 +31,23 @@
 
 % ============================================================
 % TOGGLE VERSI PAPER
-%   \adversarialtrue  -> PAPER 2 (lengkap: + evaluasi adversarial) -- untuk SUBMIT
-%   \adversarialfalse -> PAPER 1 (fokus generalisasi, tanpa adversarial) -- CADANGAN
+%   \adversarialtrue  -> PAPER 3 (lengkap: + evaluasi adversarial) -- untuk SUBMIT
+%   \adversarialfalse -> PAPER 2 (fokus generalisasi, tanpa adversarial) -- CADANGAN
 % Semua blok adversarial dibungkus \ifadversarial ... \fi.
 % ============================================================
 % VERSI PAPER (ganti satu baris di bawah):
-%   \adversarialfalse -> PAPER 1 (fokus generalisasi, tanpa adversarial)  <-- AKTIF
-%   \adversarialtrue  -> PAPER 2 (lengkap: + evaluasi adversarial)
+%   \adversarialfalse -> PAPER 2 (fokus generalisasi, tanpa adversarial)  <-- AKTIF
+%   \adversarialtrue  -> PAPER 3 (lengkap: + evaluasi adversarial)
 \ifdefined\ifadversarial\else \newif\ifadversarial \fi
 \adversarialfalse
 
 \ifadversarial
-  % PAPER 2 (untuk submit): fokus generalisasi + evaluasi adversarial
+  % PAPER 3 (untuk submit): fokus generalisasi + evaluasi adversarial
   \title{\textbf{Generalisasi Cross-Dataset pada NIDS Menggunakan Semantic
   Feature Mapping dan Few-Shot Adaptation dengan Validasi Trafik Cloud Nyata
   serta Evaluasi Ketahanan Adversarial}}
 \else
-  % PAPER 1 (cadangan): fokus generalisasi saja
+  % PAPER 2 (cadangan): fokus generalisasi saja
   \title{\textbf{Pemetaan Fitur Semantik dan Kalibrasi Few-Shot untuk Deteksi
   Intrusi Lintas-Jaringan}}
 \fi
@@ -394,7 +394,7 @@ Total serangan & $274{.}654$ & $100$ & Total serangan & $45{.}251$ & $100$ \\
 
 \begin{figure}[h]
 \centering
-\resizebox{0.95\linewidth}{!}{\input{figure-tikz-p1/tikz-attack-composition.tex}}
+\resizebox{0.95\linewidth}{!}{\input{figure-tikz-p2/tikz-attack-composition.tex}}
 \caption{Komposisi serangan multi-kelas awal per dataset. Keduanya didominasi
 segelintir kategori bervolume tinggi, dengan ekor panjang jenis serangan minoritas
 --- ketimpangan per-kategori yang relevan bagi adaptasi \emph{few-shot} multi-kelas.}

@@ -2,9 +2,9 @@
 
 ## Cross-Network Robust NIDS via Semantic Feature Mapping & Adaptive Adversarial Ensemble
 
-> **PETA MEMORI (baca ini dulu).** Ini dokumentasi **Paper 1** (SFM + few-shot, sumbu
-> generalisasi lintas-jaringan). Pasangannya: `aws/runbook.md` (operasi AWS Paper 1).
-> **Paper 2** (ketahanan adversarial, lanjutan Paper 1) didokumentasikan terpisah di
+> **PETA MEMORI (baca ini dulu).** Ini dokumentasi **Paper 2** (SFM + few-shot, sumbu
+> generalisasi lintas-jaringan). Pasangannya: `aws/runbook.md` (operasi AWS Paper 2).
+> **Paper 3** (ketahanan adversarial, lanjutan Paper 2) didokumentasikan terpisah di
 > `documentation_adversarial.md` + `aws/adv-runbook.md`. Tiap paper = 2 file pengingat
 > (dokumentasi "apa & mengapa" + runbook "bagaimana di AWS"); sumber kebenaran detail
 > tetap notebook + `git log`.
@@ -17,7 +17,7 @@
 
 Penelitian ini merupakan kelanjutan langsung dari paper NIDS pertama (CSE-CIC-IDS2018: reduksi fitur XGBoost Gain + Adversarial Training berbasis Saliency Map + validasi real-traffic AWS). Paper pertama secara **jujur mengakui tiga keterbatasan**, dan tiga keterbatasan itulah yang menjadi **gap inti** paper Q1 ini:
 
-| Keterbatasan Paper 1 (diakui) | Menjadi Gap Paper Q1 |
+| Keterbatasan Paper 2 (diakui) | Menjadi Gap Paper Q1 |
 |---|---|
 | Generalisasi lintas-dataset belum diuji | (1) Ketidakmampuan generalisasi lintas-jaringan |
 | MCC real-traffic turun akibat *feature-extractor mismatch* (NFStream vs CICFlowMeter; z ≈ +6,2 dan +3,3) | (2) Feature-extractor mismatch |
@@ -43,7 +43,7 @@ NIDS berbasis machine learning saat ini menderita tiga masalah kritis yang salin
 
 Tidak lagi bertumpu pada satu dataset tunggal. Kombinasi:
 
-- **CSE-CIC-IDS2018** — representasi trafik jaringan enterprise skala besar (sudah dipakai di Paper 1).
+- **CSE-CIC-IDS2018** — representasi trafik jaringan enterprise skala besar (sudah dipakai di Paper 2).
 - **UNSW-NB15** — representasi trafik jaringan modern (dataset kedua, fokus folder ini). *Alternatif/eskalasi:* CICIoT2023 untuk representasi IoT.
 
 ### 3.1 Tahap Krusial — Semantic Feature Mapping
@@ -60,12 +60,12 @@ Sebelum pelatihan, disusun **tabel penyelarasan semantik** yang memetakan fitur-
 ## 4. Model: XGBoost Tunggal (Tahap Sekarang) → Ensemble (Lanjutan)
 
 ### 4.1 Tahap Sekarang — Model Tunggal XGBoost
-Untuk tahap awal, penelitian **tetap menggunakan model tunggal XGBoost**, konsisten dengan Paper 1. Alasan:
+Untuk tahap awal, penelitian **tetap menggunakan model tunggal XGBoost**, konsisten dengan Paper 2. Alasan:
 - Fokus pada kontribusi inti yang baru: **generalisasi lintas-jaringan** dan **Semantic Feature Mapping** — bukan kompleksitas model.
-- Menjaga *comparability* langsung dengan hasil Paper 1 (XGBoost Top-10, Adversarial Training berbasis Saliency Map).
+- Menjaga *comparability* langsung dengan hasil Paper 2 (XGBoost Top-10, Adversarial Training berbasis Saliency Map).
 - Mengisolasi variabel: efek dari fitur irisan lintas-dataset dapat dinilai tanpa tercampur efek ensemble.
 
-Konfigurasi mengikuti Paper 1: `multi:softprob`, `max_depth=8`, `learning_rate=0.1`, `n_estimators=200`, `subsample`/`colsample_bytree=0.8`. Pertahanan tetap Adversarial Training (Min-Max) dengan gradien Saliency Map yang diaproksimasi numerik (finite difference / score-based, karena XGBoost *non-differentiable*).
+Konfigurasi mengikuti Paper 2: `multi:softprob`, `max_depth=8`, `learning_rate=0.1`, `n_estimators=200`, `subsample`/`colsample_bytree=0.8`. Pertahanan tetap Adversarial Training (Min-Max) dengan gradien Saliency Map yang diaproksimasi numerik (finite difference / score-based, karena XGBoost *non-differentiable*).
 
 ### 4.2 Arah Lanjutan (Future) — Robust Adversarial Ensemble
 *Belum dikerjakan pada tahap ini.* Sebagai pengembangan setelah model tunggal terbukti:
@@ -87,7 +87,7 @@ Reviewer Q1 sering menolak paper adversarial karena perturbasi matematis diangga
 
 ## 6. Validasi: Adaptive Attacks & Long-Term Real-Traffic
 
-- **Adaptive White-Box Evaluation.** Membuktikan ketangguhan pada skenario terburuk: penyerang membangkitkan sampel evasion langsung dari gradien (teraproksimasi) model ensemble robust kita sendiri. (Menutup gap #3 Paper 1.)
+- **Adaptive White-Box Evaluation.** Membuktikan ketangguhan pada skenario terburuk: penyerang membangkitkan sampel evasion langsung dari gradien (teraproksimasi) model ensemble robust kita sendiri. (Menutup gap #3 Paper 2.)
 - **Long-Term Cloud Deployment.** NIDS robust dipasang di AWS untuk memantau trafik aktif kontinu **minimal 3–7 hari**, membuktikan *False Alarm Rate* (FAR) sangat rendah di tengah fluktuasi trafik normal harian.
 
 ---
@@ -212,7 +212,7 @@ Untuk menilai pengaruh kualitas pemetaan terhadap generalisasi:
 Perbandingan A vs B mengukur apakah menambah fitur berpadanan longgar membantu atau justru merusak generalisasi lintas-dataset.
 
 ### 10.4 Tabel Semantic Feature Mapping Penuh (68 CIC ↔ 42 UNSW)
-Berbasis inventaris fitur nyata (`json/paper1/feature_inventory.json`). Konvensi: **Fwd = source (s)**, **Bwd = destination (d)**.
+Berbasis inventaris fitur nyata (`json/paper2/feature_inventory.json`). Konvensi: **Fwd = source (s)**, **Bwd = destination (d)**.
 
 **A. Irisan KUAT** (definisi & satuan sangat berdekatan — kandidat utama Model A):
 
@@ -330,7 +330,7 @@ Titik lemahnya: tanpa uji distribusi formal, verdict bergantung ambang $a$ yang 
 
 ### 10.7 Temuan Kunci: TCP Window Mismatch (Bukti Feature-Extractor Mismatch)
 Pemeriksaan nilai unik membuktikan `swin`/`dwin` di UNSW **bukan** ukuran window bytes:
-- CIC `Init Fwd/Bwd Win Byts`: kontinu **0–65535** (byte window sesungguhnya); di Paper 1 ini fitur **paling sensitif** terhadap evasion.
+- CIC `Init Fwd/Bwd Win Byts`: kontinu **0–65535** (byte window sesungguhnya); di Paper 2 ini fitur **paling sensitif** terhadap evasion.
 - UNSW `swin`/`dwin`: praktis **biner** — `swin` = {0: 95.395 record, 255: 79.935, sisanya 11 record}; `dwin` serupa (0/255). Hanya 7–13 nilai unik.
 
 Meski deskripsi resmi UNSW menyebut "TCP window advertisement value", **data aktualnya kategorikal 0/255** — kemungkinan penanda ada/tidaknya window scaling, bukan besaran window. Memetakannya ke Init Win Byts CIC berarti mengarang kesetaraan. **Keputusan: buang dari fitur training**, dan **laporkan sebagai studi kasus feature-extractor mismatch** (gap #2) di naskah — justru memperkuat argumen paper.
@@ -344,18 +344,18 @@ Preprocessing: **StandardScaler (z-score) diterapkan per dataset secara terpisah
 
 ### 10.9 Langkah Berikutnya (T3)
 1. **Pra-pemrosesan seragam:** subset kedua dataset ke fitur irisan final, z-score per dataset, samakan skema label (biner attack/normal untuk tahap awal; multi-kelas menyusul).
-2. **Baseline cross-dataset (XGBoost tunggal):** latih pada dataset A, uji pada dataset B (dan sebaliknya), ukur *generalization gap*. Metrik utama **MCC** (konsisten Paper 1).
+2. **Baseline cross-dataset (XGBoost tunggal):** latih pada dataset A, uji pada dataset B (dan sebaliknya), ukur *generalization gap*. Metrik utama **MCC** (konsisten Paper 2).
 3. Bandingkan **Model A vs Model B** untuk menilai pengaruh menambah fitur berpadanan-longgar (IAT) terhadap generalisasi.
 
 ---
 
 ## 11. Baseline Cross-Dataset (T3 — SELESAI)
 
-Notebook `03_cross_dataset_baseline.ipynb`, dijalankan di SageMaker atas dataset asli. Hasil disimpan di `json/paper1/cross_dataset_baseline.json`. **Seluruh angka di bawah adalah hasil eksekusi nyata.**
+Notebook `03_cross_dataset_baseline.ipynb`, dijalankan di SageMaker atas dataset asli. Hasil disimpan di `json/paper2/cross_dataset_baseline.json`. **Seluruh angka di bawah adalah hasil eksekusi nyata.**
 
 ### 11.1 Setup
 - **Label biner:** attack (1) vs normal (0). Untuk tahap awal, seluruh 14 kelas serangan CIC digabung jadi "attack".
-- **XGBoost** `binary:logistic`, `max_depth=8, lr=0.1, n_estimators=200, subsample/colsample=0.8, tree_method='hist'` (mengikuti Paper 1).
+- **XGBoost** `binary:logistic`, `max_depth=8, lr=0.1, n_estimators=200, subsample/colsample=0.8, tree_method='hist'` (mengikuti Paper 2).
 - **z-score per dataset** (StandardScaler di-*fit* pada data latih masing-masing).
 - **Empat skenario:** `same_cic` (split internal CIC 70/30), `same_unsw` (train 175k → test 82k), `cic2unsw` (latih CIC → uji UNSW), `unsw2cic` (latih UNSW → uji seluruh CIC).
 
@@ -377,7 +377,7 @@ Sebelum mempercayai angka, label CIC diverifikasi terhadap `label_mapping` di `c
 | **gap (latih CIC)** = MCC(same_cic) − MCC(cic2unsw) | **0,985** | 0,910 |
 | **gap (latih UNSW)** = MCC(same_unsw) − MCC(unsw2cic) | **0,806** | 0,789 |
 
-Metrik pendukung (Model A): `same_cic` F1=0,928 ACC=0,976 AUC=0,981; `same_unsw` F1=0,890 ACC=0,868 AUC=0,979. Detail lengkap (F1/ACC/AUC/confusion tiap skenario) di `json/paper1/cross_dataset_baseline.json`.
+Metrik pendukung (Model A): `same_cic` F1=0,928 ACC=0,976 AUC=0,981; `same_unsw` F1=0,890 ACC=0,868 AUC=0,979. Detail lengkap (F1/ACC/AUC/confusion tiap skenario) di `json/paper2/cross_dataset_baseline.json`.
 
 ### 11.4 Temuan
 1. **Kolaps generalisasi lintas-jaringan (bukti empiris gap #1).** Model dengan performa dalam-dataset tinggi (MCC 0,91 di CIC; 0,74 di UNSW) **jatuh ke MCC ≈ 0 hingga negatif** saat diuji-silang. MCC ≈ 0 = setara tebakan acak; MCC negatif = sistematis salah arah. *Generalization gap* mencapai **0,81–0,99** — bukti tajam bahwa model NIDS terlatih-satu-jaringan tidak transfer ke jaringan lain.
@@ -392,10 +392,10 @@ Hasil ini adalah **motivasi kuantitatif inti** paper: NIDS state-of-practice run
 
 ## 12. Adversarial Training Cross-Dataset (T5 — SELESAI)
 
-Notebook `04_adversarial_cross_dataset.ipynb`, dijalankan di SageMaker. Hasil di `json/paper2/adversarial_cross_dataset.json`. **Seluruh angka hasil eksekusi nyata.**
+Notebook `04_adversarial_cross_dataset.ipynb`, dijalankan di SageMaker. Hasil di `json/paper3/adversarial_cross_dataset.json`. **Seluruh angka hasil eksekusi nyata.**
 
 ### 12.1 Setup
-- Model **A** (9 fitur), label **biner**. Gradien **finite-difference central** (`h=0.01`), serangan **FGSM** `x_adv = x + eps*sign(dL/dx)`, adaptasi biner dari Paper 1.
+- Model **A** (9 fitur), label **biner**. Gradien **finite-difference central** (`h=0.01`), serangan **FGSM** `x_adv = x + eps*sign(dL/dx)`, adaptasi biner dari Paper 2.
 - **Adversarial training:** `D_robust = D_clean ∪ D_adv` (80:20, `eps_train=0.1`), retrain XGBoost.
 - **z-score per dataset**; komputasi saliency dibatasi 40.000 sampel (efisiensi).
 - **Dua arah × 4 kondisi uji:** {CIC, UNSW} × {clean, adversarial eps 0.05/0.1/0.2}, model baseline vs robust.
@@ -410,7 +410,7 @@ Notebook `04_adversarial_cross_dataset.ipynb`, dijalankan di SageMaker. Hasil di
 **Temuan utama: adversarial training TIDAK menutup gap generalisasi lintas-jaringan.** Arah CIC→UNSW naik tipis tapi tetap **negatif** (dari "buruk" ke "≈ acak"); arah UNSW→CIC malah turun sedikit. Confusion `robust/UNSW_clean` (arah CIC) = `[[36992, 8],[45332, 0]]` — model robust memprediksi hampir semua flow UNSW sebagai normal (0 attack terdeteksi). Ini mengonfirmasi hipotesis jujur: FGSM adversarial training menahan **perturbasi kecil**, bukan **pergeseran distribusi antar-jaringan**.
 
 ### 12.3 Hasil Sekunder — Robustness Evasion *In-Domain* (jaringan sama)
-Berbeda dengan cross-network, adversarial training **berhasil** memperkuat robustness evasion pada jaringan yang sama (konsisten Paper 1):
+Berbeda dengan cross-network, adversarial training **berhasil** memperkuat robustness evasion pada jaringan yang sama (konsisten Paper 2):
 
 | Kondisi (in-domain) | baseline MCC | robust MCC | Δ |
 |---|---|---|---|
@@ -421,7 +421,7 @@ Berbeda dengan cross-network, adversarial training **berhasil** memperkuat robus
 Perbaikan besar pada eps ≤ `eps_train` (0,1); pada eps=0,2 (melebihi eps latih) robustness turun — batas ekspektasi adversarial training. Integritas terjaga: `robust/CIC_clean` MCC=0,913 ≈ baseline (tak ada degradasi pada trafik bersih in-domain).
 
 ### 12.4 Kesimpulan (klaim jujur untuk paper)
-1. **Adversarial training memperkuat robustness evasion in-domain** (MCC naik ~0,45–0,50 pada eps ≤ eps_train) — mereplikasi temuan Paper 1 pada fitur irisan.
+1. **Adversarial training memperkuat robustness evasion in-domain** (MCC naik ~0,45–0,50 pada eps ≤ eps_train) — mereplikasi temuan Paper 2 pada fitur irisan.
 2. **Tetapi TIDAK menyelesaikan cross-network generalization** — MCC cross tetap ≈ 0/negatif.
 3. **Kontribusi konseptual:** hasil ini **memisahkan secara empiris** dua masalah yang sering dicampur — *adversarial robustness* ≠ *cross-network robustness*. Keduanya butuh solusi berbeda. Ini menajamkan arah paper Q1: diperlukan **mekanisme cross-network khusus** (mis. domain adaptation / alignment distribusi antar-jaringan), bukan sekadar adversarial training konvensional.
 
@@ -433,7 +433,7 @@ Perbaikan besar pada eps ≤ `eps_train` (0,1); pada eps=0,2 (melebihi eps latih
 
 ## 13. Cross-Network Alignment (T6 — SELESAI)
 
-Notebook `05_cross_network_alignment.ipynb`, dijalankan di SageMaker. Hasil di `json/paper1/cross_network_alignment.json`. **Seluruh angka hasil eksekusi nyata.**
+Notebook `05_cross_network_alignment.ipynb`, dijalankan di SageMaker. Hasil di `json/paper2/cross_network_alignment.json`. **Seluruh angka hasil eksekusi nyata.**
 
 ### 13.1 Setup
 Model A (9 fitur), biner, z-score per dataset. Tiga strategi dibandingkan:
@@ -476,7 +476,7 @@ Rangkaian T3→T5→T6 membentuk **narasi kuantitatif yang bersih dan jujur**:
 
 ## 14. Domain Adaptation: Few-Shot + Mixup (T7 — SELESAI)
 
-Notebook `06_domain_adaptation.ipynb`, dijalankan di SageMaker. Hasil di `json/paper1/domain_adaptation.json`. **Seluruh angka hasil eksekusi nyata.**
+Notebook `06_domain_adaptation.ipynb`, dijalankan di SageMaker. Hasil di `json/paper2/domain_adaptation.json`. **Seluruh angka hasil eksekusi nyata.**
 
 ### 14.1 Setup
 Model A (9 fitur), biner, z-score per dataset. Dua eksperimen:
@@ -520,7 +520,7 @@ Model A (9 fitur), biner, z-score per dataset. Dua eksperimen:
 
 ## 15. Functional-Preserving Evasion (T8 — SELESAI)
 
-Notebook `07_functional_preserving_evasion.ipynb`, dijalankan di SageMaker. Hasil di `json/paper2/functional_preserving_evasion.json`. **Seluruh angka hasil eksekusi nyata.**
+Notebook `07_functional_preserving_evasion.ipynb`, dijalankan di SageMaker. Hasil di `json/paper3/functional_preserving_evasion.json`. **Seluruh angka hasil eksekusi nyata.**
 
 ### 15.1 Setup
 Model A (9 fitur), biner. FGSM (finite-diff saliency) dibandingkan dalam dua mode:
@@ -554,7 +554,7 @@ T8 melengkapi trio gap dengan **dimensi realisme serangan**: evaluasi adversaria
 
 ## 16. Adaptive White-Box Evaluation (T9 — SELESAI)
 
-Notebook `08_adaptive_whitebox.ipynb`, dijalankan di SageMaker. Hasil di `json/paper2/adaptive_whitebox.json`. **Seluruh angka hasil eksekusi nyata.** Menutup gap #3 Paper 1 (evaluasi hanya transfer/grey-box).
+Notebook `08_adaptive_whitebox.ipynb`, dijalankan di SageMaker. Hasil di `json/paper3/adaptive_whitebox.json`. **Seluruh angka hasil eksekusi nyata.** Menutup gap #3 Paper 2 (evaluasi hanya transfer/grey-box).
 
 ### 16.1 Setup
 Model A (9 fitur), biner, 2 arah (CIC, UNSW). Per arah dilatih **baseline** dan **robust** (adversarial training, D_clean ∪ D_adv 80:20, eps_train=0,1, adv functional). Dua jenis serangan, keduanya **functional-preserving** (T8):
@@ -577,7 +577,7 @@ Model A (9 fitur), biner, 2 arah (CIC, UNSW). Per arah dilatih **baseline** dan 
 
 ### 16.4 Kesimpulan untuk Paper Q1
 1. **Adversarial training memberi *false sense of security*** — kuat thd transfer, rapuh thd adaptive. Evaluasi adversarial **wajib** menyertakan adaptive white-box; laporan yang hanya transfer menyesatkan.
-2. **Kejujuran sebagai kekuatan:** kami melaporkan bahwa pertahanan kami sendiri belum tahan adaptive. Ini menutup gap #3 Paper 1 dengan bukti, bukan klaim kosong — dan justru lebih dihargai reviewer Q1 daripada over-claim robustness.
+2. **Kejujuran sebagai kekuatan:** kami melaporkan bahwa pertahanan kami sendiri belum tahan adaptive. Ini menutup gap #3 Paper 2 dengan bukti, bukan klaim kosong — dan justru lebih dihargai reviewer Q1 daripada over-claim robustness.
 3. Bersama T5/T8, memperkuat pesan: **robustness NIDS harus diuji pada skenario terburuk (adaptive + functional-preserving)**, bukan serangan statis.
 
 ### 16.5 Arah Berikutnya (T10+)
@@ -591,7 +591,7 @@ Model A (9 fitur), biner, 2 arah (CIC, UNSW). Per arah dilatih **baseline** dan 
 Naskah `paper-q1-id.tex` (+ 6 gambar `figure-q1/`) telah ditinjau sejawat dengan
 rekomendasi **Minor Revision** — dinilai hampir siap untuk jurnal top-tier Q1
 (mis. *Computers & Security* Elsevier, atau *IEEE TDSC*). Tinjauan lengkap dirangkum
-di `reviewer.md`.
+di `paper2-reviewer.md`.
 
 ### 17.1 Kekuatan yang Diakui Reviewer
 1. **Integritas ilmiah luar biasa** — pelaporan jujur runtuhnya MCC robust dari 0,99
@@ -615,7 +615,7 @@ di `reviewer.md`.
 
 ### 17.3 Poin A — SELESAI (angka nyata terukur)
 Diukur via `notebooks/09_model_efficiency.ipynb` di SageMaker (tanpa deployment AWS), hasil
-di `json/paper1/model_efficiency.json`. Lingkungan: Amazon Linux 2023, x86_64 8 vCPU, XGBoost 3.2.0;
+di `json/paper2/model_efficiency.json`. Lingkungan: Amazon Linux 2023, x86_64 8 vCPU, XGBoost 3.2.0;
 inferensi **dipaksa single-thread** (`nthread=1`) untuk meniru edge 1 vCPU.
 
 | Metrik | Nilai (nyata) |
@@ -651,7 +651,7 @@ sesudah kalibrasi domain; buktikan secara matematis jaraknya mengecil ke distrib
 target (standar Layeghy dkk. 2024).
 
 **Eksekusi nyata:** `notebooks/10_wasserstein_shift.ipynb` (Run All di SageMaker), output
-`json/paper1/wasserstein_shift.json`. W1 dihitung per fitur di ruang z-score yang di-fit pada
+`json/paper2/wasserstein_shift.json`. W1 dihitung per fitur di ruang z-score yang di-fit pada
 train-target, `scipy.stats.wasserstein_distance`, seed 42; disertakan batas-bawah
 intra-target (train vs test target sama).
 
@@ -747,17 +747,17 @@ than feature insufficiency"* belum sepenuhnya membuktikan **pemisahan kausal**
 Itu bukti perlu tetapi **belum cukup** untuk menyimpulkan *distribution shift*
 sebagai penyebab, karena empat faktor lain belum dieliminasi secara terkontrol.
 
-### 19.1 Status bukti nyata per faktor (hanya notebook Paper 1: `01`–`10`, `20`–`25`, `30`)
+### 19.1 Status bukti nyata per faktor (hanya notebook Paper 2: `01`–`10`, `20`–`25`, `30`)
 
 | Faktor | Bukti nyata yang ADA | Terisolasi? |
 |---|---|---|
-| 1. Feature insufficiency | Joint training MCC $0{,}912$ (CIC) / $0{,}732$ (UNSW) ≈ in-domain (`05` → `json/paper1/cross_network_alignment.json`) | **Ya — tersingkir** |
-| 2. Feature-extractor mismatch | Studi kasus `swin`/`dwin` + audit satuan (`02` → `json/paper1/mapping_validation.json`); dinetralkan *by-design* via SFM | Dinetralkan, tak dikuantifikasi |
-| 3. Covariate/distribution shift | Wasserstein $W_1$ (`10` → `json/paper1/wasserstein_shift.json`) + domain-classifier $\approx 0{,}99$ (`21` → `shift_out/`) | **Ya — terukur** (marginal $P(X)$) |
+| 1. Feature insufficiency | Joint training MCC $0{,}912$ (CIC) / $0{,}732$ (UNSW) ≈ in-domain (`05` → `json/paper2/cross_network_alignment.json`) | **Ya — tersingkir** |
+| 2. Feature-extractor mismatch | Studi kasus `swin`/`dwin` + audit satuan (`02` → `json/paper2/mapping_validation.json`); dinetralkan *by-design* via SFM | Dinetralkan, tak dikuantifikasi |
+| 3. Covariate/distribution shift | Wasserstein $W_1$ (`10` → `json/paper2/wasserstein_shift.json`) + domain-classifier $\approx 0{,}99$ (`21` → `shift_out/`) | **Ya — terukur** (marginal $P(X)$) |
 | 4. Label/attack-taxonomy shift | Per-kategori $W_1$ (`23`), transfer multiclass kelas-bersama kolaps (`24`) | Tidak — gejala ditunjukkan, kontribusi tak dipisah |
-| 5. Classifier limitation | Hanya XGBoost sebagai detektor di seluruh Paper 1 (RandomForest di `21` hanya sebagai *domain-classifier*) | Tidak — tak ada pembanding |
+| 5. Classifier limitation | Hanya XGBoost sebagai detektor di seluruh Paper 2 (RandomForest di `21` hanya sebagai *domain-classifier*) | Tidak — tak ada pembanding |
 
-> **Catatan pembatas ruang lingkup:** notebook `11`–`17` adalah **Paper 2**
+> **Catatan pembatas ruang lingkup:** notebook `11`–`17` adalah **Paper 3**
 > (adversarial) — TIDAK relevan untuk isu ini dan tidak boleh dicampur. Lihat
 > `documentation_adversarial.md` §5.
 
@@ -781,7 +781,7 @@ Rumusan baru yang dipakai di kedua naskah:
 
 ### 19.3 Perubahan konkret di naskah (SELESAI)
 
-Diedit konsisten di **`paper1-generalisasi.tex`** (ID) dan **`paper1-en-ijisa.tex`** (EN):
+Diedit konsisten di **`paper2.tex`** (ID) dan **`paper2-english.tex`** (EN):
 
 - **Abstract:** "rooted in distribution shift rather than feature insufficiency" →
   "*not due to feature insufficiency … but dominated by a directly measured
@@ -800,7 +800,7 @@ Diedit konsisten di **`paper1-generalisasi.tex`** (ID) dan **`paper1-en-ijisa.te
 
 **Status: SELESAI.** Tidak ada angka baru; seluruh angka tetap dari eksperimen nyata
 yang sudah ada. Bila reviewer/promotor kelak menuntut bukti isolasi lebih kuat,
-opsi Jalur B (belum dikerjakan) adalah notebook baru Paper 1 (mis.
+opsi Jalur B (belum dikerjakan) adalah notebook baru Paper 2 (mis.
 `26_causal_separation.ipynb`): (i) replikasi kolaps→pulih pada detektor non-XGBoost
 (RandomForest/MLP/LogReg) untuk menutup faktor #5, dan (ii) dekomposisi covariate vs
 label shift pada kelas bersama untuk menutup faktor #4.
@@ -811,7 +811,7 @@ label shift pada kelas bersama untuk menutup faktor #4.
 
 Reviewer JISA memberi keputusan **Revisi Mayor** dengan daftar poin kritis, penting, dan
 minor. Bagian ini mencatat revisi yang **sudah dikerjakan (tulisan)** pada
-`paper1-generalisasi.tex` dan poin **eksperimen yang ditunda**. Prinsip kejujuran dipegang:
+`paper2.tex` dan poin **eksperimen yang ditunda**. Prinsip kejujuran dipegang:
 referensi yang belum bisa diverifikasi TIDAK dikarang; angka yang belum ada ditandai eksplisit.
 
 ### 20.1 Poin KRITIS — status
@@ -821,7 +821,7 @@ referensi yang belum bisa diverifikasi TIDAK dikarang; angka yang belum ada dita
 | K1 | Label/judul gambar ke bahasa Inggris (Fig 8 & 9) | perbaikan gambar | **SELESAI** (masalah copy-paste Overleaf; label ID di gambar sudah tampil benar) |
 | K2 | Baseline domain-invariant (DI-NIDS/DANN) pada CIC↔UNSW | **eksperimen (berat, butuh PyTorch)** | **DITUNDA sadar** — review ini informal (bukan reviewer resmi jurnal); DANN menuntut dependency neural baru. Teks pengait sudah ada di §related & §align. Dikerjakan bila diminta reviewer resmi. |
 | K3 | Perbarui related work (DI-NIDS, dll) | tulisan | **SELESAI** — paragraf baru "NIDS domain-invariant" + 4 bibitem terverifikasi |
-| K4 | CI/std untuk semua MCC + few-shot multi-seed | **eksperimen** | **NOTEBOOK SIAP** — `notebooks/19_multiseed_ci.ipynb` (5 seed; mean±std + CI95 t-interval untuk tab:baseline/align/fewshot; output `json/paper1/multiseed_ci.json`). Menunggu Run All di SageMaker. |
+| K4 | CI/std untuk semua MCC + few-shot multi-seed | **eksperimen** | **NOTEBOOK SIAP** — `notebooks/19_multiseed_ci.ipynb` (5 seed; mean±std + CI95 t-interval untuk tab:baseline/align/fewshot; output `json/paper2/multiseed_ci.json`). Menunggu Run All di SageMaker. |
 | K5 | Deskripsi rinci pengumpulan trafik AWS | tulisan | **SELESAI** — tabel ringkas `tab:awscollect` (jenis serangan, jumlah flow, rasio kelas, definisi episode, pelabelan); periode kalender ditandai `[diisi]` |
 | K6 | Prosedur few-shot presisi & algoritmik | tulisan | **SELESAI** — blok `Algorithm` few-shot (stratified per-kelas, anti-bocor, seeded) |
 
@@ -834,17 +834,17 @@ referensi yang belum bisa diverifikasi TIDAK dikarang; angka yang belum ada dita
 | P3 | Jelaskan non-monoton kurva CIC+AWS few-shot (Fig 9) | tulisan | **SELESAI** — paragraf "Perilaku non-monoton kurva CIC+AWS" (titik awal negatif, benign langka, asimetri domain) |
 | P4 | Hubungan W1 & d_HΔH + keterbatasan W1 sebagai proxy | tulisan | **SELESAI** — paragraf hubungan bound Kantorovich–Rubinstein; W1 = proxy covariate-shift (perlu, bukan cukup) |
 | P5 | Strategi penanganan class imbalance | tulisan | **SELESAI** — paragraf 3-tingkat (MCC; scale_pos_weight; stratified sampling; tanpa SMOTE) |
-| P6 | Ablation jumlah fitur SFM | **eksperimen** | **NOTEBOOK SIAP** — `notebooks/18_feature_ablation.ipynb` (top-k {3,5,7,9} via importance joint; in-domain/joint/cross; output `json/paper1/feature_ablation.json`+PNG+S3). Menunggu Run All di SageMaker. |
+| P6 | Ablation jumlah fitur SFM | **eksperimen** | **NOTEBOOK SIAP** — `notebooks/18_feature_ablation.ipynb` (top-k {3,5,7,9} via importance joint; in-domain/joint/cross; output `json/paper2/feature_ablation.json`+PNG+S3). Menunggu Run All di SageMaker. |
 
 ### 20.3 Poin MINOR — status
-- **M1 Perpendek judul**: judul Paper 1 aktif sudah ringkas ("Pemetaan Fitur Semantik dan
+- **M1 Perpendek judul**: judul Paper 2 aktif sudah ringkas ("Pemetaan Fitur Semantik dan
   Kalibrasi Few-Shot untuk Deteksi Intrusi Lintas-Jaringan") — tidak diubah.
 - **M2 Padatkan §3–5**: **SELESAI** — buang redundansi tanpa menghilangkan angka/kualifikasi: §edge (frasa berulang), §sfmmap (gabung skema 3-langkah + L1–L4), §align (penutup CORAL).
 - **M3 Definisi "few-shot" (1% vs k-shot)**: **SELESAI** — paragraf "Definisi few-shot"
   menjelaskan pemakaian *percentage-shot* vs *k-shot* klasik.
 
 ### 20.4 Referensi baru (terverifikasi via web, bukan karangan)
-Ditambahkan ke bibliografi `paper1-generalisasi.tex`:
+Ditambahkan ke bibliografi `paper2.tex`:
 - `dinids` — Layeghy, Baktashmotlagh, Portmann, "DI-NIDS: Domain invariant network intrusion
   detection system," *Knowledge-Based Systems*, vol. 273, art. 110626, 2023.
 - `digeneralis` — Layeghy & Portmann, "On generalisability of ML-based NIDS," arXiv:2205.04112, 2022.
@@ -869,7 +869,7 @@ Menunggu detail sitasi dari penulis, atau dibiarkan digantikan oleh DI-NIDS + 3 
 ## 21. Hasil Eksperimen nb18 & nb19 Terintegrasi ke Naskah (P6 & K4 SELESAI)
 
 Notebook 18 (ablation) & 19 (multi-seed CI) telah dijalankan di SageMaker; hasil nyata
-(`json/paper1/feature_ablation.json`, `json/paper1/multiseed_ci.json`) diintegrasikan ke `paper1-generalisasi.tex`.
+(`json/paper2/feature_ablation.json`, `json/paper2/multiseed_ci.json`) diintegrasikan ke `paper2.tex`.
 
 ### 21.1 P6 Ablation Jumlah Fitur (SELESAI)
 Subbagian baru **\S Ablasi Jumlah Fitur SFM** (`sec:ablation`) + `tab:ablation`. Temuan:

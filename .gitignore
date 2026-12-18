@@ -226,8 +226,8 @@ __marimo__/
 # Pengecualian: CSV hasil eksperimen ransomware (kecil, untuk reproduksibilitas paper)
 !ransomware/aws/results/*.csv
 !ransomware/aws/results-windows/*.csv
-# Pengecualian: CSV artefak reviewer paper2 adversarial (kecil, reproduksibilitas)
-!unswnb-15/paper2_reviewer_out/*.csv
+# Pengecualian: CSV artefak reviewer paper3 adversarial (kecil, reproduksibilitas)
+!unswnb-15/paper3_reviewer_out/*.csv
 # Pengecualian: AWS labeled flows utk validasi few-shot tiga-tahap (nb15)
 !unswnb-15/notebooks/aws_labeled/*.csv
 
@@ -246,17 +246,17 @@ ransomware/aws/results-windows/aes_key.bin
 
 # Pengecualian: artefak JSON kecil UNSW-NB15 (reproduksibilitas) - dirapikan ke json/paperN/
 # (kecuali modelA_9feat.json yang besar ~3MB, tetap diabaikan)
-!unswnb-15/json/paper1/
 !unswnb-15/json/paper2/
-!unswnb-15/json/paper1/*.json
+!unswnb-15/json/paper3/
 !unswnb-15/json/paper2/*.json
-unswnb-15/json/paper1/modelA_9feat.json
+!unswnb-15/json/paper3/*.json
+unswnb-15/json/paper2/modelA_9feat.json
 
-# Pengecualian: hasil PoC AWS Paper 2 (adversarial) — kecil, untuk reproduksibilitas
-!unswnb-15/aws/paper2_aws/detect_clean_advmetrics.json
-!unswnb-15/aws/paper2_aws/detect_evasion_advmetrics.json
-!unswnb-15/aws/paper2_aws/detect_clean_UNSW_to_CIC.json
-!unswnb-15/aws/paper2_aws/detect_evasion_UNSW_to_CIC.json
+# Pengecualian: hasil PoC AWS Paper 3 (adversarial) — kecil, untuk reproduksibilitas
+!unswnb-15/aws/paper3_aws/detect_clean_advmetrics.json
+!unswnb-15/aws/paper3_aws/detect_evasion_advmetrics.json
+!unswnb-15/aws/paper3_aws/detect_clean_UNSW_to_CIC.json
+!unswnb-15/aws/paper3_aws/detect_evasion_UNSW_to_CIC.json
 
 # Pengecualian: hasil eksperimen ransomware JSON (kecil, untuk reproduksibilitas paper)
 # Ditempatkan SETELAH *.json agar tidak ter-override.
@@ -305,17 +305,17 @@ unswnb-15/json/paper1/modelA_9feat.json
 # Pengecualian: gambar paper Q1 UNSW-NB15 (dari hasil nyata T3-T9)
 !unswnb-15/figure-q1/*.png
 
-# Pengecualian: gambar Paper 2 (adversarial) dari hasil nyata notebook 11/12
-!unswnb-15/figure-p2/*.png
+# Pengecualian: gambar Paper 3 (adversarial) dari hasil nyata notebook 11/12
+!unswnb-15/figure-p3/*.png
 
 # Pengecualian: gambar Paper 4 (federated) - t-SNE/PCA separabilitas (nb11), untuk Overleaf
 !federated/figure-fed/*.png
 
 # Pengecualian: gambar Paper 4 XAI (unswnb-15) dari hasil nyata notebook_xai/04, untuk Overleaf
-!unswnb-15/figure-p4/*.png
+!unswnb-15/figure-p5/*.png
 
-# Figures used by the Paper 3, 7 and 8 manuscripts
-!unswnb-15/folder3/p3_*.png
+# Figures used by the Paper 4, 8 and 9 manuscripts
+!unswnb-15/figure-p4/p3_*.png
 !federated1/figure/fig_feature_alignment.png
 !federated1/figure/fig_fl_architecture.png
 !federated1/figure/fig_p7_adv.png
@@ -328,9 +328,10 @@ unswnb-15/json/paper1/modelA_9feat.json
 !iot/gambar1/*.png
 
 # Local experiment caches and generated submission packages
-unswnb-15/out_p3/**/*.npz
-unswnb-15/out_p4/texcheck/
+unswnb-15/out_p4/**/*.npz
+unswnb-15/out_p5/texcheck/
 federated2/paper8*-overleaf.zip
+federated2/paper9*-overleaf.zip
 
 # PDF files (papers/references, tidak perlu di-upload)
 *.pdf

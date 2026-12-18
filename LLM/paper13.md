@@ -498,7 +498,7 @@ Pada seluruh panel, 195 dari 1.827 nama fitur unik per aliran yang dikutip di bi
 
 ### 5.6 Operational Stress, Feasibility Map and Safety Margin
 
-![Peta kelayakan B4 dan B9 pada data pengembangan UNSW](figure12/l12_12_map.png)
+![Peta kelayakan B4 dan B9 pada data pengembangan UNSW](figure13/l12_12_map.png)
 
 **Figure 1. Pointwise feasibility of frozen candidates under alternative operating limits.** Angka menunjukkan persentase keputusan otomatis pada pemeriksaan baru. Tanda × berarti kandidat terpilih melampaui batas kepercayaan risiko yang disyaratkan. Tanda — berarti tidak ada kandidat yang lolos pencarian.
 
@@ -516,7 +516,7 @@ Dari 49 kombinasi batas, B4 menghasilkan kandidat pada 35 sel dan lolos pemeriks
 
 Pada skenario gabungan, cakupan otomatis meningkat pada seluruh 200 pasangan ulangan. Kenaikan rata-rata mencapai 6,46 poin persentase (interval Monte Carlo 95% sebesar 6,44 hingga 6,49). Cakupan tindakan aktif naik dari 65,25% menjadi 71,45%. Meskipun rata-rata beban puncak turun dari 125,37 menjadi 116,91 permintaan per jam, kerugian dan gangguan melampaui batas dalam setiap ulangan.
 
-![Cakupan otomatis dan frekuensi pelanggaran setiap kendala pada lima kondisi D1–B9](figure12/l12_19_feasibility.png)
+![Cakupan otomatis dan frekuensi pelanggaran setiap kendala pada lima kondisi D1–B9](figure13/l12_19_feasibility.png)
 
 **Figure 2. Automatic coverage and operational feasibility under stress.** Panel kiri menunjukkan cakupan rata-rata. Panel kanan menghitung ulangan yang melampaui batas kerugian, gangguan, atau permintaan tinjauan. Kolom terakhir menghitung setiap ulangan paling banyak satu kali, meskipun beberapa batas terlampaui.
 
@@ -593,7 +593,7 @@ Dalam ROC-AUC, pasangan seri memperoleh kredit setengah. Terhadap seluruh pasang
 
 Sebagai pembanding diagnostik, regresi logistik satu prediktor pada probabilitas mentah menggunakan sampel kalibrasi D4 dan regularisasi L2 dengan C = 1. Koefisien −7,4623 dan intersep 0,4091 menghasilkan fungsi menurun. Pembalikan seluruh pasangan dengan skor berbeda memberi AUC sebesar satu dikurangi AUC mentah. Kami belum menguji kelayakan operasional pembanding ini.
 
-![Diagram reliabilitas D3, D4 dan prediksi konstan](figure12/l12_21_reliability.png)
+![Diagram reliabilitas D3, D4 dan prediksi konstan](figure13/l12_21_reliability.png)
 
 **Figure 3. Reliability of D3, D4 and the calibration-set prevalence baseline.** Setiap titik mewakili satu interval skor yang terisi. Titik lebih besar menunjukkan lebih banyak aliran. Garis putus-putus menunjukkan kesesuaian sempurna antara skor rata-rata dan proporsi serangan.
 
@@ -751,7 +751,7 @@ Di sini $b_k$ adalah batas untuk ukuran $k$. Kami melaporkan perubahan cakupan $
 
 ### A.2 Initial Results
 
-![Kurva cakupan, kerugian, gangguan dan tinjauan terhadap ambang ketidakpastian](figure12/l12_06_boundary.png)
+![Kurva cakupan, kerugian, gangguan dan tinjauan terhadap ambang ketidakpastian](figure13/l12_06_boundary.png)
 
 **Figure A1. B4 policy selection on UNSW-NB15.** Garis menunjukkan rata-rata 20 ulangan. Pita menunjukkan persentil ke-5 hingga ke-95, garis putus-putus menunjukkan batas dan lingkaran hijau menandai kandidat yang memenuhi seluruh kendala.
 
