@@ -1,6 +1,6 @@
 # notebook_xai — Eksperimen Paper 4 (XAI untuk NIDS)
 
-## Replikasi lokal untuk paper4-xai.md
+## Replikasi lokal untuk paper5.md
 
 Skrip aktif dan [notebook Paper 4](../notebook4/paper4.ipynb) kini berada di [notebook4](../notebook4/README.md). Jalankan perintah berikut dari sana. Lokasi local_data/ dan notebook 01 tetap di notebook_xai.
 
@@ -21,7 +21,7 @@ Kolom source_year menunjukkan tahun sumber. Untuk B5, tahun pelatihan adalah tah
 
 Bagian berikut mendokumentasikan eksperimen lama. Notebook 02 memakai sebagian set uji untuk memilih ambang lalu mengevaluasi seluruh set tersebut. Jangan gunakan hasil kalibrasinya untuk naskah revisi. Notebook 01–05 dan gambar lama dipertahankan demi keterlacakan.
 
-Eksperimen pendukung `paper4-xai.md`. **Tanpa Semantic Feature Mapping.**
+Eksperimen pendukung `paper5.md`. **Tanpa Semantic Feature Mapping.**
 Lintas-dataset: **CIC-IDS2017 (referensi/latih) → CSE-CIC-IDS2018 (target transfer)**,
 keduanya CICFlowMeter. Arah utama **2017 → 2018** (replikasi langsung paper referensi JTIIK);
 arah balik 2018 → 2017 ikut dihitung sebagai penguat.
@@ -47,7 +47,7 @@ Alur kerja baku proyek ini (lihat `.kiro/steering/compute-workflow.md`):
 3. `03_shap_xai.ipynb` — SHAP sadar-kondisi (model gagal vs pulih), untuk kedua model
    → `artifacts/shap_results.json`.
 
-Angka dari file JSON di `artifacts/` dipakai mengisi placeholder `[ISI]` di `paper4-xai.md`.
+Angka dari file JSON di `artifacts/` dipakai mengisi placeholder `[ISI]` di `paper5.md`.
 
 ## Model
 
@@ -99,4 +99,4 @@ numpy pandas scipy scikit-learn xgboost imbalanced-learn shap
 ### Yang dibutuhkan untuk lanjut mengisi paper
 Cukup **folder `artifacts/`** hasil ketiga notebook (4 file JSON):
 `schema_summary.json`, `diagnosis_results.json`, `model_comparison.json`, `shap_results.json`.
-Download dari S3 ke lokal, lalu angka-angkanya mengisi semua `[ISI]` di `paper4-xai.md`.
+Download dari S3 ke lokal, lalu angka-angkanya mengisi semua `[ISI]` di `paper5.md`.

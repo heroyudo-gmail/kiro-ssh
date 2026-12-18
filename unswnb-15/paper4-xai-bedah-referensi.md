@@ -1,4 +1,4 @@
-# Bedah Paper Referensi — Dasar Penyusunan `paper4-xai.md`
+# Bedah Paper Referensi — Dasar Penyusunan `paper5.md`
 
 > **Tujuan dokumen.** Membedah manuskrip referensi (JTIIK) secara kritis sebelum kita
 > menulis paper sendiri. Dokumen ini bukan paper; ini catatan analisis internal: apa yang
@@ -6,7 +6,7 @@
 > perbaiki), dan peta "kekurangan → rencana perbaikan". Semua angka di sini dikutip dari
 > isi manuskrip apa adanya (`references/manuskrip_extracted.txt`).
 >
-> **Catatan penting arah kerja:** paper kita (`paper4-xai.md`) berdiri sendiri —
+> **Catatan penting arah kerja:** paper kita (`paper5.md`) berdiri sendiri —
 > **TIDAK memakai Semantic Feature Mapping (SFM)**. Dokumen ini hanya membedah referensi;
 > keputusan metode final dibahas di bagian akhir ("Peta Perbaikan").
 
@@ -98,7 +98,7 @@ kita tawarkan.
 ## 6. Peta Perbaikan: Kekurangan → Rencana Kerja Kita
 
 Prinsip: **tanpa SFM**, semua angka jujur dari eksperimen nyata, format & urutan JICTRA,
-bahasa Indonesia, output tahap awal = `paper4-xai.md`.
+bahasa Indonesia, output tahap awal = `paper5.md`.
 
 | Dari kekurangan | Rencana perbaikan di paper kita |
 |---|---|
@@ -120,4 +120,4 @@ bahasa Indonesia, output tahap awal = `paper4-xai.md`.
    SFM dan angka jujur.
 
 > Keputusan atas tiga poin di atas akan dicatat di sini begitu disepakati, sebelum
-> penyusunan `paper4-xai.md` dimulai.
+> penyusunan `paper5.md` dimulai.

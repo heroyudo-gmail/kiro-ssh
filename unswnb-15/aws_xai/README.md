@@ -12,7 +12,7 @@ alur kerja proyek di `.kiro/steering/compute-workflow.md`.
    - `01` meng-`aws s3 sync` CSV mentah dari S3 ke instance.
    - Sel terakhir tiap notebook meng-`aws s3 sync artifacts/ → S3`.
 4. **Lokal**: `aws s3 sync s3://<bucket>/paper4-xai/artifacts/ ./artifacts/` → pakai JSON
-   untuk mengisi `[ISI]` di `../paper4-xai.md`.
+   untuk mengisi `[ISI]` di `../paper5.md`.
 
 ## Prasyarat di S3 (ISI nama bucket milik mitra APN)
 

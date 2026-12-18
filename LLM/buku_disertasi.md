@@ -1,11 +1,11 @@
 # Pengembangan Arsitektur Pertahanan Siber Otonom Berbasis Kecerdasan Buatan untuk Deteksi, Analisis, Pengambilan Keputusan, dan Mitigasi Ancaman Siber
 
 **Draf buku disertasi berbasis kumpulan artikel ilmiah**  
-Bahasa Indonesia · Edisi kerja · 14 studi, Paper 0–13
+Bahasa Indonesia · Edisi kerja · 14 studi, Paper 1–14
 
 ## Prakata
 
-Empat puluh tiga berkas berhasil dipulihkan. Dalam lingkungan uji Paper 0, proses itu memerlukan 4,3–5,3 detik. Dari sudut pandang sistem pencadangan, pengujian tersebut menjawab pertanyaan yang konkret. Salinan data masih dapat dipakai ketika sistem utama terganggu.
+Empat puluh tiga berkas berhasil dipulihkan. Dalam lingkungan uji Paper 1, proses itu memerlukan 4,3–5,3 detik. Dari sudut pandang sistem pencadangan, pengujian tersebut menjawab pertanyaan yang konkret. Salinan data masih dapat dipakai ketika sistem utama terganggu.
 
 Bagi pengelola jaringan, pertanyaan berikutnya muncul lebih awal dalam urutan kejadian. Kapan tanda pertama gangguan sebenarnya terlihat? Jika sistem mengenalinya, apakah tersedia cukup bukti untuk bertindak? Dan jika tindakan otomatis justru menghentikan layanan yang sehat, siapa yang akan mendeteksi kesalahan itu dan membatalkan tindakan?
 
@@ -31,29 +31,29 @@ Disertasi ini mengikuti pertanyaan tersebut dari pemulihan data, mundur ke saat 
   - 3.3 Unit analisis, data, dan protokol evaluasi
   - 3.4 Cara membaca hasil lintas paper
 - [Bab IV — Pemulihan sebagai titik berangkat](#bab4)
-  - 4.1 Paper 0 — Menjaga ketersediaan dan integritas data
+  - 4.1 Paper 1 — Menjaga ketersediaan dan integritas data
   - 4.2 Dari pemulihan berkas ke pertahanan jaringan
 - [Bab V — Membangun detektor yang dapat dipercaya](#bab5)
-  - 5.1 Paper 1 — Generalisasi lintas jaringan
-  - 5.2 Paper 2 — Ketahanan terhadap perubahan masukan
-  - 5.3 Paper 3 — Adaptasi ketika trafik berubah
-  - 5.4 Paper 4 — Diagnosis keputusan yang keliru
-  - 5.5 Paper 5 — Kesalahan Berkeyakinan Tinggi dan Prediksi Selektif Lintas Jaringan
+  - 5.1 Paper 2 — Generalisasi lintas jaringan
+  - 5.2 Paper 3 — Ketahanan terhadap perubahan masukan
+  - 5.3 Paper 4 — Adaptasi ketika trafik berubah
+  - 5.4 Paper 5 — Diagnosis keputusan yang keliru
+  - 5.5 Paper 6 — Kesalahan Berkeyakinan Tinggi dan Prediksi Selektif Lintas Jaringan
 - [Bab VI — Belajar bersama tanpa mengabaikan klien](#bab6)
-  - 6.1 Paper 6 — Nilai tambah pembelajaran federatif
-  - 6.2 Paper 7 — Personalisasi dan klien berkinerja terendah
-  - 6.3 Paper 8 — Mempertahankan pengetahuan lama
-  - 6.4 Paper 9 — Keandalan bukti lintas klien dan waktu
+  - 6.1 Paper 7 — Nilai tambah pembelajaran federatif
+  - 6.2 Paper 8 — Personalisasi dan klien berkinerja terendah
+  - 6.3 Paper 9 — Mempertahankan pengetahuan lama
+  - 6.4 Paper 10 — Keandalan bukti lintas klien dan waktu
 - [Bab VII — Mengubah peringatan menjadi intelijen ancaman](#bab7)
-  - 7.1 Paper 10 — Korelasi dan prioritas risiko tanpa LLM
-  - 7.2 Paper 11 — Analisis ancaman dengan LLM berbasis bukti
+  - 7.1 Paper 11 — Korelasi dan prioritas risiko tanpa LLM
+  - 7.2 Paper 12 — Analisis ancaman dengan LLM berbasis bukti
   - 7.3 Dari rekomendasi menuju kewenangan bertindak
 - [Bab VIII — Keputusan dan mitigasi otonom dalam satu organisasi](#bab8)
-  - 8.1 Paper 12 — Batas otonomi
+  - 8.1 Paper 13 — Batas otonomi
   - 8.2 Pembanding, ukuran keselamatan, dan pengujian
   - 8.3 Verifikasi dampak dan pemulihan
 - [Bab IX — Pertahanan otonom kolaboratif](#bab9)
-  - 9.1 Paper 13 — Nilai informasi lintas organisasi
+  - 9.1 Paper 14 — Nilai informasi lintas organisasi
   - 9.2 Pemisahan efek model bersama dan pertukaran bukti
   - 9.3 Evaluasi arsitektur secara menyeluruh
 - [Bab X — Sintesis, kontribusi, dan batas kesimpulan](#bab10)
@@ -69,9 +69,9 @@ Disertasi ini mengikuti pertanyaan tersebut dari pemulihan data, mundur ke saat 
 
 Disertasi ini mengembangkan arsitektur pertahanan siber yang menghubungkan empat fungsi. Detektor menghasilkan skor ancaman. Komponen analisis menyusun bukti dan menjelaskan ketidakpastian. Pengambil keputusan mempertimbangkan risiko serta kewenangan. Komponen mitigasi memeriksa dampak tindakan dan menentukan apakah layanan perlu dipulihkan. Setiap fungsi mewariskan bukti sekaligus sumber kesalahan kepada fungsi berikutnya.
 
-Tiga hasil terdahulu menjelaskan mengapa keseluruhan rangkaian ini perlu diuji. Dalam satu arah transfer pada Paper 4, detektor mampu mengurutkan skor dengan ROC-AUC 0,964 tetapi hanya mengenali 1,3% serangan pada ambang baku. Pada Paper 7, strategi dengan rerata terbaik berbeda dari strategi yang ditujukan untuk memperbaiki kinerja klien terlemah. Pada Paper 11, proyeksi peningkatan ukuran klasifikasi secara keseluruhan disertai penurunan proporsi serangan yang terdeteksi. Karena itu, rancangan evaluasi akhir mengikuti dampak keputusan pada setiap layanan dan organisasi.
+Tiga hasil terdahulu menjelaskan mengapa keseluruhan rangkaian ini perlu diuji. Dalam satu arah transfer pada Paper 5, detektor mampu mengurutkan skor dengan ROC-AUC 0,964 tetapi hanya mengenali 1,3% serangan pada ambang baku. Pada Paper 8, strategi dengan rerata terbaik berbeda dari strategi yang ditujukan untuk memperbaiki kinerja klien terlemah. Pada Paper 12, proyeksi peningkatan ukuran klasifikasi secara keseluruhan disertai penurunan proporsi serangan yang terdeteksi. Karena itu, rancangan evaluasi akhir mengikuti dampak keputusan pada setiap layanan dan organisasi.
 
-**Cara membaca status penelitian.** Paper 0–4, 6–8 dan 11 mempunyai naskah yang melaporkan hasil. Angka dalam buku ini dirangkum dari naskah tersebut. Paper 5, 9 dan 10 adalah usulan studi penghubung. Paper 12 dan 13 adalah rancangan studi penutup dengan target jurnal Q1. Kinerja arsitektur terintegrasi belum diketahui. Urutan bab menunjukkan hubungan gagasan, sedangkan urutan pelaksanaan dapat berbeda.
+**Cara membaca status penelitian.** Paper 1–5, 7–9 dan 12 mempunyai naskah yang melaporkan hasil. Angka dalam buku ini dirangkum dari naskah tersebut. Paper 6, 10 dan 11 adalah usulan studi penghubung. Paper 13 dan 14 adalah rancangan studi penutup dengan target jurnal Q1. Kinerja arsitektur terintegrasi belum diketahui. Urutan bab menunjukkan hubungan gagasan, sedangkan urutan pelaksanaan dapat berbeda.
 
 <a id="bab1"></a>
 
@@ -122,7 +122,7 @@ Motivasi praktisnya adalah memberi pengelola layanan dasar yang dapat ditelusuri
 
 Penelitian ini bertujuan mengembangkan dan mengevaluasi arsitektur yang menghubungkan skor deteksi, asal bukti, pilihan respons, dan kondisi layanan setelah tindakan. Tujuan khususnya mengikuti RM1–RM4, yaitu mengukur keandalan detektor, menilai mutu analisis, menentukan batas otonomi, dan mengukur dampak pertahanan lokal serta kolaboratif.
 
-Ruang lingkup empiris setiap artikel mengikuti data dan rancangan artikel tersebut. Paper 0 memberi bukti dari pengujian pemulihan berkas terkendali. Studi NIDS menggunakan data aliran jaringan dan skenario evaluasi yang beragam. Paper 12 dan 13 dirancang untuk menilai konsekuensi respons dalam simulasi terisolasi. Validasi operasional pada jaringan produksi berada di luar klaim draf ini.
+Ruang lingkup empiris setiap artikel mengikuti data dan rancangan artikel tersebut. Paper 1 memberi bukti dari pengujian pemulihan berkas terkendali. Studi NIDS menggunakan data aliran jaringan dan skenario evaluasi yang beragam. Paper 13 dan 14 dirancang untuk menilai konsekuensi respons dalam simulasi terisolasi. Validasi operasional pada jaringan produksi berada di luar klaim draf ini.
 
 Bagi peneliti, keluaran yang dituju adalah protokol untuk melacak perpindahan kesalahan antarbagian sistem. Bagi pengelola layanan, keluarannya berupa dasar untuk menetapkan kewenangan otomatis sesuai risiko dan kapasitas tinjauan.
 
@@ -162,9 +162,9 @@ Tabel ini merupakan telaah terarah untuk merumuskan eksperimen. Cakupannya belum
 
 ### 2.4 Posisi dan kebaruan yang diuji
 
-Usulan kontribusi disertasi adalah metode evaluasi dan arsitektur yang mempertahankan hubungan antara bukti awal dan konsekuensi akhir. Setiap klaim manfaat harus memiliki pembanding yang dapat memisahkan sumber perbaikannya. Paper 12 menguji nilai tambahan penalaran LLM dan pembatasan otonomi. Paper 13 menguji nilai tambahan informasi eksternal ketika mekanisme lokal dipertahankan.
+Usulan kontribusi disertasi adalah metode evaluasi dan arsitektur yang mempertahankan hubungan antara bukti awal dan konsekuensi akhir. Setiap klaim manfaat harus memiliki pembanding yang dapat memisahkan sumber perbaikannya. Paper 13 menguji nilai tambahan penalaran LLM dan pembatasan otonomi. Paper 14 menguji nilai tambahan informasi eksternal ketika mekanisme lokal dipertahankan.
 
-Ketiga studi penghubung menyediakan pengujian yang lebih sempit. Paper 5 menilai kapan suatu skor layak dipercaya. Paper 9 menilai keandalan sumber lintas waktu. Paper 10 menilai manfaat prioritas terstruktur tanpa LLM. Klaim kebaruan akhir memerlukan pemutakhiran literatur dan hasil pengujian, termasuk bila pembanding sederhana justru lebih baik.
+Ketiga studi penghubung menyediakan pengujian yang lebih sempit. Paper 6 menilai kapan suatu skor layak dipercaya. Paper 10 menilai keandalan sumber lintas waktu. Paper 11 menilai manfaat prioritas terstruktur tanpa LLM. Klaim kebaruan akhir memerlukan pemutakhiran literatur dan hasil pengujian, termasuk bila pembanding sederhana justru lebih baik.
 
 <a id="bab3"></a>
 
@@ -191,7 +191,7 @@ Pada tahap deteksi, sistem merekam skor dan versi model. Pada tahap analisis, si
 
 Pada tahap keputusan, sistem mempertimbangkan kerugian jika layanan normal terhenti dan kerugian jika ancaman dibiarkan. Simulator kemudian membandingkan beberapa pilihan dari keadaan awal yang sama. Setelah tindakan, pengamat memeriksa apakah layanan tetap dapat digunakan dan apakah pencadangan berhasil. Status peringatan yang berubah menjadi selesai belum membuktikan kedua hal tersebut.
 
-Contoh ini menghubungkan bab-bab berikutnya. Paper 0 menjelaskan mengapa salinan yang dapat dipulihkan penting. Paper 1–5 menilai keandalan skor. Paper 6–9 menilai keandalan bukti lintas organisasi. Paper 10–11 menguji cara menyusun bukti. Paper 12–13 menguji konsekuensi penggunaannya.
+Contoh ini menghubungkan bab-bab berikutnya. Paper 1 menjelaskan mengapa salinan yang dapat dipulihkan penting. Paper 2–6 menilai keandalan skor. Paper 7–10 menilai keandalan bukti lintas organisasi. Paper 11–12 menguji cara menyusun bukti. Paper 13–14 menguji konsekuensi penggunaannya.
 
 ### 3.3 Unit analisis, data, dan protokol evaluasi
 
@@ -211,15 +211,15 @@ Data pelatihan, kalibrasi dan pengujian dipisahkan menurut tujuan studi. Untuk e
 | Cakupan otomatis | Berapa proporsi kasus yang diputuskan tanpa analis? | Harus dibaca bersama risiko dan beban tinjauan. |
 | Gangguan dan pemulihan | Berapa lama fungsi layanan terganggu dan apakah integritas terjaga? | Bergantung pada cara mengukur keadaan layanan dan asumsi simulasi. |
 
-Angka antarartikel tidak digunakan untuk menyusun peringkat tunggal. Paper 1 menyelaraskan fitur dari alat ekstraksi berbeda. Paper 4 memilih irisan fitur dalam keluarga ekstraktor yang sama. Perbedaan skor di antara keduanya tidak mengukur dampak satu perubahan metode. Penarikan simpulan didasarkan pada perbandingan yang setara di dalam studi masing-masing.
+Angka antarartikel tidak digunakan untuk menyusun peringkat tunggal. Paper 2 menyelaraskan fitur dari alat ekstraksi berbeda. Paper 5 memilih irisan fitur dalam keluarga ekstraktor yang sama. Perbedaan skor di antara keduanya tidak mengukur dampak satu perubahan metode. Penarikan simpulan didasarkan pada perbandingan yang setara di dalam studi masing-masing.
 
 <a id="bab4"></a>
 
 ## BAB IV — PEMULIHAN SEBAGAI TITIK BERANGKAT
 
-### 4.1 Paper 0 — Menjaga ketersediaan dan integritas data
+### 4.1 Paper 1 — Menjaga ketersediaan dan integritas data
 
-[Naskah Paper 0](../ransomware/ijece.tex) meneliti pencadangan awan untuk mitigasi ransomware. Titik rawannya terletak pada hubungan antara sistem utama dan repositori cadangan. Jika keduanya dapat dijangkau melalui jalur yang sama ketika terjadi gangguan, keberadaan salinan saja belum memberi jaminan bahwa data dapat dikembalikan.
+[Naskah Paper 1](../ransomware/paper1.tex) meneliti pencadangan awan untuk mitigasi ransomware. Titik rawannya terletak pada hubungan antara sistem utama dan repositori cadangan. Jika keduanya dapat dijangkau melalui jalur yang sama ketika terjadi gangguan, keberadaan salinan saja belum memberi jaminan bahwa data dapat dikembalikan.
 
 Rancangan menggabungkan isolasi repositori, pemilihan algoritma kompresi sesuai karakteristik berkas dan verifikasi integritas. Ketiga unsur itu menjawab persoalan berbeda. Isolasi membatasi keterpaparan salinan. Kompresi memengaruhi efisiensi penyimpanan. Verifikasi memberi dasar untuk menyatakan bahwa data yang dikembalikan sesuai dengan data yang dilindungi.
 
@@ -227,7 +227,7 @@ Dalam pengujian terkendali, seluruh 43 berkas dipulihkan tanpa kesalahan dalam 4
 
 ### 4.2 Dari pemulihan berkas ke pertahanan jaringan
 
-Pelajaran metodologis Paper 0 adalah perlunya memeriksa hasil akhir. Keberhasilan proses menulis cadangan perlu dibuktikan dengan membaca kembali dan memeriksa isinya. Prinsip yang sama berlaku pada keputusan pertahanan. Sistem perlu mengamati fungsi yang hendak dilindungi sesudah bertindak.
+Pelajaran metodologis Paper 1 adalah perlunya memeriksa hasil akhir. Keberhasilan proses menulis cadangan perlu dibuktikan dengan membaca kembali dan memeriksa isinya. Prinsip yang sama berlaku pada keputusan pertahanan. Sistem perlu mengamati fungsi yang hendak dilindungi sesudah bertindak.
 
 Namun, kemampuan memulihkan data belum menjelaskan kapan gangguan dapat dikenali. Untuk menjawabnya, Bab V bergerak ke awal rangkaian peristiwa, ketika sistem baru menerima bukti berupa aliran jaringan.
 
@@ -235,31 +235,31 @@ Namun, kemampuan memulihkan data belum menjelaskan kapan gangguan dapat dikenali
 
 ## BAB V — MEMBANGUN DETEKTOR YANG DAPAT DIPERCAYA
 
-### 5.1 Paper 1 — Generalisasi lintas jaringan
+### 5.1 Paper 2 — Generalisasi lintas jaringan
 
-[Paper 1](../unswnb-15/paper1-generalisasi.tex) mempertemukan CSE-CIC-IDS2018 dan UNSW-NB15. Kedua sumber menggunakan alat ekstraksi berbeda. Langkah awalnya adalah menentukan apakah dua kolom yang tampak sejenis benar-benar mengukur hal yang sepadan. Pemetaan semantik menghasilkan sembilan fitur bersama yang digunakan untuk pengujian.
+[Paper 2](../unswnb-15/paper2.tex) mempertemukan CSE-CIC-IDS2018 dan UNSW-NB15. Kedua sumber menggunakan alat ekstraksi berbeda. Langkah awalnya adalah menentukan apakah dua kolom yang tampak sejenis benar-benar mengukur hal yang sepadan. Pemetaan semantik menghasilkan sembilan fitur bersama yang digunakan untuk pengujian.
 
 Naskah melaporkan MCC XGBoost sekitar 0,91 pada CIC dan 0,74 pada UNSW ketika model dievaluasi dalam jaringan masing-masing. Pada transfer langsung, MCC mendekati nol. Eksperimen pelatihan gabungan menunjukkan bahwa fitur bersama masih memuat informasi pembeda. Kegagalan model sumber tunggal dengan demikian memerlukan penjelasan lain di samping jumlah fitur yang terbatas.
 
 Temuan itu memunculkan dua arah pengujian. Pertama, apakah model yang memperoleh contoh dari lingkungan baru juga lebih tahan terhadap gangguan pada masukan? Kedua, apa yang terjadi jika perubahan lingkungan berlangsung terus-menerus?
 
-### 5.2 Paper 2 — Ketahanan terhadap perubahan masukan
+### 5.2 Paper 3 — Ketahanan terhadap perubahan masukan
 
-[Paper 2](../unswnb-15/paper2-adversarial.tex) memisahkan ketahanan lintas jaringan dari ketahanan terhadap perubahan masukan yang disengaja. Dengan mempertahankan representasi fitur yang sama, studi ini membandingkan pelatihan dasar, adaptasi menggunakan sedikit label target, pelatihan untuk meningkatkan ketahanan, dan kombinasi keduanya.
+[Paper 3](../unswnb-15/paper3.tex) memisahkan ketahanan lintas jaringan dari ketahanan terhadap perubahan masukan yang disengaja. Dengan mempertahankan representasi fitur yang sama, studi ini membandingkan pelatihan dasar, adaptasi menggunakan sedikit label target, pelatihan untuk meningkatkan ketahanan, dan kombinasi keduanya.
 
 Pada skenario yang dilaporkan, adaptasi dengan contoh target memulihkan MCC target ke kisaran 0,65–0,90. Pelatihan untuk ketahanan masukan saja belum menutup kesenjangan lintas jaringan. Implikasinya bagi arsitektur adalah perlunya memeriksa jenis perubahan yang dihadapi sebelum memilih intervensi. Pengujian pada representasi fitur juga memiliki batas ketika diterjemahkan ke trafik operasional.
 
-### 5.3 Paper 3 — Adaptasi ketika trafik berubah
+### 5.3 Paper 4 — Adaptasi ketika trafik berubah
 
-[Paper 3](../unswnb-15/paper3.md) memindahkan persoalan ke urutan waktu. Ketika distribusi trafik berubah, sistem dapat meminta label, menyesuaikan ambang, atau mempertahankan konfigurasi lama. Ketersediaan label yang tertunda membuat waktu pengambilan keputusan penting.
+[Paper 4](../unswnb-15/paper4.md) memindahkan persoalan ke urutan waktu. Ketika distribusi trafik berubah, sistem dapat meminta label, menyesuaikan ambang, atau mempertahankan konfigurasi lama. Ketersediaan label yang tertunda membuat waktu pengambilan keputusan penting.
 
 Pada data CIC tanggal 16 Februari, skor berada di bawah rentang awal pencarian ambang. Setelah rentang dan prosedur verifikasi diperbaiki, salah satu konfigurasi mencapai MCC 0,6300 tanpa pelatihan ulang. Pengujian berikutnya pada dua hari terpisah membatasi kesimpulan itu. Pada 21 Februari semua metode memprediksi kelas normal. Pada 28 Februari, salah satu konfigurasi mencapai sensitivitas hanya 0,0148 meskipun meminta rata-rata 456 label.
 
 Perbaikan pada satu hari dapat berasal dari kecocokan prosedur dengan karakteristik hari tersebut. Untuk mengetahui mengapa hasilnya berbeda, perlu diperiksa keputusan individual yang benar maupun yang keliru.
 
-### 5.4 Paper 4 — Diagnosis keputusan yang keliru
+### 5.4 Paper 5 — Diagnosis keputusan yang keliru
 
-[Paper 4](../unswnb-15/paper4-xai.tex) membedakan kemampuan mengurutkan skor dari kemampuan mengenali serangan pada ambang operasi. Dalam transfer CIC-IDS2017 ke CSE-CIC-IDS2018, XGBoost menghasilkan ROC-AUC 0,964. Namun pada ambang 0,5, sensitivitas hanya 0,013. Dalam arah sebaliknya, ROC-AUC turun menjadi 0,386. Kedua kegagalan memerlukan diagnosis berbeda.
+[Paper 5](../unswnb-15/paper4-xai.tex) membedakan kemampuan mengurutkan skor dari kemampuan mengenali serangan pada ambang operasi. Dalam transfer CIC-IDS2017 ke CSE-CIC-IDS2018, XGBoost menghasilkan ROC-AUC 0,964. Namun pada ambang 0,5, sensitivitas hanya 0,013. Dalam arah sebaliknya, ROC-AUC turun menjadi 0,386. Kedua kegagalan memerlukan diagnosis berbeda.
 
 Analisis kontribusi bertanda memperlihatkan sesuatu yang hilang pada rerata global. Pada arah 2018 ke 2017, ukuran segmen minimum arah maju memberi kontribusi rata-rata positif pada alarm palsu dan negatif pada serangan yang terlewat. Pelacakan ID yang sama juga menunjukkan bahwa pelatihan ulang dapat memulihkan sebagian serangan sekaligus menghilangkan deteksi yang sebelumnya benar.
 
@@ -267,7 +267,7 @@ Audit data memberi batas tambahan. Dari 139.890 baris SlowHTTPTest, 8.059 masuk 
 
 Studi ini menjelaskan kesalahan setelah label tersedia. Saat sistem beroperasi, label sering belum tersedia. Di sinilah peran studi penghubung berikutnya.
 
-### 5.5 Paper 5 — Kesalahan Berkeyakinan Tinggi dan Prediksi Selektif Lintas Jaringan
+### 5.5 Paper 6 — Kesalahan Berkeyakinan Tinggi dan Prediksi Selektif Lintas Jaringan
 
 **Usulan penelitian.** Detektor diberi pilihan menunda prediksi yang meragukan untuk ditinjau. Pada kapasitas tinjauan yang sama, penelitian membandingkan skor terkalibrasi, ketidaksepakatan antarmodel dan informasi atribusi. Keputusan untuk menunda dibuat tanpa akses ke label uji.
 
@@ -279,29 +279,29 @@ Sebuah pertanyaan yang lebih luas kemudian muncul. Bila skor dari dua jaringan t
 
 ## BAB VI — BELAJAR BERSAMA TANPA MENGABAIKAN KLIEN
 
-### 6.1 Paper 6 — Nilai tambah pembelajaran federatif
+### 6.1 Paper 7 — Nilai tambah pembelajaran federatif
 
-[Paper 6](../federated/paper6-federated.md) menguji kapan model bersama bermanfaat pada tiga klien heterogen. Hasilnya sangat bergantung pada pembanding. Ketika satu model lokal harus melayani semua jaringan, model federatif dapat memberi keuntungan. Ketika jaringan asal diketahui dan setiap kasus dapat diarahkan ke model lokal yang sesuai, keuntungan tersebut berubah.
+[Paper 7](../federated/paper7.md) menguji kapan model bersama bermanfaat pada tiga klien heterogen. Hasilnya sangat bergantung pada pembanding. Ketika satu model lokal harus melayani semua jaringan, model federatif dapat memberi keuntungan. Ketika jaringan asal diketahui dan setiap kasus dapat diarahkan ke model lokal yang sesuai, keuntungan tersebut berubah.
 
 Pada pengujian yang dilaporkan, MCC gabungan mencapai sekitar 0,78 untuk model federatif dibanding paling tinggi sekitar 0,52 untuk satu model lokal tunggal. Namun, penggunaan model lokal sesuai asal jaringan dapat mengungguli model global. Maka pertanyaan yang relevan bagi pengelola adalah apakah bergabung memberi manfaat dibanding pilihan terbaik yang sudah tersedia di organisasinya.
 
-### 6.2 Paper 7 — Personalisasi dan klien berkinerja terendah
+### 6.2 Paper 8 — Personalisasi dan klien berkinerja terendah
 
-[Paper 7](../federated1/paper7.md) membandingkan 13 strategi pada empat klien. Perhatian bergeser dari rerata menuju distribusi manfaat. Pada data latih penuh, WCA-FedAvg meningkatkan MCC klien terlemah dari 0,4311 menjadi 0,4899 dibanding FedAvg. Pelatihan lokal per klien justru menghasilkan rerata MCC tertinggi, yaitu 0,8308.
+[Paper 8](../federated1/paper8.md) membandingkan 13 strategi pada empat klien. Perhatian bergeser dari rerata menuju distribusi manfaat. Pada data latih penuh, WCA-FedAvg meningkatkan MCC klien terlemah dari 0,4311 menjadi 0,4899 dibanding FedAvg. Pelatihan lokal per klien justru menghasilkan rerata MCC tertinggi, yaitu 0,8308.
 
 Kedua angka itu menjawab tujuan yang berbeda. Memperbaiki keadaan klien terlemah dan memaksimalkan rerata dapat mengarah pada pilihan model berbeda. Naskah juga belum mengisolasi kontribusi pembobotan berbasis kinerja dari pengaruh ukuran sampel. Karena itu, hasil ini tidak cukup untuk menetapkan satu aturan pembobotan sebagai pilihan universal.
 
-### 6.3 Paper 8 — Mempertahankan pengetahuan lama
+### 6.3 Paper 9 — Mempertahankan pengetahuan lama
 
-[Paper 8](../federated2/paper8.md) menambahkan urutan domain ke dalam evaluasi. Sebuah model dapat membaik pada domain terbaru sambil kehilangan kemampuan pada domain lama. Perbandingan juga menjadi tidak seimbang bila hanya satu metode memperoleh kesempatan menyesuaikan ambang.
+[Paper 9](../federated2/paper9.md) menambahkan urutan domain ke dalam evaluasi. Sebuah model dapat membaik pada domain terbaru sambil kehilangan kemampuan pada domain lama. Perbandingan juga menjadi tidak seimbang bila hanya satu metode memperoleh kesempatan menyesuaikan ambang.
 
 Dalam ablasi dengan sampel historis bersama, penghapusan mekanisme pemutaran ulang data menurunkan rata-rata MCC akhir dari 0,7716 menjadi 0,4425. Ketika penyimpanan lokal dan kalibrasi pembanding diperhitungkan, selisih antara FCL-PerCal dan FedReplay terkalibrasi pada tiga urutan domain berkisar dari −0,0048 sampai −0,0019. Ketiga interval kepercayaan mencakup nol.
 
 Hasil tersebut menunjukkan pentingnya memisahkan efek akses data historis, pelatihan dan kalibrasi. Bagi pengambil keputusan, informasi mengenai riwayat model sama pentingnya dengan skor terakhir yang dihasilkan.
 
-### 6.4 Paper 9 — Keandalan bukti lintas klien dan waktu
+### 6.4 Paper 10 — Keandalan bukti lintas klien dan waktu
 
-**Usulan penelitian.** Dua klien dapat memiliki penjelasan berbeda karena kondisi jaringan memang berbeda. Paper 9 akan menguji apakah perubahan peringkat dan arah kontribusi fitur pada kasus acuan yang sama mendahului penurunan kualitas keputusan. Pengujian mencakup ketidaksepakatan prediksi, kalibrasi, dan kesalahan yang baru diketahui setelah umpan balik diterima.
+**Usulan penelitian.** Dua klien dapat memiliki penjelasan berbeda karena kondisi jaringan memang berbeda. Paper 10 akan menguji apakah perubahan peringkat dan arah kontribusi fitur pada kasus acuan yang sama mendahului penurunan kualitas keputusan. Pengujian mencakup ketidaksepakatan prediksi, kalibrasi, dan kesalahan yang baru diketahui setelah umpan balik diterima.
 
 Identitas klien harus bertahan antarfase bila penelitian ingin menyatakan bahwa keandalan satu organisasi berubah. Jika data hanya mendukung partisi sementara, kesimpulan dibatasi pada perbandingan kelompok atau fase. Keluaran yang dituju adalah catatan keandalan sumber beserta waktu dan kondisi berlakunya.
 
@@ -311,17 +311,17 @@ Kini detektor dapat memberikan skor dan informasi tentang sumbernya. Analis masi
 
 ## BAB VII — MENGUBAH PERINGATAN MENJADI INTELIJEN ANCAMAN
 
-### 7.1 Paper 10 — Korelasi dan prioritas risiko tanpa LLM
+### 7.1 Paper 11 — Korelasi dan prioritas risiko tanpa LLM
 
 **Usulan penelitian.** Misalkan seorang analis hanya dapat meninjau sepuluh kasus dalam satu periode. Jika delapan peringatan teratas ternyata merujuk pada kejadian yang sama, pemeringkatan berdasarkan skor individual dapat menghabiskan sebagian besar kapasitasnya pada satu insiden.
 
-Paper 10 akan menguji cara mengelompokkan laporan berdasarkan waktu, konteks aset dan asal bukti. Setiap kelompok tetap menyimpan tautan ke laporan pembentuknya. Aturan terstruktur menyusun prioritas dengan mempertimbangkan keandalan sumber, potensi dampak, dan ketidakpastian. Metode ini dapat bekerja tanpa LLM sehingga menyediakan pembanding yang dapat diperiksa secara langsung.
+Paper 11 akan menguji cara mengelompokkan laporan berdasarkan waktu, konteks aset dan asal bukti. Setiap kelompok tetap menyimpan tautan ke laporan pembentuknya. Aturan terstruktur menyusun prioritas dengan mempertimbangkan keandalan sumber, potensi dampak, dan ketidakpastian. Metode ini dapat bekerja tanpa LLM sehingga menyediakan pembanding yang dapat diperiksa secara langsung.
 
 Pada kuota yang sama, prioritas berbasis risiko dibandingkan dengan urutan kedatangan dan skor detektor. Keberhasilan dinilai dari jumlah insiden penting yang diperiksa tepat waktu, beban akibat laporan berulang dan insiden berbeda yang keliru digabung. Jika ID insiden tidak tersedia, evaluasi korelasi memerlukan anotasi tersendiri atau skenario sintetis yang diberi penanda.
 
-### 7.2 Paper 11 — Analisis ancaman dengan LLM berbasis bukti
+### 7.2 Paper 12 — Analisis ancaman dengan LLM berbasis bukti
 
-[Paper 11](paper11.md) menguji pembagian kerja antara klasifikator cepat dan LLM. XGBoost menilai seluruh aliran. Gerbang triase menggunakan ketidakpastian serta ketidaksepakatan model untuk memilih kasus. TreeSHAP menghitung kontribusi fitur sesuai kebutuhan. Pencarian pengetahuan menyediakan konteks MITRE ATT&CK, lalu LLM menghasilkan penilaian, penjelasan dan usulan mitigasi.
+[Paper 12](paper12.md) menguji pembagian kerja antara klasifikator cepat dan LLM. XGBoost menilai seluruh aliran. Gerbang triase menggunakan ketidakpastian serta ketidaksepakatan model untuk memilih kasus. TreeSHAP menghitung kontribusi fitur sesuai kebutuhan. Pencarian pengetahuan menyediakan konteks MITRE ATT&CK, lalu LLM menghasilkan penilaian, penjelasan dan usulan mitigasi.
 
 Pada UNSW-NB15, pemilihan 15% aliran menangkap 80,89% kesalahan detektor cepat. Angka ini menyembunyikan ketimpangan. Gerbang menangkap 86,17% alarm palsu, tetapi hanya 4,98% serangan yang terlewat. Dengan demikian, banyak serangan yang gagal dikenali pada tahap pertama tidak pernah memperoleh analisis lanjutan.
 
@@ -329,7 +329,7 @@ Naskah melaporkan proyeksi dari satu kali inferensi LLM pada 366 aliran terstrat
 
 ### 7.3 Dari rekomendasi menuju kewenangan bertindak
 
-Sebanyak 99,18% aturan mitigasi yang dinilai memenuhi pemeriksaan sintaks pada Paper 11. Namun, pemeriksaan sintaks tidak memberi informasi tentang kerugian jika usulan diterapkan pada layanan yang salah. Bahkan jika klasifikasi serangan benar, pilihan respons masih dapat tidak proporsional.
+Sebanyak 99,18% aturan mitigasi yang dinilai memenuhi pemeriksaan sintaks pada Paper 12. Namun, pemeriksaan sintaks tidak memberi informasi tentang kerugian jika usulan diterapkan pada layanan yang salah. Bahkan jika klasifikasi serangan benar, pilihan respons masih dapat tidak proporsional.
 
 Evaluasi agen LLM juga perlu dibedakan menurut tugasnya. Sebagai contoh, prapublikasi *Cyber Defense Benchmark* menguji kemampuan agen menyelidiki log kejadian [9]. Dalam disertasi ini, pertanyaan berlanjut sampai dampak usulan terhadap layanan. Pada titik inilah peran LLM perlu dibatasi oleh bukti, kebijakan dan mekanisme pemeriksaan hasil.
 
@@ -337,9 +337,9 @@ Evaluasi agen LLM juga perlu dibedakan menurut tugasnya. Sebagai contoh, prapubl
 
 ## BAB VIII — KEPUTUSAN DAN MITIGASI OTONOM DALAM SATU ORGANISASI
 
-### 8.1 Paper 12 — Batas otonomi
+### 8.1 Paper 13 — Batas otonomi
 
-[Rancangan Paper 12](paper12.md) menempatkan satu organisasi sebagai pengambil keputusan. Tujuannya adalah menentukan kapan respons otomatis memberikan hasil lebih baik dibanding menunggu atau meminta tinjauan. Tindakan otomatis dibatasi pada pilihan yang diizinkan dan dapat dibatalkan dalam simulasi.
+[Rancangan Paper 13](paper13.md) menempatkan satu organisasi sebagai pengambil keputusan. Tujuannya adalah menentukan kapan respons otomatis memberikan hasil lebih baik dibanding menunggu atau meminta tinjauan. Tindakan otomatis dibatasi pada pilihan yang diizinkan dan dapat dibatalkan dalam simulasi.
 
 Bayangkan dua peringatan dengan skor yang sama. Pada layanan pertama, penundaan berpotensi memperluas kerugian dan pemulihan relatif mudah. Pada layanan kedua, penghentian singkat dapat mengganggu banyak pengguna. Sistem yang hanya membaca skor tidak dapat membedakan kedua keadaan ini. Penelitian akan menguji apakah konteks aset, bukti yang dapat ditelusuri dan ketidakpastian membantu memilih tindakan yang sesuai.
 
@@ -364,15 +364,15 @@ Rancangan simulasi memutar ulang kejadian dari keadaan awal yang sama. Cabang pe
 
 Hasil yang penting mencakup tindakan yang harus dibatalkan dan pemulihan yang gagal. Jika respons menekan ancaman tetapi mengganggu layanan lebih lama daripada pilihan pembanding, hasil tersebut harus terlihat dalam laporan. Jika LLM tidak memperbaiki keputusan, pembanding tanpa LLM tetap menjadi kandidat untuk penelitian kolaboratif.
 
-Paper 12 menghasilkan acuan lokal untuk pertanyaan berikutnya. Apa yang terjadi bila organisasi menerima bukti tambahan yang belum dimilikinya ketika keputusan awal dibuat?
+Paper 13 menghasilkan acuan lokal untuk pertanyaan berikutnya. Apa yang terjadi bila organisasi menerima bukti tambahan yang belum dimilikinya ketika keputusan awal dibuat?
 
 <a id="bab9"></a>
 
 ## BAB IX — PERTAHANAN OTONOM KOLABORATIF
 
-### 9.1 Paper 13 — Nilai informasi lintas organisasi
+### 9.1 Paper 14 — Nilai informasi lintas organisasi
 
-[Rancangan Paper 13](paper13.md) menguji kondisi ketika informasi dari pihak lain dapat mengubah hasil pertahanan. Dua organisasi mungkin melaporkan pola yang sama karena keduanya menerima informasi dari satu sumber. Menghitung laporan itu sebagai dua konfirmasi independen dapat menaikkan keyakinan tanpa menambah bukti.
+[Rancangan Paper 14](paper14.md) menguji kondisi ketika informasi dari pihak lain dapat mengubah hasil pertahanan. Dua organisasi mungkin melaporkan pola yang sama karena keduanya menerima informasi dari satu sumber. Menghitung laporan itu sebagai dua konfirmasi independen dapat menaikkan keyakinan tanpa menambah bukti.
 
 Setiap laporan memuat penanda asal, waktu, tingkat ketidakpastian dan ringkasan bukti yang diizinkan. Organisasi penerima menilai relevansi serta usia laporan dan tetap memegang kewenangan atas layanan lokal. Penghilangan alamat atau data mentah belum membuktikan privasi formal. Evaluasi perlu mencatat atribut yang dapat terungkap dan manfaat tambahan setiap tingkat perincian.
 
@@ -419,9 +419,9 @@ Skenario paling informatif untuk sintesis adalah ketika satu laporan yang keliru
 | Rumusan | Bukti yang sudah tersedia | Hal yang masih harus dibuktikan |
 |---|---|---|
 | RM1 — Keandalan deteksi | Hasil lintas domain, hari dan klien menunjukkan bahwa skor agregat dapat menutupi kegagalan pada kondisi tertentu. | Apakah risiko kegagalan dapat diketahui sebelum label tersedia dan tetap berlaku pada klien baru? |
-| RM2 — Analisis ancaman | Atribusi bertanda memperlihatkan perbedaan pola kesalahan. Triase Paper 11 lebih banyak menjangkau alarm palsu daripada serangan yang terlewat. | Apakah penjelasan memperbaiki prioritas insiden dibanding aturan terstruktur yang setara? |
-| RM3 — Kewenangan bertindak | Keluaran mitigasi Paper 11 dapat diperiksa sintaksnya. | Apakah respons yang dipilih mengurangi kerugian dengan beban analis tetap? |
-| RM4 — Pemulihan dan kolaborasi | Paper 0 menunjukkan pemulihan berkas terkendali. Paper 6–8 menunjukkan manfaat model bersama bergantung pada klien serta pembanding. | Apakah tambahan bukti lintas organisasi memperbaiki pemulihan layanan setelah efek pelatihan bersama dipisahkan? |
+| RM2 — Analisis ancaman | Atribusi bertanda memperlihatkan perbedaan pola kesalahan. Triase Paper 12 lebih banyak menjangkau alarm palsu daripada serangan yang terlewat. | Apakah penjelasan memperbaiki prioritas insiden dibanding aturan terstruktur yang setara? |
+| RM3 — Kewenangan bertindak | Keluaran mitigasi Paper 12 dapat diperiksa sintaksnya. | Apakah respons yang dipilih mengurangi kerugian dengan beban analis tetap? |
+| RM4 — Pemulihan dan kolaborasi | Paper 1 menunjukkan pemulihan berkas terkendali. Paper 7–9 menunjukkan manfaat model bersama bergantung pada klien serta pembanding. | Apakah tambahan bukti lintas organisasi memperbaiki pemulihan layanan setelah efek pelatihan bersama dipisahkan? |
 
 ### 10.2 Kontribusi dan ancaman terhadap validitas
 
@@ -435,7 +435,7 @@ Untuk menguji sumbangan arsitektur, pilih sedikitnya tiga jenis kejadian yang da
 
 Pada awal buku, pertanyaan tentang 43 berkas memiliki jawaban yang bisa diperiksa. Berkas dikembalikan dan integritasnya diuji. Pada akhir rangkaian penelitian, pertanyaannya lebih luas. Ketika sebuah peringatan diterima, apakah sistem memiliki bukti yang cukup untuk mengambil keputusan, dan apakah layanan menjadi lebih terlindungi setelah keputusan dijalankan?
 
-Jawabannya masih membutuhkan pengujian Paper 12 dan 13. Jika pengujian menunjukkan bahwa pada kondisi tertentu menunggu, mempertahankan keputusan lokal, atau meminta bantuan manusia memberikan hasil lebih baik, batas tersebut merupakan temuan penting. Arsitektur pertahanan otonom perlu menjelaskan kapan kewenangannya layak digunakan dan kapan kewenangan itu perlu dikembalikan kepada manusia.
+Jawabannya masih membutuhkan pengujian Paper 13 dan 14. Jika pengujian menunjukkan bahwa pada kondisi tertentu menunggu, mempertahankan keputusan lokal, atau meminta bantuan manusia memberikan hasil lebih baik, batas tersebut merupakan temuan penting. Arsitektur pertahanan otonom perlu menjelaskan kapan kewenangannya layak digunakan dan kapan kewenangan itu perlu dikembalikan kepada manusia.
 
 <a id="pustaka"></a>
 
@@ -457,11 +457,11 @@ Jawabannya masih membutuhkan pengujian Paper 12 dan 13. Jika pengujian menunjukk
 
 | Bab | Artikel | Bahan utama | Keluaran untuk bab berikutnya |
 |---|---|---|---|
-| IV | 0 | Naskah pencadangan dan pemulihan | Ukuran keberhasilan pemulihan |
-| V | 1–5 | Empat naskah deteksi dan usulan prediksi selektif | Skor, pola kesalahan dan ketidakpastian |
-| VI | 6–9 | Tiga naskah federatif dan usulan penilaian keandalan | Bukti beserta asal dan kondisi berlakunya |
-| VII | 10–11 | Usulan prioritas risiko serta naskah NIDS hibrida | Dugaan insiden dan rekomendasi yang dapat ditinjau |
-| VIII | 12 | Rancangan evaluasi lokal | Kebijakan lokal dan pengukuran konsekuensi |
-| IX | 13 | Rancangan evaluasi kolaboratif | Dampak per klien dan bukti untuk sintesis |
+| IV | 1 | Naskah pencadangan dan pemulihan | Ukuran keberhasilan pemulihan |
+| V | 2–6 | Empat naskah deteksi dan usulan prediksi selektif | Skor, pola kesalahan dan ketidakpastian |
+| VI | 7–10 | Tiga naskah federatif dan usulan penilaian keandalan | Bukti beserta asal dan kondisi berlakunya |
+| VII | 11–12 | Usulan prioritas risiko serta naskah NIDS hibrida | Dugaan insiden dan rekomendasi yang dapat ditinjau |
+| VIII | 13 | Rancangan evaluasi lokal | Kebijakan lokal dan pengukuran konsekuensi |
+| IX | 14 | Rancangan evaluasi kolaboratif | Dampak per klien dan bukti untuk sintesis |
 
-Prioritas pengerjaan mengikuti [roadmap disertasi](roadmap_disertasi.md). Audit Paper 11 mendahului pembangunan simulator bersama. Paper 12 menetapkan pembanding lokal. Paper 13 menguji kolaborasi dengan mempertahankan pembanding tersebut. Paper 5, 9 dan 10 dapat dikembangkan kemudian dari bukti yang telah dicatat, dengan pengujian tambahan jika diperlukan. Sebelum ujian disertasi, perbarui status tiap artikel, metadata publikasi, rincian kontribusi penulis, serta ketentuan penggunaan ulang naskah sesuai pedoman perguruan tinggi.
+Prioritas pengerjaan mengikuti [roadmap disertasi](roadmap_disertasi.md). Audit Paper 12 mendahului pembangunan simulator bersama. Paper 13 menetapkan pembanding lokal. Paper 14 menguji kolaborasi dengan mempertahankan pembanding tersebut. Paper 6, 10 dan 11 dapat dikembangkan kemudian dari bukti yang telah dicatat, dengan pengujian tambahan jika diperlukan. Sebelum ujian disertasi, perbarui status tiap artikel, metadata publikasi, rincian kontribusi penulis, serta ketentuan penggunaan ulang naskah sesuai pedoman perguruan tinggi.

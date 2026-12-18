@@ -1,6 +1,6 @@
 # Rencana Paper 12: Context-Aware Threat Intelligence and Risk Assessment for Network Intrusion Detection Using Explainable AI and Large Language Models
 
-Folder kerja: `LLM/`. Kelanjutan langsung dari `LLM/paper11.md` (*Hybrid Cognitive NIDS*). Sumber literatur & *gap*: `LLM/llm_survey.md` (Bagian 3.2, 3.3, & Bagian 6).
+Folder kerja: `LLM/`. Kelanjutan langsung dari `LLM/paper12.md` (*Hybrid Cognitive NIDS*). Sumber literatur & *gap*: `LLM/llm_survey.md` (Bagian 3.2, 3.3, & Bagian 6).
 
 ---
 
@@ -54,5 +54,5 @@ Folder kerja: `LLM/`. Kelanjutan langsung dari `LLM/paper11.md` (*Hybrid Cogniti
 | **Tahap 2 — CTI & CVE Knowledge Base** | `LLM/notebook12/l12_02.ipynb` | Bangun indeks RAG lokal ringan (MITRE ATT&CK + pemetaan CVE/CWE berbasis layanan/port tanpa kebocoran label) dan uji *confidence-gated retrieval* pada zona `[0.45, 0.90]`. |
 | **Tahap 3 — Context-Aware LLM & Risk Engine** | `LLM/notebook12/l12_03.ipynb` | Jalankan LLM (`Gemini` / SLM *open-weights*) pada sampel benchmark terstratifikasi dengan *Session-to-Text + Top-5 TreeSHAP + CTI RAG*, lalu hitung skor risiko $R(s)$ lintas profil kekritisan aset. |
 | **Tahap 4 — Evaluasi Gabungan (RQ1–RQ4)** | `LLM/notebook12/l12_04.ipynb` | Bandingkan *Single-Flow Paper 11* vs *Multi-Flow ML-Only* vs *Multi-Flow Hybrid (No CTI)* vs *Context-Aware Hybrid (Full)* pada MCC, MITRE *Attack-Only*, `NDCG@k` risiko, *SHAP Faithfulness*, dan biaya token. |
-| **Tahap 5 — Visualisasi & Draf Naskah** | `LLM/paper12.md` & `LLM/figure12/` | Lengkapi tabel hasil riil, buat grafik perbandingan MITRE *Attack-Only* dan kurva prioritas risiko di `LLM/paper12.md`. |
+| **Tahap 5 — Visualisasi & Draf Naskah** | `LLM/paper13.md` & `LLM/figure12/` | Lengkapi tabel hasil riil, buat grafik perbandingan MITRE *Attack-Only* dan kurva prioritas risiko di `LLM/paper13.md`. |
 | **Tahap 6 — Konversi LaTeX & Submit** | `LLM/paper12id.tex` / `paper12.tex` | Konversi ke templat LaTeX 1 kolom / target jurnal Scopus Q3/Q2 dan kompilasi via Overleaf. |

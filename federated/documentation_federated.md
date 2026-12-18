@@ -159,7 +159,7 @@ di far9 E5 turun dari 0,677 (ronde 60) ke 0,633 (ronde 100). Kerugian terhadap t
 
 ## Status naskah dan batasan
 
-- `paper6-federated.tex`: judul diganti menjadi "Cross-Dataset Federated Learning for Network Intrusion Detection: Performance, Normalization, and Heterogeneity Analysis" (alternatif 1 dari review); abstrak, kontribusi, bagian 4.5 (re-validasi), 4.6 (anggaran), diskusi, ancaman validitas, dan kesimpulan ditulis ulang. `paper6-federated.txt` (plain-text untuk Word) dan `paper6-federated.md` (versi Indonesia) dibuat dari `.tex`; sinkronkan ulang bila `.tex` berubah.
+- `paper6-federated.tex`: judul diganti menjadi "Cross-Dataset Federated Learning for Network Intrusion Detection: Performance, Normalization, and Heterogeneity Analysis" (alternatif 1 dari review); abstrak, kontribusi, bagian 4.5 (re-validasi), 4.6 (anggaran), diskusi, ancaman validitas, dan kesimpulan ditulis ulang. `paper6-federated.txt` (plain-text untuk Word) dan `paper7.md` (versi Indonesia) dibuat dari `.tex`; sinkronkan ulang bila `.tex` berubah.
 - **Eksperimen adversarial (R5, R6) belum diuji ulang dengan model setelan kuat**; naskah menyatakannya sebagai batasan.
 - **TODO sebelum submit:** pilih jurnal dan cek kuartilnya sendiri di Scimago/Scopus Sources; konversi ke templat jurnal; abstrak ~330 kata mungkin perlu dipangkas.
 - Belum dikerjakan: sumber data ketiga, pemeriksaan kebocoran (deduplikasi, split waktu), sapuan jumlah klien, personalisasi.

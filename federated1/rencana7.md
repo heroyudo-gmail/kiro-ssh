@@ -114,7 +114,7 @@ Target venue: **JOIV (*International Journal on Informatics Visualization*, Scop
 2. Jalankan `p7_01.ipynb` di AWS (maks 25 menit/run), tarik hasil dari S3, cek performa `WCA-FedAvg` & `FedPer-Cal`.
 3. Buat & jalankan `p7_02.ipynb` (RQ3) dan `p7_03.ipynb` (RQ4) dengan pengaman waktu yang sama.
 4. Ukur biaya cloud nyata di EC2 (`p7_04.ipynb` / RQ5).
-5. Isi seluruh `[TBD]` di `paper7.md`, sinkronkan ke `paper7id.tex` dan `paper7.tex` (termasuk 35+ referensi & figure di `figure/`).
+5. Isi seluruh `[TBD]` di `paper8.md`, sinkronkan ke `paper7id.tex` dan `paper7.tex` (termasuk 35+ referensi & figure di `figure/`).
 6. Verifikasi DOI & konversi ke template resmi JOIV (maks 12 halaman) untuk compile di Overleaf.
 
 ## 8. Risiko dan hal yang harus diputuskan

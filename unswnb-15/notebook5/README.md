@@ -42,7 +42,7 @@ Hasil lokal di ../out_p5/ berisi inputs.csv (SHA-256), split17.csv dan split18.c
 
 metrics.csv melaporkan risiko, AURC dan kesalahan pada enam kuota. high_confidence.csv dan overlap.csv memakai kuota 10%. calibration.csv berisi evaluasi probabilitas dan ambang MCC. conformal.csv memisahkan cakupan label dari cakupan otomatis. bootstrap.csv berisi selisih dalam proporsi, kalikan dengan 100 untuk poin persentase. cost.csv meliputi seluruh kuota dan rasio biaya. timing.csv menyimpan waktu dalam detik. runtime.csv memuat lingkungan dan puncak memori proses. Waktu berubah mengikuti beban CPU.
 
-Skrip pemeriksaan menguji kembali keputusan pada kuota 10% dan menghitung himpunan konformal secara independen melalui kuantil untuk seed 42. Skrip laporan menghasilkan tiga PNG di ../figure-p5/ dan tabel di hasil.md. Gambar 1 ditulis sebagai Mermaid di paper5.md.
+Skrip pemeriksaan menguji kembali keputusan pada kuota 10% dan menghitung himpunan konformal secara independen melalui kuantil untuk seed 42. Skrip laporan menghasilkan tiga PNG di ../figure-p5/ dan tabel di hasil.md. Gambar 1 ditulis sebagai Mermaid di paper6.md.
 
 ## Pengujian tambahan
 

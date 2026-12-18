@@ -1,7 +1,7 @@
 # Rencana Penelitian Paper 6 (`rencana6.md`)
 
 **Judul Kerja:** *Cross-Dataset Federated Learning for Network Intrusion Detection: Evaluating Global and Local Models across Heterogeneous Clients*  
-**Dokumen Terkait:** `paper6-federated.tex`, `paper6-federated.md`  
+**Dokumen Terkait:** `paper6-federated.tex`, `paper7.md`  
 **Target Publikasi:**
 * **Opsi Utama (Q2):** JOIV (*International Journal on Informatics Visualization*) — `https://joiv.org/index.php/joiv/index`
 * **Opsi Alternatif (Q3):** JOIN (*Jurnal Online Informatika*, maks. 10 halaman) — `https://join.if.uinsgd.ac.id/index.php/join`
@@ -81,7 +81,7 @@ Menghindari masalah eksekusi sebelumnya (8 jam tanpa hasil karena loop NumPy CPU
    * Eksekusi batch terukur ($\le 30$ menit per sesi) sesuai spesifikasi server (GPU/CPU).
    * Tarik semua CSV hasil dari S3 dan verifikasi angka serta uji statistik (koreksi Holm).
 
-4. **Tahap 4 — Visualisasi & Pembaruan Naskah (`paper6-federated.tex` & `paper6-federated.md`)**
+4. **Tahap 4 — Visualisasi & Pembaruan Naskah (`paper6-federated.tex` & `paper7.md`)**
    * Buat grafik analitik baru: kurva konvergensi per *round*, distribusi skor / *threshold calibration* klien lemah (UNSW & CIC2019), serta kurva *few-label*.
    * Perluas **Tabel 1 (SOTA)** menjadi 7–10 studi FL-NIDS yang diverifikasi *full-text* (hapus `n.v.`).
    * Perbarui Abstrak, Metodologi, Tabel Hasil, Diskusi, dan pangkas poin *Limitations* yang sudah ditutup.

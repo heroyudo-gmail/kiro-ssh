@@ -4,7 +4,7 @@ import sys,time,json,subprocess,hashlib
 import pandas as pd
 here=Path(__file__).resolve().parent
 folder=here/'out_l11_11'
-paper=here.parent/'paper11.md'
+paper=here.parent/'paper12.md'
 initial=paper.read_bytes()
 def table(df,valid,total):
     lines=[f'Dari {total} permintaan, {valid} respons memenuhi kontrak. Respons tidak valid menggunakan skor XGB. Angka FP, FN dan biaya merupakan rata-rata tiga pengulangan. Interval persentil 95% untuk selisih MCC memakai pembanding pada kolom acuan. Median waktu permintaan B7 mengikuti B6.','',

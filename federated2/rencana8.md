@@ -1,6 +1,6 @@
 # Rencana Paper 8: Federated Continual Learning for Adaptive Network Intrusion Detection under Evolving Traffic and Emerging Attacks
 
-Folder kerja: `federated2/`. Sumber fondasi diadopsi dari `federated1/paper7.md` dan `soa_fl.md`.
+Folder kerja: `federated2/`. Sumber fondasi diadopsi dari `federated1/paper8.md` dan `soa_fl.md`.
 
 ## 1. Posisi Paper 8 terhadap Paper 7
 | Aspek | Paper 7 (`federated1/`) | Paper 8 (`federated2/`) |
@@ -34,7 +34,7 @@ Folder kerja: `federated2/`. Sumber fondasi diadopsi dari `federated1/paper7.md`
 ## 5. Target Venue & Urutan Kerja
 - **Target:** Jurnal internasional bereputasi (Scopus Q2/Q1, maks 12 halaman).
 - **Urutan kerja:**
-  1. Verifikasi & tambahkan referensi *Federated Continual Learning* ke `paper8.md`.
+  1. Verifikasi & tambahkan referensi *Federated Continual Learning* ke `paper9.md`.
   2. Buat & uji kering `p8_01.ipynb` (`MOCK=1`), lalu jalankan di AWS SageMaker.
   3. Lanjut `p8_02.ipynb` dan `p8_03.ipynb`.
-  4. Isi seluruh `[TBD]` di `paper8.md`, buat visualisasi kurva *forgetting* & *plasticity*, lalu konversi ke `.tex`.
+  4. Isi seluruh `[TBD]` di `paper9.md`, buat visualisasi kurva *forgetting* & *plasticity*, lalu konversi ke `.tex`.

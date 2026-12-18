@@ -1,460 +1,366 @@
-# Penentuan Prioritas Insiden Jaringan Berdasarkan Korelasi Peringatan, Keandalan Sumber, dan Biaya Pemeriksaan
+# Keandalan Prediksi dan Konsistensi Penjelasan Model Deteksi Intrusi dalam Pembelajaran Federatif Berkelanjutan
 
-*Cost-Aware Network Incident Prioritization under Limited Review Capacity: Alert Correlation and Dynamic Source Reliability*
+*Trust and Explanation Consistency in Federated Continual Network Intrusion Detection under Distribution Shift*
 
-> **Status naskah** — Revisi material E20–E25. Bukti mencakup pemutaran ulang aliran, simulasi terkontrol, dan evaluasi temporal pada peringatan multisensor publik. Kepentingan aset diuji dalam simulasi.
+Politeknik Elektronika Negeri Surabaya (PENS), Surabaya, Indonesia
 
 ## Abstrak
 
-Pemeriksaan keamanan dibatasi oleh jumlah kejadian yang terlihat oleh detektor dan biaya membaca peringatan. Kami menguji kedua kendala itu pada CSE-CIC-IDS2018, CIC-DDoS2019, tujuh skenario simulasi dengan 30 pengulangan berpasangan, serta empat skenario uji AIT-ADS. Pada panel 700.000 aliran, peningkatan recall detektor dari 3,65% menjadi 68,35% tetap menghasilkan enam dari 17 episode tepat waktu untuk kebijakan skor per biaya. Pada simulasi dengan prevalensi sama dan diskriminasi detektor berbeda, penambahan faktor keandalan meningkatkan cakupan episode sebesar 0,54 poin persentase (interval 95% 0,28 hingga 0,82). Ketika kalibrasi berubah, faktor yang sama menurunkan cakupan sebesar 1,99 poin. Pembobotan aset meningkatkan cakupan dampak sebesar 3,10 poin dengan penurunan cakupan jumlah episode sebesar 3,48 poin pada skenario utama. Pada AIT-ADS, kebijakan berbobot keandalan menjangkau 24 dari 39 fase waktu dibandingkan 23 tanpa pembobotan. Kesesuaian waktu belum membuktikan keterkaitan kausal laporan dengan insiden. Hasil memperlihatkan bahwa manfaat keandalan sumber bergantung pada jenis perubahan, ketersediaan label, dan tujuan pemeriksaan.
+Perubahan penjelasan model deteksi intrusi dapat terjadi meskipun keputusan klasifikasinya tetap sama. Kami menguji apakah perubahan tersebut membantu memperkirakan kualitas prediksi model global pada fase berikutnya. Tiga dataset CIC mewakili tiga klien persisten dalam simulasi pembelajaran federatif berkelanjutan. Kami membandingkan atribusi Integrated Gradients pada panel tetap dengan kinerja pada trafik bergulir dalam lima skenario komposisi kelas, masing-masing selama 20 fase dengan lima inisialisasi. Pada 750 prakiraan berpasangan, penambahan atribusi pada pemantau berbasis riwayat kesalahan, perubahan skor, dan pergeseran fitur menghasilkan galat absolut rata-rata 0,008172 dibandingkan 0,008127 tanpa atribusi. Interval kepercayaan 95% untuk selisih galat mencakup nol (−0,00029 hingga 0,00029). Dengan kapasitas satu pemeriksaan per putaran, pemantau dengan atribusi menemukan 136 dari 347 pembaruan yang meningkatkan skor Brier, sedangkan pembandingnya menemukan 148. Pemantau berbasis riwayat dan perubahan skor menemukan 151 kasus. Tiga skenario tambahan menguji urutan hari, kemunculan lokal keluarga HOIC dan pergeseran ukuran paket. Secara keseluruhan, 40 rangkaian mencakup 800 fase pelatihan. Pada lima urutan awal, penambahan atribusi meningkatkan galat prakiraan tingkat serangan terlewat pada model global, personal, dan replay. Nilai diagnostik atribusi belum disertai manfaat prakiraan yang konsisten.
 
-**Kata kunci** — deteksi intrusi jaringan, korelasi peringatan, triase insiden, keandalan sumber, prioritas risiko.
+**Kata kunci** — deteksi intrusi jaringan, pembelajaran federatif berkelanjutan, konsistensi penjelasan, Integrated Gradients, skor Brier.
 
 ## 1. Pendahuluan
 
-Bayangkan seorang analis memiliki waktu untuk memeriksa dua laporan. Tiga peringatan pertama memiliki skor 0,99, 0,98, dan 0,97 serta berkaitan dengan aktivitas yang sama pada satu server. Peringatan keempat memiliki skor 0,87 dan menyangkut layanan penting pada aset lain. Jika antrean hanya diurutkan menurut skor, kedua kesempatan pemeriksaan dapat terserap oleh kejadian pertama. Jika tiga peringatan awal langsung digabungkan, analis berisiko melewatkan dua kejadian berbeda yang kebetulan berdekatan.
+Sebuah organisasi memperbarui detektor intrusinya dengan model global hasil pembelajaran bersama. Sebelum pembaruan, model memberi probabilitas serangan 0,92 pada suatu aliran. Sesudah pembaruan, probabilitasnya 0,91. Kedua versi menghasilkan peringatan yang sama. Namun, versi pertama terutama mempertimbangkan pola paket maju, sedangkan versi kedua lebih dipengaruhi lalu lintas balik. Apakah perubahan ini patut memicu pemeriksaan lebih lanjut?
 
-Contoh ilustratif ini menunjukkan bahwa ketepatan klasifikasi setiap aliran belum menjawab pertanyaan tentang penggunaan waktu analis. Penelitian ini membedakan **aliran**, **peringatan**, **kelompok kandidat**, dan **insiden acuan**. Detektor memberi skor pada aliran. Peringatan muncul ketika skor memenuhi ambang. Sistem korelasi membentuk kelompok kandidat dari informasi yang tersedia saat itu. Insiden acuan ditetapkan secara independen untuk menilai hasil.
+Contoh ilustratif tersebut memperlihatkan tiga hal yang perlu dibedakan. **Kesepakatan prediksi** menunjukkan apakah dua model memberikan keputusan yang sama. **Konsistensi penjelasan** menunjukkan seberapa mirip pola kontribusi fitur ketika kedua model menerima masukan yang sama. **Keandalan prediksi** dinilai dari kesesuaian skor dan keputusan dengan label aktual setelah label tersedia. Dua model dapat sepakat, memberi penjelasan serupa, dan sama-sama salah.
 
-Keandalan sumber menambah persoalan lain. Sebuah detektor dapat menghasilkan skor tinggi pada periode ketika kualitas probabilitasnya sedang menurun. Menurunkan prioritas semua laporan dari sumber tersebut berisiko mengabaikan ancaman yang hanya terlihat di satu lokasi. Karena itu, pengaruh keandalan perlu diuji terhadap metode yang memakai pengelompokan dan kepentingan aset yang sama.
+Persoalan ini penting ketika beberapa jaringan berbagi pembaruan model. Rata-rata kinerja seluruh klien dapat membaik sementara satu klien mengalami peningkatan serangan terlewat. Sebaliknya, penjelasan model personal dapat berbeda dari model global karena karakteristik jaringan lokal memang berbeda. Menyamakan setiap perbedaan dengan penurunan keandalan berpotensi menghasilkan terlalu banyak peringatan pemantauan.
 
-### 1.1 Pertanyaan penelitian
+Penelitian ini menempatkan **klien, versi model, dan fase evaluasi** sebagai satuan analisis. Pertanyaan utamanya adalah apakah perubahan penjelasan pada kasus acuan yang tetap memberi informasi tambahan tentang kualitas prediksi pada trafik berikutnya, setelah perubahan skor dan riwayat kesalahan diperhitungkan.
 
-| Kode | Pertanyaan | Perbandingan utama |
+### 1.1 Rumusan masalah
+
+| Kode | Pertanyaan penelitian | Bukti yang diperlukan |
 |---|---|---|
-| RQ1 | Apakah korelasi peringatan memperluas cakupan insiden pada kuota tetap? | Skor per peringatan versus skor maksimum per kelompok |
-| RQ2 | Apakah estimasi historis keandalan sumber memperbaiki urutan pemeriksaan setelah kepentingan aset diperhitungkan? | Kebijakan dengan dan tanpa keandalan pada kelompok identik |
-| RQ3 | Kapan penggabungan menyembunyikan kejadian berbeda atau menunda temuan penting? | Variasi jendela waktu, kelengkapan bukti, dan mutu sumber |
-| RQ4 | Apakah manfaatnya bertahan jika biaya membaca kelompok besar ikut dihitung? | Kuota jumlah tinjauan versus anggaran waktu |
+| RQ1 | Seberapa besar perbedaan penjelasan model lokal, global, dan personal pada aliran yang sama? | Perbandingan berpasangan per klien, termasuk saat keputusan model tetap sama |
+| RQ2 | Apakah perubahan atribusi mendahului penurunan kualitas prediksi pada fase berikutnya? | Prakiraan di luar fase pelatihan dibandingkan dengan pemantau berbasis skor dan riwayat kesalahan |
+| RQ3 | Apakah hubungan tersebut bertahan ketika distribusi trafik, jenis pembaruan, atau titik acuan atribusi berubah? | Kontrol tanpa pergeseran, perubahan bertahap dan mendadak, serta analisis sensitivitas |
+| RQ4 | Pada kapasitas pemeriksaan yang sama, apakah informasi atribusi membantu menemukan lebih banyak pembaruan yang merugikan klien? | Proporsi penurunan yang terjangkau, alarm pemantauan palsu, dan biaya komputasi |
 
 ### 1.2 Kontribusi penelitian
 
-1. Memisahkan episode acuan, episode dengan alarm, episode yang terjangkau sebelum tenggat, dan episode yang benar-benar dijangkau kebijakan.
-2. Mengukur hubungan antara mutu pengelompokan dan cakupan tepat waktu melalui simulasi dan uji tambahan berbasis fase pada log multisensor publik.
-3. Mengisolasi kontribusi riwayat galat dari prevalensi dan presisi serta mengukur kesalahan estimasi ketika label terlambat atau selektif.
-4. Menilai dua tujuan secara berpasangan, yaitu menjangkau lebih banyak episode dan menjangkau dampak yang lebih besar pada anggaran tetap.
-5. Menguji kontribusi intensitas, biaya, keandalan dan kepentingan aset melalui ablasi serta pembanding kontekstual yang dilatih pada simulasi terpisah.
+1. Memisahkan perubahan penjelasan akibat pergantian model dari perubahan akibat komposisi trafik melalui panel acuan tetap dan panel trafik bergulir.
+2. Menguji nilai tambahan atribusi terhadap pembanding yang sudah mengetahui perubahan probabilitas, ketidaksepakatan model, dan riwayat kinerja yang tersedia.
+3. Membedakan kemampuan menjelaskan penurunan yang telah terjadi dari kemampuan memperkirakan penurunan pada fase yang belum diamati.
+4. Menyusun ringkasan keandalan per sumber yang membedakan hasil terukur, prakiraan, dan batas waktu informasi.
 
 ## 2. Penelitian terkait dan posisi penelitian
 
-### 2.1 Korelasi peringatan
+### 2.1 Pembelajaran federatif dan personalisasi
 
-Penelitian korelasi mencakup integrasi beberapa tahap pemrosesan [1], penyusunan skenario dari bukti yang saling melengkapi [2], pencocokan probabilistik [3], serta pengelompokan untuk analisis akar penyebab [4]. Pengelolaan aliran peringatan berkecepatan tinggi [5] dan survei rancangan korelasi [6] menempatkan pengurangan volume sebagai salah satu tujuan. Korelasi kooperatif dan agregasi lintas detektor [7,8] juga memerlukan definisi entitas yang dapat dibandingkan. Pendekatan graf serangan [37] menambah konteks hubungan antarkejadian. Kami menilai konsekuensi yang berbeda, yaitu apakah kelompok yang lebih lengkap masih dapat dibaca sebelum tenggat.
+FedAvg menggabungkan pembaruan dari klien tanpa memusatkan seluruh contoh latih [1]. Ketika distribusi antarklien berbeda, model global perlu dinilai pada setiap klien. Penelitian personalisasi seperti Ditto [2] menunjukkan pentingnya mempertimbangkan kinerja individual dalam pembelajaran federatif. Dalam konteks deteksi intrusi, perbandingan lokal dan global juga perlu memperhitungkan prevalensi serangan serta konsekuensi kegagalan pada tiap jaringan.
 
-### 2.2 Beban analis dan prioritas pemeriksaan
+Dalam pembelajaran berkelanjutan, pembaruan pada fase baru dapat mengubah perilaku model terhadap trafik yang sebelumnya telah dikenali. Penelitian ini mengikuti beberapa versi model secara berurutan. Pengujian ulang pada aliran lama mengukur perubahan perilaku model, sedangkan pengujian pada aliran baru mengukur kualitas prediksi setelah pembaruan.
 
-Studi empiris operasi keamanan membedakan serangan, percobaan dan pemicu normal [9]. Survei prioritas [10], penelitian beban kerja analis [11,12], dan kajian otomasi pusat operasi keamanan [13,36,38] memberi dasar untuk memisahkan jumlah alarm dari pekerjaan yang diperlukan. Kami memperlakukan biaya baca sebagai parameter sensitivitas. Konversi ke menit kerja membutuhkan observasi manusia.
+### 2.2 Kalibrasi dan perubahan distribusi
 
-Metode pemeringkatan berbasis pembelajaran [14], AlertPro [15], NoDoze [16], dan DeepCASE [17] memanfaatkan bentuk konteks yang berbeda. Penelitian berbasis teori permainan mempertimbangkan pemilihan peringatan dan alokasi sumber daya audit [18,19]. Pendekatan yang menyertakan umpan balik analis [20] juga menunjukkan perlunya menyatakan kapan label dapat digunakan. Kami mempertahankan aturan yang dapat dihitung ulang agar perubahan cakupan dapat dikaitkan dengan perubahan input prioritas.
+Kalibrasi mengukur kesesuaian probabilitas dengan frekuensi kejadian aktual [3]. Kualitas estimasi ketidakpastian dapat berubah ketika distribusi data bergeser [4]. Dalam NIDS, model dapat memberikan keyakinan tinggi pada keputusan yang salah atau pada masukan yang berbeda dari data latih [5]. Evaluasi lintas dataset juga menunjukkan pentingnya membatasi klaim generalisasi pada kondisi yang benar-benar diuji [6].
 
-### 2.3 Mutu sumber, risiko, dan perubahan distribusi
+Kami akan memisahkan tiga keluaran. Brier score mengukur kualitas probabilitas secara keseluruhan. Diagram reliabilitas dan *expected calibration error* (ECE) memeriksa kalibrasi. Proporsi serangan terlewat dan alarm palsu mengukur konsekuensi pada ambang keputusan tertentu. Perubahan salah satu ukuran tidak otomatis menyiratkan perubahan searah pada ukuran lain.
 
-Kepercayaan dalam deteksi kolaboratif [21,22] dapat mencakup perilaku peserta. Di sini keandalan dibatasi pada galat probabilitas historis [23,24]. Perbedaan kalibrasi [25], perubahan distribusi [26] dan ketidakseimbangan kelas [27] memotivasi perbandingan dengan presisi dan prevalensi. Informasi tentang aset diperlakukan sebagai masukan yang dapat kedaluwarsa, sejalan dengan pemisahan risiko, respons insiden dan pengukuran kinerja [28–30]. Seleksi berbatas anggaran berkaitan dengan persoalan knapsack [31], tetapi kebijakan daring yang diuji tidak menyelesaikan optimasi seluruh horizon. Keterbatasan generalisasi NIDS dan mutu korpus [32,33] mendasari pemisahan hasil rekaman publik [34,35] dari simulasi.
+### 2.3 Konsistensi penjelasan
 
-### 2.4 Perbandingan pendekatan
+*Integrated Gradients* (IG) mengatribusikan perubahan keluaran jaringan saraf terhadap perbedaan antara masukan dan titik acuan [7]. Pemilihan titik acuan memengaruhi interpretasi kontribusi sehingga perbandingan antarversi memerlukan acuan yang konsisten.
 
-| Studi | Fokus dan bukti | Pertanyaan pembeda dalam evaluasi ini |
+Mougan dkk. [8] mengkaji perubahan distribusi penjelasan antara data asal dan data baru. Dalam pembelajaran federatif, Wasif dkk. [9] mengembangkan xFedAlign untuk mengoordinasikan atribusi lokal dan global. Kedua arah penelitian ini memotivasi pengujian yang lebih spesifik pada detektor intrusi. Ketika pola kontribusi berubah, apakah informasi tersebut membantu memilih versi model yang perlu diperiksa sebelum label trafik berikutnya tersedia?
+
+### 2.4 Kesenjangan penelitian
+
+| Fokus literatur | Aspek yang menjadi dasar | Pengujian dalam penelitian ini |
 |---|---|---|
-| Valeur dkk. [1] dan korelasi kooperatif [7] | Penghubungan dan agregasi alarm | Apakah peningkatan F1 pasangan juga memperbaiki cakupan tepat waktu? |
-| Pengukuran SOC [9] dan studi analis [12] | Komposisi antrean dan penilaian analis | Bagaimana biaya per laporan mengubah urutan yang paling bermanfaat? |
-| NoDoze [16] dan DeepCASE [17] | Asal bukti dan konteks urutan kejadian | Seberapa jauh aturan sederhana bekerja bila anggaran terbatas? |
-| Prioritas berbasis teori permainan [18,19] | Alokasi pemeriksaan | Apa konsekuensi mengutamakan skor per biaya, usia atau kandidat yang masih muat? |
-| Kepercayaan kolaboratif [21,22] | Mutu informasi dari peserta | Apakah galat sumber memberi informasi tambahan setelah prevalensi dan presisi dibandingkan? |
+| Agregasi dan personalisasi [1,2] | Perbedaan model lokal, global dan personal | Apakah perbedaan atribusi tetap terlihat ketika kelas prediksi sama? |
+| Ketidakpastian dan kalibrasi [3–5] | Skor model dapat kehilangan keandalan | Apakah atribusi menambah informasi setelah skor dan kesalahan terdahulu tersedia? |
+| Evaluasi lintas dataset [6] | Kualitas prediksi bergantung pada lingkungan tujuan | Apakah manfaat pemantauan tersebar di seluruh klien atau terkonsentrasi pada satu sumber? |
+| Pergeseran penjelasan [8] | Distribusi penjelasan dapat berubah | Apakah pergeseran tetap terukur pada aliran yang identik dan mendahului penurunan berikutnya? |
+| Penyelarasan atribusi federatif [9] | Hubungan penjelasan lokal dan global | Apakah ketidakkonsistenan berguna sebagai indikator pemantauan tanpa memaksa penjelasan menjadi seragam? |
 
-Tabel ini menunjukkan posisi pertanyaan penelitian. Studi tersebut tidak dijalankan ulang sebagai pembanding algoritmik. Kontribusi yang diuji bersifat empiris dan tidak mencakup klaim bahwa rumus prioritas tertentu merupakan solusi pertama atau optimal.
+Fokus pengujian terletak pada perbandingan nilai prakiraan sinyal atribusi dalam urutan pembaruan federatif. Manfaatnya harus terlihat pada fase yang belum digunakan untuk membentuk pemantau. Korelasi pada fase yang sama hanya mendukung diagnosis retrospektif.
 
-### 2.5 Dimensi evaluasi pada sumber primer
+### 2.5 Posisi terhadap studi terdahulu
 
-| Studi | Unit dan informasi prioritas | Hubungan dengan sumber atau kendala | Pengujian yang ditambahkan di sini |
-|---|---|---|---|
-| NoDoze [16] | Kejadian pada graf dependensi dan frekuensi historis | Propagasi skor anomali dan agregasi subgraf untuk triase | Satu kredit per episode, perbandingan volume dan biaya tambahan tiap anggota |
-| Prioritas berbasis teori permainan [18] | Pemilihan jenis peringatan untuk investigasi | Keterbatasan anggaran dan potensi penyalahgunaan | Antrean dinamis, dua tujuan cakupan, batas retrospektif dan pemeriksaan berbatas anggaran |
-| Kepercayaan kolaboratif [21] | Kepercayaan terhadap detektor sejawat | Model Dirichlet dari pengalaman antarpeserta dalam simulasi | Pemisahan prevalensi dan diskriminasi, pembanding presisi historis, label tertunda serta kedaluwarsa |
-| Studi ini | Kandidat kelompok dan episode proksi pada dua dataset | Simulasi multisumber dan uji waktu pada AIT-ADS | Ablasi biaya serta bobot dampak dan pembanding kontekstual terlatih. Belum ada validasi multisensor independen |
+Dalam pembelajaran federatif berkelanjutan, transfer parameter antarklien [14], distilasi pengetahuan [15], serta replay berbasis contoh dan generatif [16,17] menawarkan cara berbeda untuk mempertahankan pengetahuan. Survei [18] membahas perubahan distribusi pada sistem terdistribusi. Personalisasi dan optimasi pada klien heterogen [19,20] juga dapat mengubah hubungan antara model lokal dan global. Karena itu, kami menguji pemantau yang sama setelah tiga jenis pembaruan. M4 merupakan kontrol replay sederhana. Hasilnya tidak dapat dianggap sebagai evaluasi langsung algoritma [14–17].
 
-Perbandingan menggunakan fokus yang dapat diidentifikasi dari publikasi tersebut. Dimensi yang tidak disebutkan dalam tabel tidak otomatis dianggap tidak diteliti oleh penulis asal.
+Kajian XAI federatif [21,32] menempatkan cara menghasilkan dan mengevaluasi penjelasan sebagai dua persoalan yang berkaitan. Studi SAGE federatif [22] sangat dekat dengan pertanyaan penelitian ini karena menganalisis distribusi atribusi per klien untuk mendeteksi pergeseran. Penelitian mengenai penalaran kausal pada deteksi intrusi IoT [23] dan Federated SHAP [33] memberi konteks lain mengenai jenis penjelasan yang dibutuhkan. Berbeda dengan tujuan interpretasi satu prediksi [26], kegunaan suatu penjelasan sebagai sinyal pemantauan harus dinilai pada hasil yang belum tersedia. Uji kewajaran dan sensitivitas [24,25] memotivasi penggunaan model beku, acuan alternatif, dan kontrol dengan jumlah prediktor yang sama.
 
-## 3. Data dan kelayakan eksperimen
-
-### 3.1 Kontrak data
-
-| Tabel | Kolom minimum | Penggunaan |
+| Studi | Informasi yang dianalisis | Perbandingan yang kami lakukan |
 |---|---|---|
-| Peringatan | alert_id, event_time, available_at, source_id, model_version, asset_id, peer_id, service, score | Membentuk antrean sesuai waktu kedatangan |
-| Mutu sumber | source_id, model_version, issued_at, valid_until, latest_label, expected_brier | Mengambil prakiraan yang berlaku pada waktu keputusan |
-| Aset | asset_id, criticality, effective_from | Menentukan kepentingan aset sebelum evaluasi |
-| Acuan evaluasi | incident_id, alert_id atau flow_id, onset, severity, label_available_at | Mengukur temuan dan keterlambatan setelah keputusan dibekukan |
+| Explanation Shift [8] | Pergeseran distribusi penjelasan | Aliran tetap saat versi model berganti |
+| Penyelarasan global–lokal [9] | Hubungan atribusi antarmodel | Mengukur ketidaksepakatan tanpa mengubah tujuan pelatihan |
+| SAGE federatif [22] | Pergeseran distribusi atribusi fitur per klien | Menilai galat prakiraan satu fase ke depan setelah perubahan skor diperhitungkan |
+| Failing Loudly [27] | Deteksi perubahan distribusi masukan | Memisahkan pergeseran masukan dari penurunan kualitas model |
+| Estimasi kinerja dari skor dan kesepakatan [28,29] | Informasi prediktif tanpa label target | Menguji tambahan informasi IG di atas skor dan riwayat label tertunda |
+| Penelitian ini | Pembaruan berkelanjutan, atribusi berpasangan dan label tertunda | Menghubungkan prakiraan dengan pemilihan satu atau dua klien pada anggaran tetap |
 
-Identitas aset dan pihak yang berkomunikasi dapat dipseudonimkan secara konsisten. ID klien federatif, ID sensor, dan ID aset harus dibedakan. Dua sensor hanya boleh dianggap mengamati insiden yang sama bila pemetaan entitas dan waktu mendukung hubungan tersebut.
+Tabel ini membandingkan fokus studi, tanpa mengklaim prioritas historis. Literatur evaluasi deteksi intrusi [30,31] juga mengingatkan bahwa keterwakilan trafik dan mutu dataset membatasi interpretasi hasil. Kami memisahkan evaluasi berdasarkan hari dari simulasi prevalensi untuk memperjelas batas tersebut.
 
-### 3.2 Audit awal dan batas pemakaian data
+## 3. Metodologi
 
-Berkas lokal `out_p9/source_records.csv` memuat skenario, seed, klien, fase, prakiraan B0–B5, batas label terakhir, dan masa berlaku. Setiap baris merangkum kualitas prediksi pada panel. Berkas tersebut tidak memuat identitas insiden, aset, atau waktu kedatangan peringatan individual. Prakiraan Brier tidak dapat ditafsirkan sebagai probabilitas bahwa suatu peringatan benar.
+### 3.1 Audit awal data
 
-Dari sepuluh CSV harian CSE-CIC-IDS2018 lokal, hanya berkas 20 Februari yang memiliki alamat asal dan tujuan. Identitas ini diubah menjadi hash lokal. Semua aliran serangan pada hari tersebut memiliki satu label keluarga, satu alamat tujuan dan sepuluh alamat asal. Alamat asal tidak membuktikan identitas pelaku atau sensor. Karena tidak tersedia inventaris aset dan mutu beberapa sensor, P4–P6 diuji hanya dalam simulasi. Kami tidak memetakan nomor fase dari berkas prakiraan terdahulu ke waktu rekaman ini.
+Kami memeriksa delapan berkas NPZ lokal. Setiap berkas berisi matriks fitur X, label biner y, dan daftar nama fitur feats. Ketiga dataset CIC [10–12] memiliki 76 nama fitur dalam urutan yang sama. Panel UNSW-NB15 [13] memiliki sembilan fitur. Tabel berikut merupakan inventaris sebelum penetapan partisi eksperimen.
 
-### 3.3 Pembentukan skor dan acuan retrospektif
+| Dataset | Fitur | Baris latih | Serangan latih | Baris uji | Serangan uji |
+|---|---:|---:|---:|---:|---:|
+| CIC-IDS2017 | 76 | 100.000 | 19.261 | 239.997 | 46.226 |
+| CSE-CIC-IDS2018 | 76 | 100.000 | 23.829 | 299.997 | 71.487 |
+| CIC-DDoS2019 | 76 | 100.000 | 92.479 | 210.000 | 179.649 |
+| UNSW-NB15 | 9 | 82.332 | 45.332 | 175.341 | 119.341 |
 
-Kami melatih HistGradientBoostingClassifier dengan 80 iterasi maksimum, 15 daun maksimum dan seed 42 pada sampel acak masing-masing 80.000 aliran tanggal 14 dan 15 Februari. Sebanyak 33.340 contoh latih berlabel serangan. Delapan masukan meliputi protokol, durasi, jumlah paket, total byte dan panjang paket maksimum pada kedua arah. Waktu, alamat, port dan label dikeluarkan dari prediktor. Tanggal 16 Februari dipakai untuk memilih ambang terendah pada kisi 0,50 hingga 0,999 dengan proporsi alarm palsu maksimal 0,2% di antara aliran normal. Ambang terpilih 0,70 menghasilkan FPR 0,0237% dan recall 21,16% pada validasi. Ambang yang sama dipakai sepanjang pengujian.
+**Audit irisan fitur.** Kami menghitung hash setiap baris menggunakan 76 fitur dalam urutan tersimpan, tanpa label dan indeks baris. Hitungan dilakukan dalam masing-masing dataset. Baris uji yang memiliki padanan latih mencakup kemunculan berulang. Kolom terakhir menghitung vektor unik sesudah mengeluarkan padanan latih.
 
-Waktu pada berkas uji tidak memuat penanda pagi dan sore. Kami menambahkan 12 jam pada pembacaan jam sebelum pukul 08.00 sebagai asumsi rekonstruksi waktu. Waktu tersedia dihitung dari waktu mulai ditambah durasi aliran nonnegatif yang dibulatkan ke atas dalam detik. Latensi pengiriman dan inferensi tidak dimodelkan. Semua rekaman dipertahankan tanpa deduplikasi sehingga pengulangan dapat mencerminkan karakteristik pengumpulan data.
+| Dataset | Vektor latih unik | Vektor uji unik | Baris uji dengan padanan latih | Vektor uji unik tanpa padanan latih |
+|---|---:|---:|---:|---:|
+| CIC-IDS2017 | 86.877 | 204.066 | 36.216 | 199.382 |
+| CSE-CIC-IDS2018 | 87.063 | 247.682 | 49.343 | 237.629 |
+| CIC-DDoS2019 | 35.970 | 59.676 | 112.549 | 56.829 |
 
-Untuk evaluasi saja, kami mengurutkan aliran berlabel serangan per alamat asal dan memulai episode baru setelah jeda lebih dari 30 menit antara dua waktu mulai. Definisi ini terpisah dari jendela korelasi tetapi memakai sebagian identitas yang sama. Dua puluh episode tersebut merupakan proksi aktivitas dalam satu keluarga serangan. Kami juga menguji definisi alternatif per alamat asal dan blok sepuluh menit. Tidak ada label keparahan independen pada rekaman ini.
+Irisan vektor mengindikasikan potensi optimisme evaluasi. Kesamaan fitur tidak membuktikan bahwa dua baris berasal dari sesi jaringan yang sama. Kami mengeluarkan vektor lintas klien dan konflik label pada setiap partisi, menyisakan satu salinan tiap vektor, serta mengecualikan dari pengujian semua vektor yang muncul di berkas latih awal. UNSW-NB15 dikeluarkan karena skema fiturnya berbeda.
 
-## 4. Metodologi
+| Klien | Latih tersaring | Serangan latih | Uji tersaring | Serangan uji |
+|---|---:|---:|---:|---:|
+| K1 · CIC-IDS2017 | 86.788 | 11.571 | 199.153 | 27.208 |
+| K2 · CSE-CIC-IDS2018 | 86.784 | 16.756 | 236.947 | 40.498 |
+| K3 · CIC-DDoS2019 | 35.968 | 28.896 | 56.827 | 30.167 |
 
-### 4.1 Pemutaran ulang
+### 3.2 Klien dan urutan simulasi
 
-Antrean dimulai pukul 08.00 dan dievaluasi pada akhir setiap putaran lima menit hingga putaran kedatangan terakhir. Hanya bukti yang sudah tersedia yang boleh dipilih. Kandidat yang belum selesai tetap menunggu. Ketika pemeriksaan dimulai, anggota kelompok dibekukan dan peringatan berikutnya dapat membentuk kandidat baru. Tidak ada pengosongan paksa antrean pada akhir evaluasi.
+Setiap klien mempertahankan identitas dataset sepanjang simulasi. Kami membagi data latih secara berstrata dengan seed 42 menjadi 70% untuk pelatihan, 15% cadangan kalibrasi dan 15% sumber panel acuan. Cadangan kalibrasi tidak digunakan. Ambang klasifikasi tetap 0,5. Dari setiap sumber acuan kami memilih 256 aliran yang sama sepanjang eksperimen.
 
-### 4.2 Korelasi dan pemeringkatan
+Setiap fase memuat 1.000 aliran latih dan 1.000 aliran uji per klien. Pengambilan dilakukan tanpa pengembalian di dalam satu urutan. Panel dapat digunakan kembali lintas urutan dan tetap sama antarulangan pelatihan. Proporsi dasar serangan K1, K2 dan K3 masing-masing 15%, 25% dan 78%.
 
-Pada rekaman uji, kunci pengelompokan terdiri atas alamat tujuan, alamat asal, port tujuan dan protokol. Jendela dihitung sejak kedatangan pertama dan tidak diperpanjang oleh laporan berikutnya. Jendela utama lima menit dibandingkan dengan satu dan 15 menit. Peringatan dengan skor tertinggi menjadi bukti utama. Jika skor sama, urutan kedatangan lalu urutan input menentukan prioritas.
-
-### 4.3 Pemeringkatan yang dapat ditelusuri
-
-Untuk kelompok g, gunakan skor tertinggi p(g), bobot kepentingan aset a(g), dan estimasi Brier historis e(s,t) dari sumber peringatan utama. Rancangan awal menggunakan bobot aset 1, 2, dan 3 untuk tingkat biasa, penting, dan kritis. Bobot tersebut adalah parameter skenario yang perlu diuji sensitivitasnya.
-
-**Skor prioritas usulan**
-
-$$
-R(g,t)=a(g)\,p(g)\,[1-\lambda e(s,t)].
-$$
-
-Dalam simulasi, λ utama ditetapkan sebesar 1. Nilai 0, 0,25 dan 0,50 dipakai untuk sensitivitas. Nilai nol menghilangkan pengaruh mutu sumber. Skor R adalah indeks pengurutan. Skor ini tidak dikalibrasi sebagai probabilitas kejadian atau kerugian moneter.
-
-### 4.4 Pembanding dan ablasi
-
-| Kode | Unit tinjauan | Urutan prioritas |
-|---|---|---|
-| P0 | Peringatan | Waktu kedatangan |
-| P1 | Peringatan | Skor detektor |
-| P2 | Kelompok | Waktu kedatangan pertama |
-| P3 | Kelompok | Skor maksimum |
-| P4 | Kelompok | Skor maksimum × kepentingan aset |
-| P5 | Kelompok | Skor maksimum × kepentingan aset × faktor keandalan |
-| P6 | Kelompok | Sama dengan P5, dengan nilai keandalan diacak antarsumber yang tersedia pada putaran yang sama |
-
-P3 terhadap P1 mengukur pengaruh pengelompokan. P4 terhadap P3 mengukur pengaruh kepentingan aset. P5 terhadap P4 adalah perbandingan utama untuk nilai tambahan keandalan. P6 memeriksa apakah manfaat bergantung pada kesesuaian sumber. Jika hanya satu sumber tersedia, kontrol P6 tidak informatif dan harus ditandai.
-
-### 4.5 Simulasi multisumber
-
-Untuk memisahkan pengaruh keandalan dari korelasi, kami menghasilkan 30 aliran simulasi independen (seed 0–29), masing-masing 100 putaran dengan tiga sumber dan lima kejadian dasar per sumber per putaran. Proporsi kejadian positif yang diharapkan adalah 85%, 50% dan 15%. Sumber pertama dan ketiga bertukar proporsi setelah 50 putaran. Kontrol homogen menggunakan 50% pada semua sumber. Perbedaan mutu di sini timbul dari perbedaan prevalensi dengan mekanisme pembentukan skor yang sama.
-
-Setiap kejadian menghasilkan satu laporan ditambah jumlah acak Poisson dengan rerata empat. Skor dasar diambil dari Beta(5,2) untuk kejadian positif dan Beta(4,2) untuk kejadian negatif, ditambah galat normal bersimpangan baku 0,05 per laporan, dibatasi pada [0,1], lalu dipetakan secara linear ke rentang 0,5 hingga 1. Tingkat aset 1–3 diambil seragam. Status penting dipilih secara independen dengan peluang 40% untuk mencegah keuntungan otomatis bagi kebijakan berbobot aset.
-
-Kandidat simulasi menggunakan kombinasi sumber, tingkat aset, satu dari empat identitas pihak lawan dan satu dari dua layanan. Pengelompokan dimulai ulang setiap putaran agar seluruh pemeringkat menerima kelompok yang identik. Beberapa kejadian dapat berbagi kunci. Keandalan menggunakan rerata Brier per putaran dari maksimal sepuluh putaran terakhir dengan label tersedia sampai t−2. Dua putaran pertama memakai nilai awal 0,25. P6 mengacak ketiga nilai tersebut pada putaran yang sama. Ini adalah pemantau riwayat sederhana yang dihitung ulang untuk setiap simulasi.
-
-### 4.6 Anggaran dan analisis
-
-Saat c=0, K membatasi jumlah kandidat yang dapat diperiksa. Saat c positif, K adalah anggaran unit biaya dan jumlah kandidat selesai dapat lebih kecil. Simulasi awal membandingkan K=5 dengan 1, 2 dan 10. Tenggat utama adalah 15 menit sejak awal episode sampai akhir putaran penyelesaian pemeriksaan. Kuota, tenggat dan jendela ini merupakan pilihan desain eksploratif. Biaya kandidat beranggota n adalah 1 + c(n−1) unit, dengan c sebesar 0, 0,1, 0,5 atau 1. Pekerjaan tersisa menggunakan anggaran putaran berikutnya terlebih dahulu. Satuan biaya tidak berasal dari pengamatan waktu kerja analis.
-
-Satu pemeriksaan hanya memberi kredit kepada episode dari bukti utama. Cakupan menghitung episode unik yang ditemukan tepat waktu dibagi seluruh episode acuan, termasuk yang tidak menghasilkan peringatan. Pada simulasi, ukuran utama dibatasi pada episode penting. Kelompok campuran memuat lebih dari satu episode positif. Presisi dan recall pasangan dihitung pada pasangan laporan positif yang memiliki anotasi kejadian sintetis.
-
-Untuk simulasi kami menghitung rerata selisih berpasangan dan interval persentil 95% dari 10.000 pengambilan ulang seed utuh. Pengambilan ulang ini mempertahankan urutan dan ketergantungan dalam satu simulasi. Untuk rekaman satu hari, kami melaporkan jumlah deskriptif tanpa memperlakukan episode sebagai pengulangan independen. Pemeriksaan dengan memotong riwayat setelah 50 putaran menghasilkan jejak keputusan awal yang identik untuk P3–P6 pada seluruh seed.
-
-### 4.7 Pemisahan prevalensi dan kemampuan detektor
-
-Simulasi awal pada Bagian 4.5 dipertahankan sebagai diagnosis awal. Perluasan menggunakan generator berbeda agar setiap sumber dapat mengamati kejadian yang sama dan label tersedia juga untuk observasi yang tidak memicu alarm. Seluruh hasil baru menggunakan 30 seed berpasangan, masing-masing 60 putaran dengan 24 kejadian dasar per putaran. Setiap kejadian mempunyai satu sumber utama acak dan peluang 45% untuk diamati juga oleh sumber berikutnya secara siklis. ID kejadian dipakai hanya untuk evaluasi. Enam aset virtual memiliki identitas bersama pada tiga sumber.
-
-Peluang label positif ditentukan oleh sumber utama. Prevalensi homogen adalah 0,5 dan vektor heterogen adalah (0,8, 0,5, 0,2). Pengamatan bersama menyebabkan prevalensi efektif pengamat sekunder bercampur. Untuk label y, logit sensor adalah d[Z + (y − 0,5)d] + b, dengan Z normal baku independen per pengamatan. Parameter d mengatur pemisahan kelas. Nilai homogen adalah 1,5 dan vektor heterogen adalah (2,8, 1,5, 0,35). Probabilitas diperoleh melalui sigmoid. Pergeseran b mengubah kalibrasi serta jumlah alarm pada ambang tetap, tanpa mengubah urutan skor dalam satu sensor pada periode yang sama.
-
-| Kode | Prevalensi sumber utama | Diskriminasi dan perubahan |
-|---|---|---|
-| S0 | Sama | Sama |
-| S1 | Berbeda | Sama |
-| S2 | Sama | Berbeda |
-| S3 | Berbeda | Berbeda |
-| S4 | Sama | Sama, bias logit berubah dari nol menjadi (3, 0, −3) setelah putaran 30 |
-| S5 | Berbeda, urutan dibalik setelah putaran 30 | Sama |
-| S6 | Seperti S5 | Berbeda, urutan juga dibalik setelah putaran 30 |
-
-Observasi dengan probabilitas minimal 0,5 menghasilkan 1 + Poisson(2) laporan, dibatasi 12. Setiap laporan diberi gangguan normal bersimpangan baku 0,035 dengan skor dibatasi antara 0,5 dan 1. Untuk seluruh laporan dari satu pengamatan, label, sumber dan entitas tetap sama. Atribut layanan dapat bergeser satu kategori dengan peluang 12% per pengamatan.
-
-Riwayat diukur satu kali per pengamatan sebelum penggandaan laporan. Semua pemantau memakai maksimal sepuluh putaran hingga t−2. Jika N observasi memiliki Y label positif, A alarm dan T alarm benar, estimasi prevalensi adalah (Y+1)/(N+2), presisi (T+1)/(A+2), dan Brier (jumlah galat kuadrat + 0,5)/(N+2). Nilai awal masing-masing 0,5, 0,5 dan 0,25. P14 dan P15 mengalikan P4 masing-masing dengan prevalensi dan presisi. P16 dan P17 mengalikan kedua pembanding tersebut dengan faktor 1−Brier. P6 tetap mengacak identitas sumber untuk menguji manfaat pemetaan yang benar.
-
-### 4.8 Korelasi lintas sumber dan metadata aset
-
-Kelompok baru dibentuk pada setiap putaran dan dibekukan sebelum antrean diproses agar seluruh kebijakan pada konfigurasi yang sama menerima kandidat identik. C0 mempertahankan laporan individual. C1 mencocokkan sumber, aset, pihak lawan dan layanan secara persis. C2 mengelompokkan laporan per sumber per menit. C3 mewajibkan kecocokan sumber, aset dan pihak lawan serta toleransi 30 detik dari laporan pertama, dengan mengizinkan perbedaan layanan. C5 mencocokkan aset, pihak lawan dan layanan lintas sumber. Tidak ada evaluasi graf C4. Semua kandidat menggunakan sumber laporan dengan skor maksimum untuk mengambil riwayat mutu.
-
-Presisi dan recall pasangan dihitung hanya pada laporan positif. Tingkat salah gabung adalah bagian kelompok yang memuat lebih dari satu kejadian positif. Fragmentasi adalah bagian kejadian positif yang menghasilkan alarm dan tersebar pada lebih dari satu kelompok. Cakupan mencakup pula kejadian yang tidak pernah terlihat.
-
-Pada A0, peluang dampak berat tetap 40% untuk semua kelas aset. Pada A1, peluangnya 10%, 40% dan 70% menurut kelas sebenarnya. A2 menggunakan dampak yang sama dengan A1 tetapi peringkat aset yang terlihat dibalik. Dampak diberi bobot 3 untuk kejadian berat dan 1 untuk lainnya. Recall aset kritis menggunakan kelas sebenarnya. A2 adalah uji ekstrem salah klasifikasi metadata.
-
-### 4.9 Kebijakan biaya, umur dan anggaran
-
-Dengan skor maksimum p, ukuran n, bobot aset a, galat sumber e dan biaya C = 1 + c(n−1), kebijakan berikut melengkapi pembanding sebelumnya.
-
-| ID | Skor atau aturan |
+| Urutan | Proporsi serangan selama 20 fase |
 |---|---|
-| P7 | p log₂(1+n) |
-| P8 | p/C |
-| P9 | p log₂(1+n)/C |
-| P10 | a p (1−e) log₂(1+n)/C |
-| P11 | P10 ditambah 0,1 per putaran menunggu |
-| P12 | Pilih skor P10 terbesar yang masih muat dalam sisa anggaran tanpa mencicil pekerjaan |
-| P13 | Batas retrospektif dengan satu unit per episode positif yang muncul sebagai bukti utama, satu kredit per episode dan tenggat terdekat lebih dahulu |
+| S0 | Proporsi dasar tetap pada semua klien |
+| S1 | Semua klien berubah linier dari 10 poin persentase di bawah hingga 10 poin di atas proporsi dasar |
+| S2K1, S2K2, S2K3 | Hanya klien yang disebut berubah. Proporsinya 10 poin di atas dasar pada fase 6–13 dan 10 poin di bawah dasar pada fase lainnya |
 
-P13 mengabaikan laporan palsu dan biaya tambahan sehingga hanya membatasi cakupan pada himpunan kandidat tersebut. P12 dapat melewatkan kandidat yang lebih mahal daripada kapasitas satu putaran. P10 dan P12 adalah heuristik. Seluruh kebijakan lain dapat melanjutkan pemeriksaan ke putaran berikutnya.
+Urutan ini menguji perubahan prevalensi secara terkendali. Fase simulasi tidak mewakili tanggal pengamatan atau kemunculan keluarga serangan baru.
 
-Kontras utama perluasan menggunakan S2, A1, C5, K=5 dan c=0,1. Kami melaporkan cakupan semua episode tepat waktu, cakupan berbobot dampak, jumlah tinjauan selesai, proporsi penyelesaian yang menghasilkan temuan unik tepat waktu, keterlambatan, proporsi duplikasi, sisa antrean dan biaya per temuan tepat waktu. Karena jumlah pekerjaan selesai dapat berbeda dari K, proporsi temuan per penyelesaian tidak setara dengan Precision@K. Precision@5 pada lampiran menghitung episode positif unik dalam lima posisi teratas kandidat baru dibagi lima untuk setiap putaran tidak kosong. NDCG@5 diagnostik membandingkan lima skor teratas kandidat baru setiap putaran dengan urutan ideal menurut bobot dampak, memberi kredit sekali per kejadian dan melewatkan putaran tanpa keuntungan ideal. Metrik ini tidak mencakup antrean lama. Interval persentil memakai 10.000 bootstrap seed berpasangan tanpa koreksi perbandingan berganda.
+### 3.3 Pembaruan model
 
-### 4.10 Protokol transfer P7
+Kami menerapkan transformasi logaritmik bertanda log(1 + |x|) dikalikan tanda x. Standardisasi menggunakan rerata dan simpangan baku gabungan 3.000 contoh latih fase pertama, kemudian nilai dibatasi pada [−8, 8]. Statistik awal dihitung terpusat dalam simulasi. Jaringan saraf memiliki 76 masukan, dua lapisan ReLU berukuran 128 dan 64, serta keluaran sigmoid. Setiap epoch lokal menggunakan Adam dengan laju belajar 0,001 dan ukuran batch 256. Status Adam diatur ulang setiap epoch.
 
-Sebelum menghitung hasil transfer, kami menyimpan [protokol evaluasi](notebook10/protocol.md). Tujuh berkas CIC-DDoS2019 [34] dalam direktori 03-11 masing-masing menyumbang 100.000 baris melalui sampling acak tanpa pengembalian. Panel disatukan berdasarkan jam rekaman. Delapan fitur diselaraskan menurut makna kolom. Bobot detektor, ambang 0,70, formula P7, tambahan biaya, dan tenggat tidak disetel ulang pada panel ini. Episode menggunakan alamat asal, tujuan, keluarga dan jeda lebih dari 30 menit. Berkas berbeda tidak diperlakukan sebagai sensor berbeda. Bobot aset dan faktor keandalan dinetralkan. Jendela diselaraskan dengan putaran untuk semua kebijakan, berbeda dari jendela bergulir pada analisis awal. Pengujian ini mengukur transfer formula dan detektor secara bersama.
+| Model | Aturan pelatihan |
+|---|---|
+| M0 | Model global M2 fase pertama yang dibekukan |
+| M1 | Model lokal berkelanjutan dengan lima epoch per fase |
+| M2 | FedAvg [1] dengan lima putaran per fase, satu epoch lokal per putaran dan bobot sama untuk ketiga klien |
+| M3 | Salinan M2 terkini dengan tambahan satu epoch lokal per klien |
+| M4 | Pelatihan federatif dengan memori lokal hingga 500 contoh historis yang dipilih melalui reservoir sampling |
 
-### 4.11 Pengembangan detektor target dan dekomposisi triase
+M3 dan M4 memerlukan pekerjaan tambahan. Perbandingan ini tidak menyamakan biaya komputasi. Lima seed pelatihan (42, 13, 101, 202, 303) menghasilkan 25 rangkaian atau 500 fase pelatihan. Model setelah fase t dinilai pada data uji t+1 sebelum pembaruan berikutnya. Versi terakhir tidak memiliki panel uji lanjutan.
 
-Kami mempertahankan D0 dan mengembangkan dua konfigurasi tambahan setelah pengujian awal. Pemisahan hari mengikuti direktori koleksi CIC-DDoS2019 [34], yaitu 01-12 untuk pengembangan dan 03-11 untuk pengujian. Penanda tanggal yang tersimpan dalam CSV dapat tertukar antara bulan dan hari. Kami menggunakan identitas direktori koleksi untuk memisahkan hari dan jam dalam berkas untuk mengurutkan aliran di dalam hari. D1 mempertahankan model D0 dan menyesuaikan ambang saja. D2 memakai jenis model dan delapan fitur yang sama dengan D0, tetapi dilatih ulang dengan 14.000 aliran per kelas dari DrDoS_NTP yang selesai sebelum pukul 12.00 pada hari pengembangan. Sampel diambil tanpa pengembalian dengan seed 42.
+### 3.4 Pengukuran penjelasan
 
-Validasi menggunakan 1.953.286 aliran UDPLag dan Syn yang dimulai sejak pukul 13.00 pada hari pengembangan. Kami memilih ambang dengan recall maksimum pada FPR validasi paling tinggi 1%, dengan preferensi pada ambang lebih tinggi saat seri. Batas ini berbeda dari batas awal D0. D1 dan D2 mengubah ambang keputusan tanpa mengalibrasi ulang probabilitas. Panel uji tidak terlibat dalam pelatihan atau pemilihan ambang. Karena hasil D0 telah dilihat, perluasan merupakan evaluasi retrospektif.
+Kami menghitung Integrated Gradients [7] pada logit dengan 32 titik tengah dan acuan median fitur latih fase pertama masing-masing klien. Untuk setiap aliran yang sama, kami membandingkan M1 dan M3 terhadap M2 serta dua versi M2 berturutan. Jarak atribusi adalah setengah norma L1 selisih dua vektor bertanda yang masing-masing dinormalisasi dengan norma L1. Kami juga mengukur indeks Jaccard lima fitur dengan atribusi absolut terbesar dan kesamaan tanda fitur yang beririsan dengan magnitudo di atas 10⁻⁸. Jarak diringkas dengan median per panel. Analisis sensitivitas memakai seed 42.
 
-Selain panel sampel awal, kami menggunakan semua baris dalam dua berkas uji, Portmap dan UDPLag, dengan antrean terpisah. Kedua berkas dipilih agar evaluasi tanpa sampling dapat dijalankan secara lokal. Keduanya beririsan dengan sampel awal dan tidak diperlakukan sebagai replikasi independen. Untuk setiap panel, kami menghitung jumlah episode acuan, episode yang menghasilkan alarm, episode yang terjangkau oleh P13 dan episode yang dijangkau kebijakan aktual. Protokol tetap menggunakan lima unit per putaran, jendela lima menit, tenggat 15 menit dan biaya tambahan 0,1. Tidak tersedia tingkat aset atau identitas sensor terverifikasi. Akibatnya P10 identik dengan P9 dan P20 identik dengan P8 jika faktor aset dan keandalan dinetralkan.
+### 3.5 Prakiraan dengan label tertunda
 
-### 4.12 Ablasi dan dua tujuan pemeriksaan
+Target utama adalah skor Brier M2 pada fase t+1, yaitu rerata kuadrat selisih probabilitas serangan dan label biner. Nilai lebih rendah menunjukkan kesalahan probabilitas yang lebih kecil. Pada akhir t, pemantau dapat menggunakan trafik tanpa label hingga t dan label evaluasi hingga t−1. Batas ini berlaku untuk pemantauan. Data pelatihan tiap fase tetap berlabel.
 
-Kami memakai skor dasar p/C dan mengaktifkan tiga faktor secara terpisah maupun bersama. Faktor tersebut adalah intensitas I = log₂(1+n), kepentingan aset A = a, serta keandalan H = 1−e. Delapan kombinasi diuji pada S2, A1, C5, dengan K sebesar 2, 5 dan 10 serta c sebesar 0, 0,1, 0,5 dan 1. Cakupan biasa menghitung kejadian unik yang ditemukan tepat waktu. Cakupan dampak membagi jumlah bobot kejadian yang ditemukan tepat waktu dengan total bobot seluruh kejadian positif. Kami memakai bobot kejadian ringan sebesar 1 dan bobot kejadian berat sebesar 1, 3, 5 atau 10. Perubahan bobot hanya memengaruhi evaluasi.
+| Pemantau | Informasi yang digunakan |
+|---|---|
+| B0 | Skor Brier terakhir sebagai prakiraan langsung |
+| B1 | Skor terakhir, rerata tiga skor terakhir, selisih skor terbaru dan terlama dari tiga fase tersebut, serta indikator klien |
+| B2 | B1 ditambah rerata perubahan absolut probabilitas dan proporsi perubahan keputusan antarversi, serta selisih absolut probabilitas dan ketidaksepakatan kelas M1 dengan M2 |
+| B3 | B2 ditambah median jarak Wasserstein satu dimensi dari 76 fitur trafik fase t terhadap data latih awal klien |
+| B4 | B3 ditambah median dan persentil ke-90 jarak atribusi antarversi M2, Jaccard, dan kesamaan tanda |
+| B5 | Kontrol B4 dengan pengacakan pasangan aliran pada atribusi versi terkini |
 
-Untuk setiap kombinasi K dan c, suatu kebijakan berada pada batas Pareto jika tidak ada varian lain dengan rerata setidaknya sama pada kedua tujuan dan lebih tinggi pada salah satunya. Analisis ini terbatas pada delapan varian dan rasio dampak 1 banding 3. Kami menghitung interval persentil 95% menggunakan 10.000 bootstrap berpasangan atas 30 seed. Uji dua sisi menggunakan 100.000 pengacakan tanda selisih per seed dan koreksi Holm pada delapan kontras, yaitu P10 terhadap P8 pada empat bobot, serta P10 terhadap P20 dan P20 terhadap P8 masing-masing pada bobot 1 dan 3. Interval merupakan interval marginal. Koreksi Holm hanya berlaku pada nilai p dalam keluarga tersebut.
+B1–B5 menggunakan regresi ridge terpisah untuk setiap urutan dan seed, dengan standardisasi dari riwayat yang tersedia dan penalti 10. Untuk t dari 10 hingga 19, data pemantau mencakup tiga klien dengan waktu asal prakiraan 5 hingga t−2. Dengan demikian tersedia 12 hingga 39 pasangan latih. Prakiraan Brier dibatasi pada [0, 1]. Galat absolut rata-rata (MAE) dihitung pada fase 11–20 dengan bobot sama untuk setiap kombinasi klien, fase, urutan dan seed.
 
-### 4.13 Umpan balik, tenggat dan pembanding berbasis konteks
+### 3.6 Pemeriksaan dan ketidakpastian
 
-P20 diuji pada S2 dan S6 dengan variasi satu faktor dari kondisi acuan, yaitu jeda dua putaran, ketersediaan label 100%, dan jendela sepuluh putaran. Kami menguji jeda 0, 2, 5 dan 10 putaran, ketersediaan 10%, 25%, 50% dan 100%, serta jendela 5, 10 dan 20 putaran. Satu kondisi gabungan menggunakan jeda 10, ketersediaan 10% dan jendela 5. Jeda nol merupakan acuan optimistis yang mengizinkan label putaran berjalan.
+Target kedua ialah selisih Brier versi t dikurangi versi t−1 pada panel uji t+1 yang identik. Nilai positif menandakan pembaruan yang merugikan menurut ukuran ini. B3 dan B4 memprakirakan selisih secara terpisah, sedangkan B0 memakai selisih terakhir yang tersedia. Setiap putaran memilih satu klien dengan prakiraan selisih tertinggi, termasuk ketika semua prakiraan negatif.
 
-Pada mekanisme acak, semua pengamatan berpeluang memperoleh label. Pada mekanisme selektif, hanya pengamatan utama dari pemeriksaan P8 yang selesai berpeluang memperoleh label. Jeda dihitung sejak pengamatan atau penyelesaian tinjauan sesuai mekanisme. P8 berfungsi sebagai penghasil riwayat tetap. P20 tidak mengubah riwayat tersebut. Riwayat Brier bergulir memakai waktu penerimaan label. Saat kedaluwarsa diaktifkan, nilai kembali ke 0,25 jika label terbaru berasal dari pengamatan lebih dari lima putaran sebelumnya atau belum ada label. Ini mengukur estimasi historis, tanpa model prakiraan keandalan masa depan.
+Untuk membandingkan MAE B4 dan B3, kami mengambil ulang blok melingkar tiga fase sebanyak 2.000 kali dengan indeks fase yang sama untuk seluruh klien, urutan dan seed. Persentil 2,5 dan 97,5 membentuk interval eksploratif. Hanya ada sepuluh fase evaluasi, sehingga 750 pasangan tidak dapat dianggap sebagai 750 replikasi independen.
 
-P23 mendahulukan tenggat terdekat yang ditentukan oleh kedatangan pertama ditambah 15 menit. Dengan SLA seragam, urutannya sama dengan urutan kedatangan. P24 mengalikan P8 dengan satu ditambah proporsi waktu SLA yang telah digunakan dan memberi skor nol setelah tenggat. P25 memindahkan kandidat yang kedaluwarsa ke antrean tindak lanjut terpisah. Pekerjaan yang sudah dimulai tetap diselesaikan. Antrean terpisah tidak dilayani dalam horizon ini. Awal episode acuan hanya dipakai untuk evaluasi.
+### 3.7 Perluasan skenario pada klien K2
 
-Pembanding P26 memakai regresi logistik multikelas terstandardisasi untuk memperkirakan dampak bukti utama (0, 1 atau 3) lalu mengurutkan ekspektasi dampak per biaya. Prediktornya meliputi skor, jumlah laporan, tingkat aset, Brier, prevalensi, presisi serta interaksi skor dengan presisi dan aset. Model memakai 35 simulasi pengembangan terpisah (seed 1000–1034 dengan lima simulasi per skenario), tanpa penyesuaian pada seed evaluasi. P26 merupakan pembanding kontekstual terawasi, bukan optimasi langsung urutan peringkat.
+Kami mencocokkan vektor K2 terhadap sepuluh CSV harian CSE-CIC-IDS2018 berdasarkan hash 64 bit dari 76 fitur yang disusun dalam urutan yang sama. Tanggal berasal dari nama berkas dan keluarga serangan dari label asli. Kami membuang pemetaan yang menghasilkan lebih dari satu pasangan tanggal dan label. Pencocokan ini merekonstruksi metadata pada tingkat vektor dan tidak membuktikan kesamaan sesi. K1 dan K3 mengikuti S0.
 
-### 4.14 Uji tambahan pada AIT Alert Data Set
+| Skenario tambahan | Rancangan | Batas interpretasi |
+|---|---|---|
+| S3 · Urutan hari | Tanggal 14, 15, 16, 20, 21, 28 Februari serta 1 dan 2 Maret 2018 menyumbang berturut-turut 2, 2, 3, 3, 3, 2, 2 dan 3 fase. Panel acuan berasal dari hari pertama. | Tanggal 22 dan 23 Februari dikeluarkan karena contoh serangan sangat sedikit. Urutan di dalam hari diacak. Dua fase berurutan dapat berasal dari hari yang sama. |
+| S4 · Keluarga tertahan | Serangan HOIC dikeluarkan dari panel acuan dan sepuluh fase awal K2. Mulai fase 11, semua 250 contoh serangan per panel K2 berasal dari HOIC. | Keterbaruan berlaku lokal pada K2. Hanya evaluasi fase 11 mendahului paparan pelatihan pertama pada HOIC. Fase 12–20 mengukur adaptasi. |
+| S5 · Pergeseran fitur | Dalam tiap kelas K2, contoh diurutkan menurut ukuran paket rata-rata. Separuh bawah diacak untuk fase 1–10 dan separuh atas untuk fase 11–20. | Prevalensi tetap 25%. Fitur lain yang berkorelasi dapat ikut berubah. |
 
-AIT-ADS [39–41] menyediakan peringatan hasil pemrosesan log lingkungan laboratorium oleh Wazuh, Suricata, dan AMiner. Kami memeriksa checksum arsip dan berkas label. Dari 2.655.821 laporan di delapan skenario, kami mengecualikan 306.723 catatan Suricata berformat fast.log untuk mengurangi kemungkinan satu keluaran dihitung dua kali. Kanal Suricata ditentukan dari lokasi log, AMiner dari berkas tersendiri, dan Wazuh dari catatan lain. Penyaringan berdasarkan kanal tidak menjamin deduplikasi sempurna.
+Ketiga skenario ditambahkan setelah analisis utama. Kami mempertahankan lima seed per skenario dan melaporkannya terpisah untuk mencegah perubahan bobot analisis awal. Setiap skenario membentuk panel latih dan uji secara terpisah.
 
-Kami mengurutkan skenario menurut waktu fase pertama. Santos, Fox, Wardbeck dan Russellmitchell dipakai untuk pengembangan, lalu Shaw, Wheeler, Wilson dan Harrison untuk pengujian. Waktu deteksi AMiner dan timestamp Wazuh dinyatakan dalam detik Unix. ID AMiner dan alamat IP agen Wazuh dipakai sebagai identitas host pencatat di dalam skenario. Kami membandingkan pengelompokan lima menit menurut host dan sensor dengan pengelompokan menurut host saja. Identitas ini tidak menetapkan aset korban.
+### 3.8 Target, riwayat dan kontrol tambahan
 
-Label positif proksi diberikan bila waktu laporan berada dalam interval fase yang disediakan terpisah di labels.csv, termasuk awal dan tidak termasuk akhir. Untuk setiap sensor dan jenis aturan, skor adalah frekuensi kesesuaian fase pada data pengembangan dengan penghalusan setara 20 observasi menurut frekuensi sensor. Frekuensi sensor memakai tambahan satu positif dan satu negatif. Aturan baru menggunakan frekuensi sensor. P19 memperbarui galat Brier terhadap label proksi dari sepuluh putaran hingga t−2, dengan nilai awal 0,25 dan penghalusan dua observasi. Umpan balik tertunda ini disimulasikan. Label fase baru dipakai setelah jeda dan untuk evaluasi. Tidak ada pembobotan kepentingan aset pada panel ini.
+Untuk M2, M3, dan M4, setiap pemantau B0–B5 memprakirakan empat target secara terpisah. Selain Brier, kami mengukur Matthews correlation coefficient (MCC), proporsi serangan yang terlewat (FNR) dan proporsi seluruh serangan dengan probabilitas serangan paling tinggi 0,10 (HC-FNR). Ambang 0,10 setara dengan keyakinan minimal 90% pada kelas normal. MCC dibatasi pada [−1, 1] dan target lain pada [0, 1]. Riwayat mengikuti target yang diprakirakan. Perbandingan skor lokal menggunakan M1 terhadap model yang dipantau. ECE menggunakan sepuluh interval probabilitas sama lebar dan bobot proporsi observasi.
 
-Satu fase dijangkau bila pemeriksaan laporan utama yang waktunya jatuh di dalam fase selesai paling lambat 15 menit sejak awal fase. Kami memakai K=5 unit dan c=0,1, serta menyisakan horizon hingga sedikitnya 15 menit setelah fase terakhir. Uji ini menilai kesesuaian waktu pada skenario yang terpisah. Alarm normal yang bertepatan dengan fase dapat ikut memperoleh kredit.
+Kami membandingkan pelatihan terpisah dengan tiga variasi pada lima urutan awal, selalu dalam seed yang sama. Pemantau gabungan memakai seluruh urutan. Validasi lintas skenario mengeluarkan urutan target. Validasi lintas klien mengeluarkan seluruh riwayat klien target dan indikator identitas dari pelatihan regresi. Riwayat lokal terdahulu tetap tersedia saat inferensi. Model deteksi federatif tetap melibatkan ketiga klien. Untuk pemantau gabungan dan lintas skenario, kami memotong riwayat setiap urutan sumber sebelum panel uji pertama yang beririsan dengan panel sasaran. Seluruh variasi mempertahankan batas label t−1. Pengulangan panel di antara sumber membuat jumlah baris gabungan lebih besar daripada jumlah bukti independen.
 
-### 4.15 Uji lintas skenario dan akurasi riwayat
+Untuk mendiagnosis manfaat atribusi, kami menguji empat ringkasan IG saja, B3 ditambah empat prediktor acak normal baku, IG yang tertunda satu atau dua fase, serta B3 ditambah 76 rerata perubahan absolut atribusi per fitur. Kontrol geometri menambahkan median jarak kosinus dan satu dikurangi korelasi peringkat Spearman atas magnitudo atribusi. Pada M2 seed 42, kami juga mengulang prakiraan menggunakan 64 dan 128 titik integrasi, acuan nol dalam ruang terstandardisasi dan median gabungan. Galat relatif kelengkapan dihitung sebagai rasio rerata galat absolut terhadap rerata nilai absolut selisih logit.
 
-Perbandingan P8, P18, P19, P20, P10 dan P26 diperluas ke S0–S6 pada A1, C5, K=5 dan c=0,1. Generator, seed evaluasi dan pelatihan P26 dipertahankan. Empat kontras tambahan adalah P19−P8, P20−P18, P20−P19 dan P20−P26. Pemilihan dilakukan setelah hasil awal tersedia sehingga bersifat eksploratif. Kami memakai 10.000 bootstrap berpasangan dan 100.000 pengacakan tanda. Koreksi Holm mencakup seluruh 56 uji tambahan sekaligus (empat kontras, tujuh skenario, dua tujuan). Keluarga delapan uji sebelumnya tetap terpisah. Semua interval adalah interval marginal.
+### 3.9 Evaluasi pemilihan klien
 
-Pada S4 dan S6, acuan retrospektif adalah Brier tanpa penghalusan dari seluruh observasi sepuluh putaran terakhir sampai putaran berjalan. Estimator hanya menggunakan label yang tersedia, dengan penghalusan yang sama seperti pada Bagian 4.7 tanpa penggantian kedaluwarsa. MAE dan RMSE dihitung pada putaran 11–60 untuk ketiga sumber. Korelasi Spearman dihitung di antara tiga sumber pada setiap putaran dan dirata-ratakan hanya jika terdefinisi. Jeda adaptasi dihitung untuk sumber pertama dan ketiga ketika perbedaan mutlak rerata acuan putaran 21–30 dan 41–60 minimal 0,03. Kami menghitung jumlah putaran dari putaran 31 sampai awal tiga putaran berturut-turut pada sisi baru titik tengah kedua rerata. Estimasi yang sudah berada pada sisi baru sebelum transisi atau tidak mencapai kriteria tidak masuk rerata jeda. Jumlah yang memenuhi kriteria dilaporkan bersama jedanya.
+Analisis tambahan memakai selisih Brier M2 pada lima urutan awal. Kami mengurutkan tiga klien setiap putaran dan memilih satu atau dua. Jika skor sama, indeks klien lebih kecil didahulukan. Pembanding acak memakai ekspektasi analitis dan oracle mengurutkan selisih aktual secara retrospektif. Recall@K menghitung bagian kejadian yang terpilih. Cakupan berbobot membagi jumlah kenaikan Brier yang terpilih dengan seluruh kenaikan di atas ambang. AUROC dan average precision (AP sebagai ringkasan kurva presisi–recall) dihitung lintas pasangan, bukan per putaran. Interval selisih temuan B4 terhadap B3 menggunakan blok fase yang sama dengan analisis MAE. Ambang tambahan 0,001 dan 0,005 dipilih setelah analisis awal sehingga bersifat eksploratif.
 
-### 4.16 Pengukuran komputasi
+## 4. Hasil
 
-Lingkungan pengukuran menggunakan Intel Core i7-12700, RAM yang terbaca sistem 15,77 GiB, Windows 11, Python 3.14.0, NumPy 2.5.1, pandas 3.0.3, SciPy 1.18.0, scikit-learn 1.9.0 dan psutil 7.2.2. Setiap konfigurasi berjalan dalam proses terpisah dengan satu pemanasan dan 30 pengulangan. Kami mengukur inti pengelompokan C5, pemeringkatan dan pemilihan lima kandidat P20 melalui antrean prioritas, lalu penghitungan pasangan, kelompok campuran dan temuan unik. Pengujian ini mengisolasi operasi inti tanpa penjadwalan biaya lintas putaran, inferensi, komunikasi atau penulisan berkas.
+### 4.1 Perbedaan penjelasan dan keputusan (RQ1)
 
-Setiap putaran berisi 1.000 kandidat, masing-masing dengan satu atau empat laporan. Variasi 3, 5, 10 dan 20 sumber mengubah identitas dan faktor galat masukan tanpa mengubah jumlah kelompok atau menambah proses sensor. Puncak working set proses diambil melalui psutil sebelum pengukuran tracemalloc terpisah. Alokasi Python terlacak mengecualikan pembuatan input. Kedua ukuran memori tidak dijumlahkan.
+| Pasangan | Klien | Keputusan berbeda | Jarak atribusi | Jaccard |
+|---|---|---:|---:|---:|
+| Lokal–global | K1 | 2,27% | 0,31433 | 0,45548 |
+| Lokal–global | K2 | 3,46% | 0,42109 | 0,36596 |
+| Lokal–global | K3 | 3,49% | 0,44260 | 0,39962 |
+| Personal–global | K1 | 1,77% | 0,06273 | 0,82705 |
+| Personal–global | K2 | 3,61% | 0,06140 | 0,84230 |
+| Personal–global | K3 | 2,63% | 0,10852 | 0,77331 |
 
-## 5. Hasil
+Pada K2, model personal lebih dekat dengan model global dalam pilihan fitur utama, tetapi sedikit lebih sering berbeda keputusan dibandingkan pasangan lokal–global. Kedekatan atribusi dan kesepakatan kelas mengukur dua aspek berbeda. M3 juga berangkat langsung dari bobot M2, sehingga kemiripannya tidak serta-merta membuktikan keunggulan personalisasi.
 
-### 5.1 Dari deteksi menuju pemeriksaan tepat waktu
+Pada perbandingan dua versi global berturutan, rerata median jarak atribusi mencapai 0,07438 ketika keputusan tetap dan 0,08934 ketika keputusan berubah. Hanya kelompok yang berisi observasi yang masuk perhitungan. Kelompok dengan keputusan berubah berisi rata-rata sekitar lima aliran per panel sehingga estimasinya lebih rentan terhadap variasi sampel.
 
-Pada CSE-CIC-IDS2018, pengelompokan mengurangi 302.871 alarm menjadi 61.926 kandidat (79,55%). Meski demikian, P0–P3 tidak menemukan episode tepat waktu pada kuota satu hingga sepuluh pemeriksaan. Dari 20 episode, hanya sepuluh memicu alarm. Aturan intensitas P7 yang dirumuskan setelah analisis awal menemukan sembilan episode pada kuota lima, tetapi hanya satu bila setiap anggota tambahan menghabiskan 0,1 unit biaya. [Lampiran A](notebook10/pendahuluan.md) memuat rincian diagnosis dan sensitivitas awal.
+![Evaluasi keandalan model per klien](figure-p9/reliabilitas.png)
 
-Ambang D1 sebesar 0,052036 menghasilkan recall validasi 1,65% dengan FPR 0,95%. D2 menggunakan ambang 0,009923 dengan recall validasi 17,87% dan FPR 0,93%. Perbedaan distribusi skor antarmodel membuat nilai ambang tidak dapat ditafsirkan sebagai tingkat keyakinan yang setara.
+### 4.2 Nilai tambahan atribusi (RQ2)
 
-| Panel | Detektor | Recall aliran | FPR | Alarm | Acuan | Ada alarm | P13 | P3 | P7 | P8 | P9 |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Sampel | D0 | 0,082% | 0,56% | 591 | 17 | 4 | 1 | 1 | 1 | 1 | 1 |
-| Sampel | D1 | 3,65% | 1,87% | 25.501 | 17 | 11 | 9 | 6 | 6 | 6 | 6 |
-| Sampel | D2 | 68,35% | 2,43% | 475.635 | 17 | 17 | 17 | 5 | 2 | 6 | 5 |
-| Portmap | D0 | 0,002% | 0,32% | 18 | 2 | 2 | 0 | 0 | 0 | 0 | 0 |
-| Portmap | D1 | 0,046% | 1,23% | 144 | 2 | 2 | 1 | 1 | 1 | 1 | 1 |
-| Portmap | D2 | 99,73% | 1,12% | 186.505 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
-| UDPLag | D0 | 0,26% | 1,03% | 1.898 | 6 | 1 | 1 | 1 | 1 | 1 | 1 |
-| UDPLag | D1 | 4,33% | 2,48% | 31.293 | 6 | 5 | 5 | 3 | 3 | 3 | 3 |
-| UDPLag | D2 | 16,14% | 5,41% | 116.581 | 6 | 6 | 6 | 4 | 2 | 4 | 1 |
+| Pemantau | MAE Brier fase 11–20 |
+|---|---:|
+| B0 · Nilai terakhir | 0,008091 |
+| B1 · Riwayat | 0,008154 |
+| B2 · Riwayat dan skor | **0,007932** |
+| B3 · Tambahan pergeseran fitur | 0,008127 |
+| B4 · Tambahan atribusi | 0,008172 |
+| B5 · Atribusi diacak | 0,008291 |
 
-Pada 700.000 aliran, D0 kehilangan 13 episode sebelum pembentukan antrean dan tiga lainnya tidak terjangkau sebelum tenggat. Pada D2, semua episode tersedia tepat waktu bagi P13. P8 hanya menjangkau enam. Selisih sebelas episode mencakup biaya kelompok, duplikasi dan pemilihan kandidat karena P13 juga melonggarkan biaya. D1 dan D2 menghasilkan jumlah temuan P8 yang sama meskipun jumlah alarm meningkat sekitar 18,6 kali. FPR uji keduanya melampaui batas validasi 1%.
+B2 menghasilkan MAE terendah secara deskriptif. Perbandingan utama B4 dengan B3 mengisolasi penambahan empat ringkasan atribusi. Selisih MAE sebesar +0,000045 memiliki simpangan baku antar-seed 0,00017 dan interval kepercayaan 95% [−0,00029, 0,00029]. Blok dua dan empat fase juga menghasilkan interval yang mencakup nol. Hasil ini belum menunjukkan manfaat rata-rata yang konsisten maupun kesetaraan kedua pemantau.
 
-Pada dua rekaman utuh, Portmap berisi 191.694 aliran dan UDPLag 725.165 aliran. Perbedaan P8 dan P7 tampak pada UDPLag dengan D2, tetapi tidak pada Portmap. Jumlah episode terlalu sedikit untuk menyatakan keunggulan lintas jaringan. Label keluarga berasal dari setiap baris, bukan nama berkas.
+![Perbandingan prakiraan](figure-p9/prakiraan.png)
 
-### 5.2 Efektivitas korelasi peringatan
+### 4.3 Variasi antarurutan dan klien (RQ3)
 
-| Metode | Presisi pasangan | Recall pasangan | F1 | Salah gabung | Fragmentasi | Cakupan P3 |
+| Urutan | MAE B3 | MAE B4 | Selisih B4 − B3 |
+|---|---:|---:|---:|
+| S0 | 0,00660 | 0,00678 | +0,00018 |
+| S1 | 0,00661 | 0,00648 | −0,00013 |
+| S2K1 | 0,00805 | 0,00822 | +0,00017 |
+| S2K2 | 0,01323 | 0,01294 | −0,00029 |
+| S2K3 | 0,00614 | 0,00643 | +0,00029 |
+
+B4 menurunkan galat pada dua dari lima urutan dan lima dari sepuluh fase evaluasi. Berdasarkan klien, selisihnya −0,00017 pada K1, −0,00034 pada K2, dan +0,00064 pada K3. Ketiga interval per klien mencakup nol. Rerata keseluruhan memberi bobot 60% pada perubahan mendadak karena S2 mencakup tiga urutan.
+
+![Galat prakiraan per fase](figure-p9/fase.png)
+
+Pada penalti ridge 1 dan 100, MAE B4 tetap lebih tinggi daripada B3. Pada seed 42, peningkatan jumlah titik integrasi dari 32 menjadi 64 mengubah jarak atribusi rata-rata antarversi dari 0,06910 menjadi 0,06891. Acuan median gabungan menghasilkan 0,06782. Jaccard untuk tiga, lima, dan sepuluh fitur berturut-turut sebesar 0,82669, 0,83286 dan 0,84691. Pemeriksaan ini menilai kestabilan pengukuran atribusi. Prakiraan utama hanya menggunakan konfigurasi 32 titik dan lima fitur.
+
+### 4.4 Prioritas pemeriksaan (RQ4)
+
+Sebanyak 347 dari 750 pasangan versi–klien mengalami kenaikan Brier. Dengan satu pemeriksaan per putaran, kapasitas total adalah 250 pemeriksaan. Hanya 222 putaran memiliki setidaknya satu pembaruan yang merugikan.
+
+| Kebijakan | Temuan | Cakupan dari 347 | Pemeriksaan tanpa temuan |
+|---|---:|---:|---:|
+| B0 | 103 | 29,68% | 147 |
+| B3 | 148 | 42,65% | 102 |
+| B4 | 136 | 39,19% | 114 |
+
+Pemilihan acak menghasilkan ekspektasi 115,67 temuan. B4 menemukan 12 kasus lebih sedikit daripada B3 pada anggaran yang sama. Hanya dua kenaikan melebihi 0,01 dan tidak ada yang melebihi 0,02. Pada ambang 0,01, B3 menemukan satu kasus dan B4 tidak menemukan keduanya. Jumlah ini terlalu kecil untuk menyimpulkan kemampuan menemukan penurunan besar. Satuan temuan adalah pembaruan model pada klien, bukan insiden keamanan.
+
+Untuk M2, penghitungan atribusi beserta pemeriksaan kelengkapan memerlukan rata-rata 0,02186 detik per 256 aliran pada CPU lokal. Galat absolut rata-rata antara jumlah atribusi dan selisih logit mencapai 0,02529. Pengukuran waktu tidak mencakup komunikasi jaringan.
+
+### 4.5 Jenis pembaruan dan risiko serangan terlewat
+
+Tabel berikut menunjukkan selisih MAE B4 dikurangi B3 pada lima urutan awal. Nilai positif berarti penambahan IG memperburuk prakiraan. Angka ini mengukur kesalahan pemantau, bukan perubahan langsung tingkat serangan terlewat.
+
+| Model | Brier | MCC | FNR | HC-FNR |
+|---|---:|---:|---:|---:|
+| M2 · FedAvg | +0,000045 | +0,000941 | +0,001541 | +0,001241 |
+| M3 · Personal | +0,000344 | +0,001907 | +0,002091 | +0,001682 |
+| M4 · Replay | −0,000224 | −0,000179 | +0,001285 | +0,001106 |
+
+Untuk M4, penambahan IG menurunkan MAE Brier dari 0,008400 menjadi 0,008177, dengan interval selisih [−0,000528, 0,000027]. Pada M3, intervalnya [0,000091, 0,000635]. Untuk FNR dan HC-FNR, keenam selisih mengarah pada galat yang lebih besar dan seluruh batas bawah interval eksploratif berada di atas nol. ECE rata-rata M2 pada fase 11–20 adalah 0,03887. Hasil lintas target bersifat eksploratif karena banyak perbandingan dilakukan tanpa koreksi simultan. [Lampiran tambahan](notebook9/tambahan.md) memuat keenam pemantau dan interval setiap pasangan. Lampiran memakai indeks bootstrap yang sama untuk seluruh kontras sehingga batas interval M2 sedikit berbeda dari simulasi bootstrap awal.
+
+### 4.6 Pergeseran berdasarkan hari, keluarga dan fitur
+
+| Urutan | MAE Brier M2, B3 | MAE Brier M2, B4 | Interval 95% selisih |
+|---|---:|---:|---|
+| S3 · Hari pengamatan | 0,042950 | 0,044629 | [−0,000477, 0,003668] |
+| S4 · HOIC | 0,016076 | 0,016001 | [−0,000581, 0,000441] |
+| S5 · Ukuran paket | 0,030274 | 0,031257 | [−0,000170, 0,002301] |
+
+Rerata tiga klien dapat menyamarkan pengalaman K2. Pada S3 fase 11, ketika tanggal berubah dari 20 ke 21 Februari, MAE K2 mencapai 0,318985 untuk B3 dan 0,316857 untuk B4. Pada fase 12–20 nilainya turun menjadi 0,065794 dan 0,062932. Pada paparan pertama HOIC, kedua galat K2 berturut-turut 0,039760 dan 0,038476. Satu transisi keluarga tidak cukup untuk menyimpulkan kemampuan generalisasi ke serangan baru.
+
+### 4.7 Diagnosis nilai tambah atribusi
+
+| Pelatihan pemantau M2 | MAE Brier B3 | MAE Brier B4 | Interval selisih 95% |
+|---|---:|---:|---|
+| Terpisah | 0,008127 | 0,008172 | [−0,000264, 0,000291] |
+| Gabungan | 0,008098 | 0,008028 | [−0,000546, 0,000394] |
+| Skenario target dikeluarkan | 0,008381 | 0,008406 | [−0,000450, 0,000508] |
+| Klien target dikeluarkan | 0,026648 | 0,026339 | [−0,001044, 0,000509] |
+
+Menggabungkan riwayat membalik arah selisih, tetapi intervalnya tetap mencakup nol. Ketika klien target dikeluarkan, galat kedua pemantau meningkat lebih dari tiga kali lipat dibandingkan pelatihan terpisah. Kondisi ini juga menghilangkan indikator klien sehingga pengaruh identitas dan riwayat tidak dapat dipisahkan.
+
+Pada lima urutan awal M2, korelasi Spearman gabungan perubahan probabilitas dengan jarak atribusi L1 adalah −0,173, sedangkan korelasinya dengan jarak peringkat mencapai 0,684. Korelasi jarak L1 dengan kenaikan Brier berikutnya hanya −0,023. Agregasi lintas klien dan pengukuran berulang membatasi interpretasi korelasi ini.
+
+Pemantau IG saja menghasilkan MAE 0,023721. Penambahan empat prediktor acak pada B3 menghasilkan 0,008603. Dengan IG tertunda satu dan dua fase, MAE masing-masing 0,008210 dan 0,008330. Penambahan 76 perubahan per fitur menghasilkan 0,012042. Kombinasi jarak kosinus dan peringkat menghasilkan 0,008002, sedikit lebih rendah daripada B3, tetapi masih di atas B2 (0,007932). Kombinasi ini juga menggunakan dua prediktor tambahan, sedangkan B4 menggunakan empat. Karena itu, hasil ini belum mengisolasi pengaruh pilihan jarak.
+
+### 4.8 Ketelitian integrasi dan biaya pengukuran
+
+Pada delapan urutan M2 seed 42, galat kelengkapan absolut rata-rata turun dari 0,02660 menjadi 0,01326 dan 0,00662 ketika jumlah titik naik dari 32 ke 64 dan 128. Dibandingkan perubahan logit absolut rata-rata 3,20715, galat relatifnya 0,83%, 0,41% dan 0,21%. Pada lima urutan awal seed yang sama, MAE Brier B3 sebesar 0,008618. B4 menghasilkan 0,008563 pada 64 titik dan 0,008545 pada 128 titik. Acuan nol dan median gabungan pada 32 titik menghasilkan 0,008545 dan 0,008731. Keempat interval selisih terhadap B3 mencakup nol.
+
+Pada K2, S0, seed 42, fase 10, median waktu ekstraksi sinyal dari 30 pengukuran CPU berpasangan adalah 2,29 ms tanpa IG dan 26,49 ms dengan IG. Atribusi versi lama tersedia dalam memori. Pengukuran mencakup skor panel dan pergeseran fitur, serta IG dan perbandingan atribusi untuk B4. Waktu pelatihan pemantau, komunikasi, dan pembacaan berkas dikecualikan.
+
+### 4.9 Kapasitas pemeriksaan dan besaran kerugian
+
+| Kebijakan | Temuan K=1 | Temuan K=2 | Cakupan berbobot K=1 | Cakupan berbobot K=2 | AUROC | AP |
 |---|---:|---:|---:|---:|---:|---:|
-| C0 | — | 0 | 0 | 0% | 90,64% | 18,39% |
-| C1 | 0,959 | 0,659 | 0,781 | 1,51% | 29,82% | 28,90% |
-| C2 | 0,477 | 0,642 | 0,547 | 34,33% | 31,90% | 23,55% |
-| C3 | 0,976 | 0,659 | 0,787 | 0,93% | 29,89% | 29,05% |
-| C5 | 0,919 | 0,926 | 0,923 | 3,41% | 6,40% | 27,05% |
+| Acak, acuan teoretis | 115,67 | 231,33 | 33,33% | 66,67% | 0,500 | 0,463 |
+| B0 | 103 | 231 | 25,18% | 58,53% | 0,472 | 0,446 |
+| B2 | 151 | 257 | 42,61% | 70,93% | 0,599 | 0,538 |
+| B3 | 148 | 256 | 42,77% | 70,54% | 0,591 | 0,524 |
+| B4 | 136 | 255 | 38,47% | 68,72% | 0,560 | 0,500 |
+| Oracle | 222 | 339 | 78,81% | 99,23% | 1,000 | 1,000 |
 
-Pada S2, sebanyak 21,45% kelompok C5 memuat laporan lebih dari satu sumber. C5 memiliki F1 pasangan tertinggi, tetapi cakupan tepat waktunya di bawah C3. Ukuran kelompok dan biaya membaca perlu dipertimbangkan bersama mutu pengelompokan.
+Untuk semua kenaikan positif, selisih temuan B4 terhadap B3 adalah −12 pada K=1 dengan interval 95% [−22, −3] dan −1 pada K=2 dengan interval [−7, 5]. B2 menjangkau 43,52% dan 74,06% dari 347 kejadian. Pada K=1, B3 menjangkau sedikit lebih banyak kerugian berbobot meskipun B2 menemukan lebih banyak kejadian. Perbedaan jumlah dan besaran ini penting jika biaya penurunan tidak seragam. Hasil menurut lima ambang tersedia dalam lampiran tambahan.
 
-**Uji tambahan AIT-ADS.** Empat skenario uji memuat 1.697.306 laporan setelah penyaringan. Pengelompokan per sensor menghasilkan 19.181 kandidat. Pengelompokan lintas sensor menghasilkan 18.755 kandidat, dengan 404 kelompok (2,15%) berisi lebih dari satu sensor. Seluruh 39 fase memiliki setidaknya satu laporan yang waktunya beririsan.
+## 5. Pembahasan dan keterbatasan
 
-| Skenario | Fase | P8 per sensor | P19 per sensor | P8 lintas sensor | P19 lintas sensor | P13 lintas sensor |
-|---|---:|---:|---:|---:|---:|---:|
-| Shaw | 10 | 5 | 5 | 6 | 7 | 8 |
-| Wheeler | 9 | 5 | 5 | 5 | 5 | 7 |
-| Wilson | 10 | 5 | 5 | 5 | 5 | 7 |
-| Harrison | 10 | 4 | 4 | 7 | 7 | 9 |
-| Total | 39 | 19 | 19 | 23 | 24 | 31 |
+Perbedaan atribusi dapat membantu analis memilih fitur yang perlu ditelaah ketika dua versi memberikan keputusan serupa. Namun, pertanyaan operasionalnya ialah apakah informasi itu mengubah urutan pemeriksaan secara menguntungkan. Dalam simulasi ini, memasukkan atribusi ke dalam pemantau justru meningkatkan jumlah pemeriksaan tanpa temuan dari 102 menjadi 114. Karena itu, penggunaan atribusi sebagai bahan diagnosis setelah pemilihan klien layak diteliti lebih lanjut. Manfaatnya bagi analis manusia belum diuji.
 
-Selisih satu fase antara P19 dan P8 lintas sensor seluruhnya berasal dari Shaw. Pada tiga skenario lain keduanya sama. Jumlah fase ini belum memberi bukti yang kuat untuk mengunggulkan P19. Tidak ada anotasi per alarm yang membuktikan bahwa dua laporan yang beririsan waktunya berasal dari satu insiden. Karena itu, F1 pasangan pada simulasi tidak dihitung ulang dengan menyamakan seluruh laporan dalam satu fase.
+Ada dua kemungkinan yang perlu dibedakan. Perubahan atribusi mungkin membawa informasi yang sudah tercermin dalam perubahan probabilitas. Selain itu, penambahan empat prediktor pada riwayat awal yang hanya berisi 12 pasangan dapat meningkatkan variasi estimasi. Kontrol acak dan perluasan riwayat menunjukkan bahwa jumlah prediktor dapat berperan. Korelasi yang berbeda antara jarak L1 dan jarak peringkat juga memperlihatkan bahwa redundansi bergantung pada representasi. Bukti ini belum menetapkan satu penyebab kegagalan. Perbandingan B4 dengan B5 juga perlu dibaca hati-hati karena pengacakan mengubah kesesuaian identitas aliran.
 
-### 5.3 Keandalan sumber dan prevalensi
+Klien mewakili dataset, sehingga karakteristik lingkungan dan proses pengumpulan data tidak dapat dipisahkan. Kesamaan nama fitur belum menjamin kesamaan satuan dan riwayat transformasi berkas NPZ. Kami belum menelusuri seluruh transformasi dari trafik mentah. Penyaringan vektor identik tidak menjamin pemisahan sesi. Delapan urutan menggunakan satu ukuran panel dan data yang dipakai bersama lintas seed. Hanya K2 yang memiliki urutan berbasis hari dan satu keluarga yang sengaja ditahan. S3 mencampurkan perubahan prevalensi, fitur dan keluarga. Generalisasi ke jaringan lain dan implementasi lintas organisasi masih memerlukan validasi. Memori puncak dan volume komunikasi belum diukur.
 
-Tabel berikut melaporkan persentase seluruh episode positif yang ditemukan tepat waktu. Hasil tidak dapat dibandingkan langsung dengan simulasi awal di Lampiran A karena generator, unit pengukuran dan penyebut berubah.
+## 6. Kesimpulan
 
-| Kondisi | P4 aset | P5 Brier | P6 acak | P14 prevalensi | P15 presisi | P17 presisi dan Brier |
-|---|---:|---:|---:|---:|---:|---:|
-| S0 | 22,20 | 22,46 | 22,31 | 22,05 | 22,47 | 22,50 |
-| S1 | 22,13 | 22,50 | 22,40 | 23,34 | 23,24 | 23,12 |
-| S2 | 22,34 | 24,58 | 24,02 | 22,97 | 24,74 | 25,20 |
-| S3 | 23,27 | 24,84 | 24,47 | 24,73 | 24,98 | 25,02 |
-| S4 | 20,83 | 21,19 | 20,57 | 20,79 | 20,12 | 18,00 |
-| S5 | 22,33 | 22,65 | 22,66 | 23,05 | 23,18 | 23,08 |
-| S6 | 23,65 | 25,03 | 24,82 | 24,37 | 24,31 | 24,21 |
-
-Pada S2, P5 melampaui P4 sebesar 2,24 poin persentase [1,86, 2,63]. Namun, P5 hanya melampaui kontrol acak P6 sebesar 0,56 poin [0,27, 0,86]. Dengan demikian, seluruh kenaikan terhadap P4 tidak dapat dikaitkan dengan ketepatan identitas sumber.
-
-Terhadap P14, selisih P5 mencapai 1,61 poin [1,11, 2,17]. Terhadap P15, selisihnya −0,16 poin [−0,45, 0,14]. Penambahan faktor Brier pada P14 (P16) dan P15 (P17) meningkatkan cakupan sebesar 1,03 poin [0,66, 1,44] dan 0,46 poin [0,32, 0,60]. Perbaikan ini bersyarat. Pada S4 kombinasi presisi dan Brier justru memberi cakupan lebih rendah daripada penggunaan presisi saja.
-
-### 5.4 Prioritas berbasis biaya dan kontribusi setiap komponen
-
-| Kebijakan | Faktor di atas p/C | Cakupan episode | Cakupan dampak |
-|---|---|---:|---:|
-| P8 | Tanpa tambahan | 28,73% | 28,90% |
-| P9 | I | 23,26% | 23,52% |
-| P18 | A | 24,90% | 31,76% |
-| P19 | H | **29,27%** | 29,42% |
-| P20 | A × H | 25,79% | **32,51%** |
-| P21 | I × A | 22,93% | 29,48% |
-| P22 | I × H | 24,32% | 24,57% |
-| P10 | I × A × H | 23,76% | 30,02% |
-
-Pada S2, A1, C5, K=5 dan c=0,1, P19 menghasilkan cakupan episode tertinggi di antara delapan varian, sedangkan P20 menghasilkan cakupan dampak tertinggi. Penghapusan intensitas dari P10 meningkatkan kedua tujuan. [Lampiran B](notebook10/pendahuluan.md#lampiran-b) menyajikan kebijakan berbasis umur, tenggat dan sensitivitas biaya.
-
-| Kontras eksploratif S2 | Tujuan | Selisih (poin persentase) | IK 95% | p Holm |
-|---|---|---:|---|---:|
-| P19 − P8 | Episode | +0,54 | [0,28, 0,82] | 0,00896 |
-| P20 − P18 | Dampak | +0,75 | [0,45, 1,06] | 0,00155 |
-| P20 − P19 | Episode | −3,48 | [−3,85, −3,13] | 0,00056 |
-| P20 − P19 | Dampak | +3,10 | [2,61, 3,60] | 0,00056 |
-| P20 − P26 | Episode | −0,25 | [−0,43, −0,06] | 0,39696 |
-| P20 − P26 | Dampak | −0,06 | [−0,26, 0,15] | 1,00000 |
-
-Perbaikan P19 terhadap P8 di S2 relatif kecil. Hasil positif juga muncul pada S3 (+0,68 poin), sedangkan pada S4 pengaruhnya berbalik menjadi −1,99 poin (p Holm 0,00056). Pada S0, S1, S5 dan S6, tidak ada bukti perbedaan cakupan episode setelah koreksi. Untuk cakupan dampak P20 terhadap P18, perbaikan terdeteksi pada S2, S3 dan S6. Pada S1 dan S5, P26 mengungguli P20 untuk kedua tujuan. Pada S2, interval marginal P20−P26 untuk cakupan episode tidak mencakup nol tetapi uji terkoreksi Holm tidak mendukung klaim perbedaan. Tidak ada uji ekuivalensi.
-
-![Selisih dan interval marginal 95% per skenario. Hijau dan merah menunjukkan hasil positif dan negatif dengan p Holm di bawah 0,05. Abu-abu menunjukkan hasil lainnya.](figure-p10/reliability.png)
-
-### 5.5 Dua tujuan dan batas Pareto
-
-Pada K=5 dan c=0,1, penghapusan intensitas dari P10 menghasilkan P20 dan meningkatkan kedua tujuan. Perbandingan P10 dengan P8 saja mengaburkan hasil tersebut karena tiga komponen berubah sekaligus. P19 dan P20 membentuk batas Pareto pada sembilan dari 12 konfigurasi. Pada K=2 tanpa biaya tambahan terdapat P18 dan P22, pada K=10 tanpa biaya tambahan hanya P19, dan pada K=10 dengan c=1 terdapat P18, P19 dan P20. Keanggotaan batas berdasarkan rerata tidak membuktikan dominasi statistik.
-
-| Kontras | Bobot dampak berat | Selisih poin persentase | IK 95% | p Holm |
-|---|---:|---:|---|---:|
-| P10 − P8 | 1 | −4,97 | [−5,39, −4,56] | 0,00008 |
-| P10 − P8 | 3 | +1,12 | [0,57, 1,68] | 0,00069 |
-| P10 − P8 | 5 | +3,49 | [2,84, 4,13] | 0,00008 |
-| P10 − P8 | 10 | +5,82 | [5,06, 6,55] | 0,00008 |
-| P10 − P20 | 1 | −2,03 | [−2,47, −1,60] | 0,00008 |
-| P10 − P20 | 3 | −2,49 | [−3,04, −1,96] | 0,00008 |
-| P20 − P8 | 1 | −2,94 | [−3,29, −2,57] | 0,00008 |
-| P20 − P8 | 3 | +3,61 | [3,14, 4,14] | 0,00008 |
-
-![Batas Pareto delapan varian dan dekomposisi transfer](figure-p10/pareto-transfer.png)
-
-Pada A0, cakupan berbobot P3 dan P4 berturut-turut 27,27% dan 22,53%. Ketika kepentingan aset berkorelasi dengan dampak (A1), nilainya menjadi 27,35% dan 29,45%. Pada A2, P4 turun menjadi 15,62%. Recall aset kritis P4 berubah dari 61,73% pada A1 menjadi nol pada A2. Pembalikan peringkat merupakan kondisi ekstrem dan tidak mengukur frekuensi kesalahan inventaris operasional.
-
-### 5.6 Ketahanan terhadap label yang terlambat dan tidak lengkap
-
-Pada S2, dengan jeda dua putaran dan jendela sepuluh putaran tanpa aturan kedaluwarsa, cakupan P20 berubah dari 25,79% menjadi 25,53% ketika peluang menerima label acak turun dari 100% menjadi 10%. Pada peluang 10% setelah seleksi P8, hanya 1,14% dari seluruh observasi yang memperoleh label selama horizon evaluasi. Sebanyak 69,02% pasangan sumber–putaran tidak memiliki label segar. Cakupan berubah dari 25,44% menjadi 25,28% ketika penggantian Brier kedaluwarsa diaktifkan.
-
-Pada S6 dengan label acak lengkap, cakupan pada jeda 0, 2, 5 dan 10 putaran berturut-turut 26,95%, 26,93%, 26,70% dan 26,51%. Pada seleksi P8 dengan peluang 10% dan jeda dua putaran, penggantian nilai kedaluwarsa mengubah cakupan dari 26,95% menjadi 26,53%. Perubahan kecil pada cakupan agregat tidak menunjukkan bahwa estimasi Brier tetap akurat. Lampiran melaporkan seluruh konfigurasi, termasuk jendela lima dan dua puluh putaran.
-
-**Akurasi Brier historis.** Tabel berikut memakai jeda dua putaran. Persentase pada kolom label adalah peluang bersyarat di antara pengamatan yang memenuhi syarat. Kolom adaptasi menyatakan jumlah pasangan sumber dan seed yang mencapai kriteria dari 60 yang diperiksa.
-
-| Skenario | Label | MAE | RMSE | Spearman | Adaptasi | Jeda rata-rata (putaran) |
-|---|---|---:|---:|---:|---:|---:|
-| S4 | Acak 100% | 0,0151 | 0,0210 | 0,767 | 60/60 | 6,62 |
-| S4 | Acak 10% | 0,0542 | 0,0711 | 0,486 | 53/60 | 7,58 |
-| S4 | Seleksi P8 100% | 0,0652 | 0,0804 | 0,459 | 50/60 | 8,04 |
-| S4 | Seleksi P8 10% | 0,0793 | 0,1023 | 0,230 | 33/60 | 8,18 |
-| S6 | Acak 100% | 0,0110 | 0,0159 | 0,922 | 60/60 | 6,52 |
-| S6 | Acak 10% | 0,0349 | 0,0476 | 0,802 | 57/60 | 6,98 |
-| S6 | Seleksi P8 100% | 0,0516 | 0,0681 | 0,818 | 60/60 | 7,83 |
-| S6 | Seleksi P8 10% | 0,0448 | 0,0689 | 0,747 | 54/60 | 6,93 |
-
-Pada S4, seleksi P8 dengan label 10% menghasilkan MAE lebih dari lima kali nilai pada label acak lengkap. Hanya 33 dari 60 pasangan memenuhi kriteria adaptasi. Nilai 8,18 putaran tidak mewakili 27 pasangan lainnya. Karena setiap korelasi hanya membandingkan tiga sumber, koefisien per putaran memiliki resolusi rendah. Acuan memakai label lengkap dalam jendela historis yang sama dan tidak mengukur kemampuan meramalkan masa depan.
-
-### 5.7 Efisiensi komputasi
-
-| Kandidat | Laporan per kelompok | Korelasi median / P95 (ms) | Peringkat median / P95 (ms) | Metrik median / P95 (ms) | Python / proses (MiB) |
-|---:|---:|---:|---:|---:|---:|
-| 1.000 | 1 | 0,27 / 0,32 | 0,18 / 0,19 | 0,98 / 1,12 | 0,13 / 74,70 |
-| 10.000 | 1 | 3,42 / 6,67 | 1,91 / 2,15 | 10,09 / 11,01 | 1,18 / 77,79 |
-| 10.000 | 4 | 7,05 / 11,13 | 2,09 / 2,40 | 11,59 / 12,36 | 1,18 / 85,17 |
-| 100.000 | 1 | 51,37 / 56,31 | 22,41 / 23,53 | 101,13 / 104,82 | 10,75 / 112,00 |
-| 100.000 | 4 | 104,06 / 110,55 | 24,89 / 25,82 | 118,67 / 120,97 | 10,75 / 181,88 |
-
-Nilai tabel adalah waktu seluruh rangkaian dengan tiga sumber. Untuk 400.000 laporan, pengelompokan saja memproses sekitar 3,84 juta laporan per detik. Median waktu total pemeringkatan dibagi 100 putaran adalah 0,249 ms per putaran. Pada 10.000 kandidat dengan empat laporan, perubahan dari tiga menjadi 20 sumber menghasilkan median korelasi 7,05 dan 6,96 ms. Kunci C5 tidak memuat ID sumber sehingga pengujian ini tidak mengukur biaya integrasi sensor fisik. Pengukuran terpisah ini menggantikan tolok ukur awal lima pengulangan yang mencakup pekerjaan berbeda.
-
-## 6. Pembahasan dan ancaman terhadap validitas
-
-**Validitas internal.** Perubahan prevalensi dapat menjelaskan sebagian hasil simulasi awal. S2 menunjukkan informasi tambahan Brier terhadap prevalensi ketika distribusi label sama secara desain, tetapi keunggulan atas riwayat presisi belum terbukti. Kenaikan kecil P17 terhadap P15 perlu diuji kembali pada periode perubahan kalibrasi. S4 mengubah probabilitas, sehingga komposisi laporan yang melewati ambang ikut berubah.
-
-**Validitas pengukuran.** Episode proksi bergantung pada waktu, keluarga, dan identitas jaringan. Perubahan definisi episode dapat mengubah penyebut. Satu kredit per kelompok menjaga agar salah gabung tidak diberi kredit ganda, tetapi tidak mewakili seluruh bukti yang dapat dibaca manusia. Waktu selesai hanya dihitung untuk episode yang ditemukan dan harus ditafsirkan bersama tingkat kegagalan memenuhi tenggat.
-
-**Validitas eksternal.** Kedua dataset aliran tidak menyediakan pemetaan multisensor yang independen. AIT-ADS menambah bukti dari peringatan laboratorium dengan tiga kanal, tetapi identitas host pencatat tidak menetapkan identitas aset terdampak. Label waktu dapat mencakup aktivitas normal. Ketiadaan dampak independen menghalangi evaluasi penuh P20 pada sumber publik. Validasi lanjutan memerlukan tautan peringatan ke insiden yang diverifikasi serta metadata aset dari luar pemeringkat. Belum ada bukti penghematan waktu analis manusia.
-
-**Validitas statistik.** Replikasi seed mengukur ketidakpastian generator. Tiga puluh seed tidak mewakili tiga puluh organisasi. Kontras dan interval bersifat eksploratif. P7 dirumuskan setelah melihat CSE-CIC-IDS2018. Formula dibekukan untuk transfer, tetapi D0 hanya menjangkau satu episode. D1 dan D2 memperbaiki keteramatan dengan konsekuensi peningkatan alarm palsu. Berkas lengkap masih berasal dari hari uji yang sama. Hasil transfer tidak setara dengan replikasi prospektif di organisasi lain.
-
-## 7. Kesimpulan
-
-Peningkatan recall detektor tidak selalu menghasilkan lebih banyak episode yang ditinjau tepat waktu. Pada panel sampel, P8 menjangkau enam episode baik dengan D1 maupun D2 meskipun jumlah alarm berbeda jauh. Pada simulasi utama, P19 dan P20 memberi dua pilihan yang tidak saling mendominasi. P19 mengutamakan jumlah kejadian, sedangkan P20 mengutamakan dampak tertimbang. P20 juga melampaui P10 pada kedua tujuan. Intensitas laporan perlu diuji manfaatnya sebelum digunakan untuk menaikkan prioritas. Hasil ini mendukung pemilihan kebijakan menurut biaya dan tujuan operasi, dengan dua batas penting. Pada perubahan kalibrasi S4, faktor keandalan menurunkan cakupan P19 dibanding P8. Pada AIT-ADS, tambahan satu fase hanya terjadi di satu dari empat skenario uji, sehingga manfaat operasional P19 dan P20 belum dapat disimpulkan.
+Pada tiga klien simulasi, penjelasan dapat berubah meskipun kelas prediksi tetap sama. Setelah riwayat kesalahan, perubahan skor, dan pergeseran fitur tersedia, penambahan atribusi belum terbukti memperbaiki prakiraan skor Brier. Pada kapasitas satu klien, B2 mencatat jumlah temuan tertinggi di antara pemantau yang dapat diterapkan. Ketika dua klien diperiksa, selisih temuan B3 dan B4 menyusut dari 12 menjadi satu. Pada M4, penurunan kecil galat Brier tidak diikuti perbaikan prakiraan risiko serangan terlewat. Hasil ini memberi alasan untuk memisahkan fungsi diagnosis model dari penentuan prioritas pemeriksaan dalam rancangan sistem deteksi intrusi.
 
 ## Reproduksibilitas
 
-[Notebook](notebook10/paper10.ipynb), [petunjuk lokal](notebook10/README.md), [hasil awal](notebook10/hasil.md), [protokol transfer](notebook10/protocol.md), dan [lampiran perluasan](notebook10/revisi.md) menyertai naskah. [Hasil validasi lanjutan](notebook10/lanjutan.md) memuat dekomposisi D0–D2, sensitivitas, interval, kontrol dan pengukuran komputasi. Keluaran per aliran berada di `out_p10/`. Eksperimen menggunakan pemutaran ulang dan simulasi tanpa mitigasi aktif.
+[Notebook eksperimen](notebook9/paper9.ipynb), [petunjuk eksekusi lokal](notebook9/README.md), [checksum sumber](notebook9/sumber.sha256), dan [tabel rinci](notebook9/hasil.md) menyertai naskah. Skrip verifikasi memeriksa konsistensi prediksi dari bobot tersimpan, atribusi model beku dan batas waktu label. Ringkasan per sumber di `out_p9/source_records.csv` mencatat prakiraan beserta batas label terakhir dan fase berlakunya. Nilai prakiraan menyatakan galat probabilitas yang diharapkan pada satu panel dan tidak dapat ditafsirkan sebagai probabilitas serangan individual.
 
-[Lampiran E21–E24](notebook10/akhir.md) memuat rerata per kebijakan, seluruh 56 kontras dan profil komputasi. [Audit AIT-ADS](notebook10/ait.md) memuat jumlah laporan serta hasil per skenario. [Lampiran awal](notebook10/pendahuluan.md) mempertahankan analisis pendahuluan.
+[Lampiran perluasan](notebook9/tambahan.md) menyajikan hasil untuk tiga model, empat target, kontrol diagnostik, dan simulasi kapasitas pemeriksaan.
 
-## Referensi kerja
+## Referensi
 
-1. [A comprehensive approach to intrusion detection alert correlation](https://escholarship.org/uc/item/3r33v62n)
-2. [Building Attack Scenarios through Integration of Complementary Alert Correlation Methods](https://cs.fit.edu/~pkc/id/related/ning04ndss.pdf#page=1)
-3. [Probabilistic Alert Correlation](https://wenke.gtisc.gatech.edu/ids-readings/Valdes_Alert_Correlation.pdf#page=1)
-4. [Clustering intrusion detection alarms to support root cause analysis](https://research.ibm.com/publications/clustering-intrusion-detection-alarms-to-support-root-cause-analysis)
-5. [Intrusion detection alert management for high-speed networks: current researches and applications](https://doi.org/10.1002/sec.1366)
-6. [A Survey of Intrusion Alert Correlation and Its Design Considerations](https://www.tandfonline.com/doi/full/10.1080/02564602.2014.906864)
-7. [Alert Correlation in a Cooperative Intrusion Detection Framework](https://cs.fit.edu/~pkc/id/related/cuppens-ieeesp02.pdf#page=1)
-8. [Aggregation and correlation of intrusion-detection alerts](https://researchportal.ip-paris.fr/en/publications/aggregation-and-correlation-of-intrusion-detection-alerts/)
-9. [True Attacks, Attack Attempts, or Benign Triggers? An Empirical Measurement of Network Alerts in a Security Operations Center](https://www.usenix.org/conference/usenixsecurity24/presentation/yang-limin)
-10. [Alert Prioritisation in Security Operations Centres: A Systematic Survey on Criteria and Methods](https://doi.org/10.1145/3695462)
-11. [A Human Capital Model for Mitigating Security Analyst Burnout](https://www.usenix.org/sites/default/files/soups15_full_proceedings.pdf#page=369)
-12. [99% False Positives: A Qualitative Study of SOC Analysts’ Perspectives on Security Alarms](https://files.usenix.org/s3fs-public/cdn/sec22summer_alahmadi.pdf#page=1)
-13. [Humans and Automation: Augmenting Security Operation Centers](https://www.mdpi.com/2624-800X/4/3/20)
-14. [Learning to Rank for Alert Triage](https://www.osti.gov/servlets/purl/1365098#page=1)
-15. [Combating alert fatigue with AlertPro: Context-aware alert prioritization using reinforcement learning for multi-step attack detection](https://www.sciencedirect.com/science/article/pii/S0167404823004935)
-16. [NoDoze: Combatting Threat Alert Fatigue with Automated Provenance Triage](https://sts.cs.illinois.edu/papers/paper/NoDozeCombattingThre20190224.html)
-17. [DEEPCASE: Semi-Supervised Contextual Analysis of Security Events](https://research.utwente.nl/en/publications/deepcase-semi-supervised-contextual-analysis-of-security-events/)
-18. [A game-theoretic approach for alert prioritization](https://pure.psu.edu/en/publications/a-game-theoretic-approach-for-alert-prioritization/)
-19. [Database Audit Workload Prioritization via Game Theory](https://www.aronlaszka.com/publications/yan2019database/)
-20. [AI²: Training a big data machine to defend](https://people.csail.mit.edu/kalyan/AI2_Paper.pdf#page=1)
-21. [Robust and Scalable Trust Management for Collaborative Intrusion Detection](https://cs.uwaterloo.ca/research/tr/2008/CS-2008-21.pdf#page=1)
-22. [Design and Management of Collaborative Intrusion Detection Networks](https://rboutaba.cs.uwaterloo.ca/Papers/Conferences/2013/CarolIM13.pdf#page=1)
-23. [Brier. Verification of Forecasts Expressed in Terms of Probability](https://viterbi-web.usc.edu/~shaddin/teaching/cs699fa17/docs/Brier50.pdf#page=1)
-24. [Gneiting & Raftery. Strictly Proper Scoring Rules, Prediction, and Estimation](https://sites.stat.washington.edu/people/raftery/Research/PDF/Gneiting2007jasa.pdf)
-25. [On Calibration of Modern Neural Networks](https://proceedings.mlr.press/v70/guo17a)
-26. [Can you trust your model's uncertainty?  Evaluating predictive uncertainty under dataset shift](https://proceedings.neurips.cc/paper_files/paper/2019/hash/8558cb408c1d76621371888657d2eb1d-Abstract.html)
-27. [The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets.](https://pubmed.ncbi.nlm.nih.gov/25738806/)
-28. [Incident Response Recommendations and Considerations for Cybersecurity Risk Management: A CSF 2.0 Community Profile](https://csrc.nist.gov/pubs/sp/800/61/r3/final)
-29. [Guide for Conducting Risk Assessments](https://csrc.nist.gov/pubs/sp/800/30/r1/final)
-30. [Measurement Guide for Information Security: Volume 2 — Developing an Information Security Measurement Program](https://csrc.nist.gov/pubs/sp/800/55/v2/final)
-31. [Knapsack Problems](https://link.springer.com/book/10.1007/978-3-540-24777-7)
-32. [Sommer & Paxson. Outside the Closed World: On Using Machine Learning for Network Intrusion Detection](https://ieeexplore.ieee.org/document/5504793)
-33. [Troubleshooting an Intrusion Detection Dataset: the CICIDS2017 Case Study](https://intrusion-detection.distrinet-research.be/WTMC2021/tools_datasets.html)
-34. [UNB. CIC-DDoS2019](https://www.unb.ca/cic/datasets/ddos-2019.html)
-35. [UNB. CSE-CIC-IDS2018](https://www.unb.ca/cic/datasets/ids-2018.html)
-36. [11 Strategies of a World-Class Cybersecurity Operations Center](https://www.mitre.org/sites/default/files/2022-04/11-strategies-of-a-world-class-cybersecurity-operations-center.pdf?trk=public_post_comment-text#page=41)
-37. [Using attack graphs for correlating, hypothesizing, and predicting intrusion alerts](https://www.sciencedirect.com/science/article/pii/S014036640600137X)
-38. [From alert fatigue to autonomous defense: A systematic literature review of AI-driven SIEM–SOAR integration in security operations centers](https://www.sciencedirect.com/science/article/pii/S2590005626006909)
-39. Landauer, M., Skopik, F., & Wurzenberger, M. [AIT Alert Data Set](https://zenodo.org/records/8263181). Zenodo.
-40. Landauer, M., Skopik, F., & Wurzenberger, M. (2024). [Introducing a New Alert Data Set for Multi-Step Attack Analysis](https://doi.org/10.1145/3675741.3675748). CSET.
-41. Landauer, M., Skopik, F., Frank, M., Hotwagner, W., Wurzenberger, M., & Rauber, A. (2023). [Maintainable Log Datasets for Evaluation of Intrusion Detection Systems](https://doi.org/10.1109/TDSC.2022.3201582). IEEE Transactions on Dependable and Secure Computing, 20(4), 3466–3482.
+1. McMahan, H. B., dkk. (2017). [Communication-Efficient Learning of Deep Networks from Decentralized Data](https://proceedings.mlr.press/v54/mcmahan17a.html). AISTATS.
+2. Li, T., dkk. (2021). [Ditto: Fair and Robust Federated Learning Through Personalization](https://proceedings.mlr.press/v139/li21h). ICML.
+3. Guo, C., dkk. (2017). [On Calibration of Modern Neural Networks](https://proceedings.mlr.press/v70/guo17a.html). ICML.
+4. Ovadia, Y., dkk. (2019). [Can You Trust Your Model’s Uncertainty? Evaluating Predictive Uncertainty Under Dataset Shift](https://arxiv.org/abs/1906.02530). NeurIPS.
+5. Talpini, J., Sartori, F., & Savi, M. (2024). [Enhancing trustworthiness in ML-based network intrusion detection with uncertainty quantification](https://doi.org/10.1007/s40860-024-00238-8). Journal of Reliable Intelligent Environments.
+6. Cantone, M., Marrocco, C., & Bria, A. (2024). [Machine Learning in Network Intrusion Detection: A Cross-Dataset Generalization Study](https://doi.org/10.1109/ACCESS.2024.3472907). IEEE Access.
+7. Sundararajan, M., Taly, A., & Yan, Q. (2017). [Axiomatic Attribution for Deep Networks](https://proceedings.mlr.press/v70/sundararajan17a.html). ICML.
+8. Mougan, C., dkk. (2025). [Explanation Shift: How Did the Distribution Shift Impact the Model?](https://mlanthology.org/tmlr/2025/mougan2025tmlr-explanation/). TMLR.
+9. Wasif, D., Moore, T. J., Lu, C.-T., & Cho, J.-H. (2026). [Explainable Federated Learning via Global–Local Attribution Alignment](https://proceedings.mlr.press/v306/wasif26a.html). ICML.
+10. Canadian Institute for Cybersecurity. [CIC-IDS2017](https://www.unb.ca/cic/datasets/ids-2017.html). University of New Brunswick.
+11. Canadian Institute for Cybersecurity dan Communications Security Establishment. [CSE-CIC-IDS2018](https://www.unb.ca/cic/datasets/ids-2018.html). University of New Brunswick.
+12. Canadian Institute for Cybersecurity. [CIC-DDoS2019](https://www.unb.ca/cic/datasets/ddos-2019.html). University of New Brunswick.
+13. Moustafa, N., & Slay, J. (2015). [UNSW-NB15: A comprehensive data set for network intrusion detection systems](https://doi.org/10.1109/MilCIS.2015.7348942). MilCIS.
+14. [Federated Continual Learning with Weighted Inter-client Transfer](https://arxiv.org/abs/2003.03196)
+15. [Continual Federated Learning Based on Knowledge Distillation](https://ijcai.org/proceedings/2022/303)
+16. [Towards Efficient Replay in Federated Incremental Learning](https://ieeexplore.ieee.org/abstract/document/10657026)
+17. [Better Generative Replay for Continual Federated Learning](https://www.microsoft.com/en-us/research/publication/better-generative-replay-for-continual-federated-learning/)
+18. [Federated continual learning: A comprehensive survey on lifelong and privacy-preserving learning over distributed and non-stationary data](https://arxiv.org/abs/2606.11272)
+19. [FedL2P: Federated Learning to Personalize](https://proceedings.neurips.cc/paper_files/paper/2023/hash/2fb57276bfbaf1b832d7bfcba36bb41c-Abstract-Conference.html)
+20. [Federated Optimization in Heterogeneous Networks](https://proceedings.mlsys.org/paper/2020/hash/1f5fe83998a09396ebe6477d9475ba0c-Abstract.html)
+21. [Federated Explainable Artificial Intelligence: Roles, Architectures, Evaluation, and Open Challenges](https://arxiv.org/abs/2607.13045)
+22. [Explainable Federated Learning: Detecting Drift with Feature-Level Attribution Using SAGE](https://viscom.uni-ulm.de/publications/explainable-federated-learning-detecting-drift-with-feature-level-attribution-using-sage/)
+23. [Explainable federated learning through causal reasoning for intrusion detection in IoT](https://link.springer.com/article/10.1007/s43926-026-00292-z)
+24. [Sanity Checks for Saliency Maps](https://proceedings.neurips.cc/paper/2018/hash/294a8ed24b1ad22ec2e7efea049b8737-Abstract.html)
+25. [On the (In)fidelity and Sensitivity for Explanations](https://arxiv.org/abs/1901.09392)
+26. [A Unified Approach to Interpreting Model Predictions](https://arxiv.org/abs/1705.07874)
+27. [Failing Loudly: An Empirical Study of Methods for Detecting Dataset Shift](https://proceedings.neurips.cc/paper_files/paper/2019/hash/846c260d715e5b854ffad5f70a516c88-Abstract.html)
+28. [Leveraging Unlabeled Data to Predict Out-of-Distribution Performance](https://arxiv.org/abs/2201.04234)
+29. [Agreement-on-the-line: Predicting the Performance of Neural Networks under Distribution Shift](https://proceedings.neurips.cc/paper_files/paper/2022/hash/7a8d388b7a17df480856dff1cc079b08-Abstract.html)
+30. [Outside the Closed World: On Using Machine Learning for Network Intrusion Detection](https://ieeexplore.ieee.org/abstract/document/5504793)
+31. [Troubleshooting an Intrusion Detection Dataset: the CICIDS2017 Case Study](https://ieeexplore.ieee.org/abstract/document/9474286)
+32. [Explainable AI Approaches in Federated Learning: Systematic Review](https://pmc.ncbi.nlm.nih.gov/articles/PMC12914235/)
+33. [Federated SHAP: Privacy-Preserving and Consistent Post-hoc Explainability in Federated Learning](https://alerenda.github.io/assets/pdf/ML2026.pdf)

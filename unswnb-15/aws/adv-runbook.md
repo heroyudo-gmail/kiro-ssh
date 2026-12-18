@@ -7,7 +7,7 @@
 
 > **STATUS (per teardown terakhir):** Eksperimen SELESAI PENUH — 2 arah
 > (CIC→UNSW & UNSW→CIC) × 2 varian (clean/evasion) × 4 model × FGSM. Hasil masuk
-> `paper2-adversarial.tex` (Tabel `tab:aws` & `tab:aws_unsw`) + notebook 13 (sel 5b),
+> `paper3.tex` (Tabel `tab:aws` & `tab:aws_unsw`) + notebook 13 (sel 5b),
 > arsip 4 JSON di `unswnb-15/aws/paper2_aws/`. **Infra sudah DIHAPUS** (stack
 > `adv-far-ec2` & `adv-far-vpc` = DELETE_COMPLETE; tidak ada biaya berjalan).
 > Untuk mengulang: ikuti bagian **JALUR CEPAT** di bawah.
@@ -89,7 +89,7 @@ Kalau infra dimatikan lalu diulang, ikuti urutan minimal berikut. Estimasi total
    cp results/detect_evasion_advmetrics.json results/detect_evasion_UNSW_to_CIC.json
    ```
 5. Baca 4 JSON via SSM `cat` (JANGAN andalkan auto-upload S3 — lihat butir "jangan
-   diulang" #3). Salin angka ke `paper2-adversarial.tex` (Tabel~\ref{tab:aws} &
+   diulang" #3). Salin angka ke `paper3.tex` (Tabel~\ref{tab:aws} &
    `tab:aws_unsw`) + notebook `13_rangkuman_adversarial.ipynb` (sel 5b).
 6. **TEARDOWN** (Bagian 5): delete-stack `adv-far-ec2` lalu `adv-far-vpc`.
 

@@ -5,7 +5,7 @@ make_figures_en.py
 English-labeled versions of the two chart figures that previously carried
 Indonesian axis titles/labels (Figure 10 and Figure 13), rendered FROM THE SAME
 REAL EXPERIMENT DATA (results/compression_report.csv). This keeps the Indonesian
-paper (ijece-id.tex) using the ID figures while the English paper (ijece.tex)
+paper (ijece-id.tex) using the ID figures while the English paper (paper1.tex)
 uses these English figures.
 
 Output:

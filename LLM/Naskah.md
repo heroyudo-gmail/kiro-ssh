@@ -1,13 +1,12 @@
-## 01. Development of an AI-Based Autonomous Cyber Defense Architecture for Cyber Threat Detection, Analysis, Decision-Making, and Mitigation
+## 01. Pengembangan Arsitektur Pertahanan Siber Otonom Berbasis Kecerdasan Buatan untuk Deteksi, Analisis, Pengambilan Keputusan, dan Mitigasi Ancaman Siber
 
-**Pengembangan Arsitektur Pertahanan Siber Otonom Berbasis Kecerdasan Buatan untuk Deteksi, Analisis, Pengambilan Keputusan, dan Mitigasi Ancaman Siber**
+**Sidang Proposal Disertasi**
 
-**Dissertation Proposal Defense**
-
-Hero Yudo Martono
+Hero Yudo Martono  
+NIM 1026900012
 
 **Promotor :**  
-**Prof. Iwan Syarif, ST. MT, Ph.D**  
+**Prof. Iwan Syarif, S.Kom. M.Kom, Ph.D**  
 **Dr. Ferry Astika Saputra , ST, M.Sc**
 
 ---
@@ -21,15 +20,19 @@ Hero Yudo Martono
 3. **Respons insiden dapat terlambat.** Ketika deteksi, analisis dan mitigasi berjalan terpisah, analis perlu menyatukan bukti sebelum bertindak. Selama itu, ancaman dapat menyebar.
 4. **Pertahanan perlu adaptif dan otonom.** Organisasi dapat melatih detektor bersama untuk menghadapi perubahan trafik. Berdasarkan risiko bagi layanan, sistem menentukan kapan harus bertindak, membatalkan tindakan atau meminta tinjauan analis.
 
-**Research Need**  
-Sistem perlu menjelaskan dasar prediksi dan mengukur ketidakpastian sebelum memilih respons. Setelah mitigasi, sistem perlu memeriksa apakah layanan telah pulih.
+### Catatan penyaji halaman 02
+
+**Hanya untuk penyaji. Jangan tampilkan di slide PPT.**
+
+Bapak dan Ibu penguji, bayangkan tiba-tiba ada pengiriman data dalam jumlah besar dari sebuah server. Detektor memberi peringatan karena volume data jauh lebih tinggi dari biasanya. Apakah koneksi itu harus langsung diblokir? Bisa jadi server sedang menjalankan pencadangan rutin.
+
+Kalau sistem langsung memblokir koneksi itu, pencadangan bisa gagal. Karena itu, sistem perlu memeriksa jadwal pencadangan dan tujuan pengiriman data. Jika buktinya masih meragukan, sistem perlu meminta analis meninjau kasus tersebut.
+
+Jika sistem akhirnya memblokir koneksi berbahaya, tugasnya belum selesai. Sistem perlu memastikan pengiriman data yang berbahaya sudah berhenti dan layanan pencadangan kembali berjalan normal.
 
 ---
 
 ## 03. Research Questions and Objectives
-
-**General Objective**  
-Mengembangkan dan mengevaluasi arsitektur pertahanan siber otonom berbasis AI yang menghubungkan deteksi dan analisis ancaman dengan keputusan berbasis risiko, mitigasi, dan verifikasi pemulihan layanan.
 
 | Research Question | Specific Objective | Themes |
 |---|---|---|
@@ -38,60 +41,21 @@ Mengembangkan dan mengevaluasi arsitektur pertahanan siber otonom berbasis AI ya
 | **RQ3. Threat Analysis and Risk-Based Decision Making**<br>Bagaimana memilih prioritas insiden dan merekomendasikan respons berdasarkan bukti, risiko, dan ketidakpastian? | Menggabungkan penjelasan model dan konteks ancaman serta menguji kapan bantuan LLM memperbaiki rekomendasi. | **T4:** Threat Analysis and Intelligence<br>**T5:** Risk-Based Autonomous Decision Making |
 | **RQ4. Safe Autonomous Mitigation and Recovery**<br>Kapan mitigasi otonom lokal dan kolaboratif mengurangi kerugian tanpa melampaui batas gangguan layanan? | Menentukan batas kewenangan otomatis dan mengukur dampak tindakan hingga layanan tiap organisasi pulih. | **T5:** Risk-Based Autonomous Decision Making<br>**T6:** Autonomous Mitigation and Recovery |
 
----
+### Catatan penyaji halaman 03
 
-## 04A. State of the Art: Detection, Trustworthy AI, and Collaborative Learning
+**Hanya untuk penyaji. Jangan tampilkan di slide PPT.**
 
-| Research Theme | Prior Studies | Key Methods and Findings |
-|---|---|---|
-| **T1. Intelligent Threat Detection** | Sommer & Paxson (2010) [1]; Engelen dkk. (2021) [2]; Liu dkk. (2022) [3]; Cantone dkk. (2024) [4]; Fathima A H dkk. (2025) [5] | Audit ekstraksi fitur aliran (CICFlowMeter), evaluasi GBDT/DNN lintas-dataset, dan *adaptive memory replay* membuktikan bahwa artefak pelabelan, pergeseran kovariat, serta perubahan trafik menurunkan F1/MCC secara tajam di luar domain latih. |
-| **T2. Explainable and Trustworthy AI** | Guo dkk. (2017) [6]; Geifman & El-Yaniv (2019) [7]; Lundberg dkk. (2020) [8]; Arreche dkk. (2024) [9]; Talpini dkk. (2024) [10] | Atribusi *TreeSHAP* dan kerangka XAI-IDS memetakan kontribusi fitur lokal-ke-global, sementara *temperature scaling*, *selective classification* (*SelectiveNet*), dan kuantifikasi ketidakpastian menekan *overconfidence* pada distribusi tetap. |
-| **T3. Collaborative and Adaptive Learning** | McMahan dkk. (2017) [11]; Li dkk. (2020) [12]; Li dkk. (2021) [13]; Sarhan dkk. (2023) [14]; Carillo dkk. (2026) [15] | Agregasi *FedAvg*, regularisasi proksimal (*FedProx*), personalisasi (*Ditto*), dan *federated incremental learning* melatih detektor lintas-jaringan tanpa berbagi data mentah, namun rata-rata global kerap menyamarkan degradasi klien *non-IID* terlemah. |
+Tujuan saya adalah mengembangkan dan menguji arsitektur pertahanan siber otonom berbasis AI. Dalam contoh pencadangan tadi, sistem perlu mendeteksi lonjakan trafik, menganalisis penyebabnya, lalu menimbang risiko sebelum memutuskan apakah koneksi perlu diblokir. Setelah mengambil tindakan, sistem juga perlu memastikan layanan kembali berjalan normal.
 
-Nomor [1]–[15] merujuk pada publikasi di Lampiran A.
+Untuk mencapai tujuan itu, saya merumuskan empat pertanyaan penelitian. Dua pertanyaan pertama membahas keandalan deteksi dan cara organisasi belajar bersama. Dua pertanyaan berikutnya membahas cara menentukan prioritas insiden dan kapan sistem boleh bertindak sendiri.
 
 ---
 
-## 04B. State of the Art: Threat Analysis, Decision-Making, and Recovery
-
-| Research Theme | Prior Studies | Key Methods and Findings |
-|---|---|---|
-| **T4. Threat Analysis and Intelligence** | Hassan dkk. (2019) [16]; van Ede dkk. (2022) [17]; Yang dkk. (2024) [18]; Jalalvand dkk. (2024) [19]; Cai dkk. (2026) [20] | Studi empiris SOC mengungkap dominasi pemicu jinak; triase graf *provenance* (*NoDoze*), korelasi kontekstual (*DEEPCASE*), pemeringkatan multikriteria, dan ekstraksi aturan berbasis LLM mereduksi beban alarm tetapi sensitif terhadap kualitas konteks bukti. |
-| **T5. Risk-Based Autonomous Decision Making** | Kheir dkk. (2010) [21]; Stakhanova dkk. (2012) [22]; Mozannar & Sontag (2020) [23]; Foley dkk. (2024) [24]; Popa dkk. (2026) [25] | Pemodelan ketergantungan layanan, seleksi respons sensitif-biaya, kerangka *learning-to-defer* ke pakar, serta agen RL/MARL otonom mengoptimalkan kebijakan mitigasi di simulator tanpa batas keselamatan eksplisit saat bukti meragukan. |
-| **T6. Autonomous Mitigation and Recovery** | Continella dkk. (2016) [26]; Bartock dkk. (2016) [27]; Bouwman dkk. (2022) [28]; Wang dkk. (2024) [29]; Marchioro dkk. (2026) [30] | Penyimpanan *self-healing* (*ShieldFS*, *DeftPunk*) memulihkan integritas data pasca-ransomware, sedangkan panduan pemulihan NIST, pengukuran komunitas CTI, dan evaluasi NIRS menyoroti duplikasi laporan mitra serta gangguan kolateral layanan. |
-
-Nomor [16]–[30] merujuk pada publikasi di Lampiran B.
-
----
-
-## 05A. Research Gaps and Research Positioning: Detection, Trustworthy AI, and Collaborative Learning
-
-**Central Research Gap**  
-Studi terdahulu mengevaluasi deteksi, penjelasan model, triase peringatan, dan pemilihan respons secara terpisah; belum terukur bagaimana galat kalibrasi serta pergeseran distribusi pada tahap deteksi merambat menjadi risiko salah intervensi dan penundaan pemulihan layanan di setiap organisasi.
-
-| Research Theme | Research Gap | Proposed Approach |
-|---|---|---|
-| **T1. Intelligent Threat Detection**<br>*(RQ1)* | Evaluasi detektor umumnya mengasumsikan distribusi stasioner pada satu jaringan; belum memisahkan degradasi akibat ketidakselarasan fitur lintas-jaringan, kerentanan perturbasi adversarial terarah, serta pergeseran ambang keputusan saat trafik berubah sepanjang waktu. [1]–[5] | • **Paper 1:** Semantic Feature Mapping and Few-Shot Calibration for Cross-Network Intrusion Detection<br>• **Paper 2:** Adversarial Robustness of Cross-Network Intrusion Detection using Semantic Feature Mapping<br>• **Paper 3:** Beyond Drift Detection: Diagnosing Threshold Calibration and Model Adaptation Failures in Network Intrusion Detection under Limited Label Budgets |
-| **T2. Explainable and Trustworthy AI**<br>*(RQ1)* | Penjelasan fitur pasca-pelatihan belum menguji stabilitas atribusi lintas kondisi jaringan, belum mendeteksi kegagalan prediksi berkeyakinan tinggi (*high-confidence failures*) pada cakupan selektif yang setara, serta belum mengukur konsistensi penjelasan pada model federatif berkelanjutan. [6]–[10] | • **Paper 4:** Condition-Aware Explainable AI for Cross-Dataset Network Intrusion Detection: Failure Diagnosis and Label-Efficient Adaptation<br>• **Paper 5:** Beyond Confidence Calibration: Evaluating High-Confidence Failures and Selective Prediction in Cross-Network Intrusion Detection<br>• **Paper 9:** Trust and Explanation Consistency in Federated Continual Network Intrusion Detection under Distribution Shift |
-| **T3. Collaborative and Adaptive Learning**<br>*(RQ2)* | Agregasi federatif standar berfokus pada kenaikan rata-rata global tanpa menjamin generalisasi lintas-dataset maupun perlindungan bagi klien *non-IID* terlemah (*worst-off client*), serta belum mengisolasi kompromi antara personalisasi dan retensi pengetahuan saat muncul serangan baru. [11]–[15] | • **Paper 6:** Cross-Dataset Federated Learning for Network Intrusion Detection: Evaluating Global and Local Models across Heterogeneous Clients<br>• **Paper 7:** Worst-Client-Aware and Personalized Federated Learning for Heterogeneous Network Intrusion Detection<br>• **Paper 8:** Federated Continual Learning for Network Intrusion Detection: Disentangling the Effects of Replay, Calibration, and Personalization |
-
----
-
-## 05B. Research Gaps and Research Positioning: Threat Analysis, Decision-Making, and Recovery
-
-| Research Theme | Research Gap | Proposed Approach |
-|---|---|---|
-| **T4. Threat Analysis and Intelligence**<br>*(RQ3)* | Korelasi peringatan konvensional sering mengabaikan batas kuota tinjauan analis dan dinamika keandalan sumber, sementara konsultasi LLM belum dievaluasi secara berpasangan terhadap detektor terkalibrasi di bawah rasio biaya *false positive* dan *false negative* yang asimetris. [16]–[20] | • **Paper 10:** Cost-Aware Network Incident Prioritization under Limited Review Capacity: Alert Correlation and Dynamic Source Reliability<br>• **Paper 11:** When Should Network Intrusion Detection Systems Consult Large Language Models? An Empirical Study of Selective Triage, Decision Fusion, and Error Costs |
-| **T5. Risk-Based Autonomous Decision Making**<br>*(RQ3 / RQ4)* | Model respons sensitif-biaya dan agen RL otonom meminimalkan kerugian harapan di simulator, tetapi belum menetapkan batas cakupan otonomi maksimum yang secara simultan mengendalikan risiko kerugian ekor, gangguan kumulatif pada trafik sah, dan kapasitas eskalasi analis. [21]–[25] | • **Paper 12:** Quantifying the Limits of Autonomous Network Intrusion Response under Prediction Uncertainty and Operational Risk |
-| **T6. Autonomous Mitigation and Recovery**<br>*(RQ4)* | Pemulihan penyimpanan berfokus pada integritas berkas lokal pasca-ransomware, sedangkan pertahanan kolaboratif belum memisahkan efek pelatihan model federatif dari pertukaran bukti mitra saat keputusan maupun membatasi risiko kerugian tambahan pada penerima terburuk hingga layanan pulih. [26]–[30] | • **Paper 0:** Design of a cloud backup system based on multi-compression algorithms for ransomware attack mitigation<br>• **Paper 13:** Quantifying Collaboration Safety Boundaries in Federated Autonomous Cyber Defense under Heterogeneous Operational Risks |
-
----
-
-## 06. Proposed Autonomous Cyber Defense Architecture
+## 04. Proposed Autonomous Cyber Defense Architecture
 
 ![T3 mendukung pembelajaran lintas organisasi. Siklus lokal menghubungkan T1, T2, T4, T5, dan T6 dengan umpan balik ke T1.](gambar/06_architecture_themes.png)
 
-### Catatan penyaji halaman 06
+### Catatan penyaji halaman 04
 
 **Hanya untuk penyaji. Jangan tampilkan di slide PPT.**  
 Perkiraan durasi 60 detik.
@@ -106,38 +70,15 @@ Bagian bawah memperlihatkan sistem di satu organisasi. Misalnya, trafik penyimpa
 
 *Ikuti panah jingga dari T6 kembali ke T1.*
 
-Dalam simulasi, saya akan memeriksa apakah ancaman berkurang dan layanan kembali berfungsi. Setelah diverifikasi, hasil ini dapat membantu mengevaluasi kembali detektor. Selanjutnya, saya akan menjelaskan cara menguji arsitektur ini dan membandingkan pertahanan lokal dengan pertahanan kolaboratif.
+Dalam simulasi, saya akan memeriksa apakah ancaman berkurang dan layanan kembali berfungsi. Setelah diverifikasi, hasil ini dapat membantu mengevaluasi kembali detektor. Selanjutnya, saya akan menjelaskan cara menguji arsitektur ini dan mengukur keberhasilannya.
 
 ---
 
-<!-- Halaman 07 disembunyikan sementara. Pemetaan paper sudah ada di 05A dan 05B.
-## 07. Mapping the 14 Papers to Research Themes
-
-![Paper 0 — T6, Cloud Backup with Multiple Compression Algorithms for Ransomware Mitigation. Paper 1 — T1, Semantic Feature Mapping and Few-Shot Calibration for Cross-Network Intrusion Detection. Paper 2 — T1, Adversarial Robustness of Cross-Network Intrusion Detection. Paper 3 — T1, Distribution Drift, Threshold Calibration, and Model Adaptation. Paper 4 — T2, Condition-Aware Explainable AI for Cross-Dataset Network Intrusion Detection. Paper 5 — T2, Confidence Calibration and Selective Prediction in Cross-Network Intrusion Detection. Paper 6 — T3, Cross-Dataset Federated Learning for Network Intrusion Detection. Paper 7 — T3, Worst-Client-Aware and Personalized Federated Learning. Paper 8 — T3, Federated Continual Learning for Network Intrusion Detection. Paper 9 — T2, Trust and Explanation Consistency in Federated Continual Intrusion Detection. Paper 10 — T4, Cost-Aware Incident Prioritization under Limited Review Capacity. Paper 11 — T4, When Should Network Intrusion Detection Systems Consult Large Language Models?. Paper 12 — T5, Risk-Based Autonomous Network Defense with Evidence and Uncertainty Constraints. Paper 13 — T6, Federated Autonomous Cyber Defense with Threat Intelligence Sharing and LLM Reasoning](gambar/07_papers_by_theme.png)
-
-### Catatan penyaji halaman 07
-
-**Hanya untuk penyaji. Jangan tampilkan di slide PPT.**  
-Perkiraan durasi 50 detik.
-
-*Tunjuk kolom tengah dan kaitkan dengan arsitektur halaman 06. Cukup soroti hubungan antarbagian. Judul ditampilkan dalam versi ringkas. Paper 12 dan 13 masih berupa rancangan.*
-
-Paper 0 memberi saya titik awal untuk menilai keberhasilan pemulihan data. Paper 1 sampai 5 membahas dua pertanyaan yang saling terkait. Bisakah detektor mengenali ancaman di jaringan yang berbeda? Seberapa jauh kita dapat mempercayai hasilnya?
-
-*Tunjuk Paper 9. Setiap paper memiliki satu tema utama. Paper 9 menggunakan pembelajaran federatif dari T3, tetapi fokus evaluasinya adalah keandalan prediksi dan penjelasan pada T2.*
-
-Pada Paper 6 sampai 9, saya meneliti bagaimana organisasi belajar bersama dan apakah penjelasan model tetap konsisten ketika trafik berubah. Paper 10 dan 11 membahas prioritas insiden dan kapan bantuan LLM bermanfaat.
-
-*Tunjuk dua baris terakhir. Paper 12 berfokus pada kewenangan keputusan di T5. Paper 13 masuk T6 karena dampak kolaborasi diukur hingga layanan pulih.*
-
-Pada Paper 12, saya akan menguji kapan satu organisasi boleh bertindak secara otonom. Pada Paper 13, saya akan menguji apakah berbagi model dan bukti dengan mitra memperbaiki hasil pertahanan hingga layanan pulih. Selanjutnya, saya akan menjelaskan metode untuk membandingkan pertahanan lokal dan kolaboratif.
--->
-
-## 08A. Research Methodology and Experimental Design
+## 05A. Research Methodology and Experimental Design
 
 ![Lima tahap penelitian dari persiapan data hingga validasi statistik, disertai metrik untuk keandalan deteksi, pembelajaran kolaboratif, keputusan berbasis risiko, dan respons otonom.](gambar/08a_experimental_design.png)
 
-### Catatan penyaji halaman 08A
+### Catatan penyaji halaman 05A
 
 **Hanya untuk penyaji. Jangan tampilkan di slide PPT.**
 
@@ -153,35 +94,118 @@ Untuk RQ1, saya memeriksa ketepatan deteksi dan apakah tingkat keyakinan model s
 
 Pada RQ3, saya menilai biaya kesalahan dan beban analis. Pada RQ4, saya mengukur seberapa sering sistem dapat bertindak sendiri tanpa melampaui batas risiko. Saya juga memeriksa apakah laporan mitra justru menambah kerugian bagi organisasi tertentu.
 
-*Beralih ke 08B untuk menunjukkan dataset dan lingkungan pengujian. Jika ditanya, bedakan gangguan layanan yang dimodelkan dalam simulasi dari waktu pemulihan layanan nyata yang masih perlu diverifikasi.*
+*Beralih ke 05B untuk menunjukkan dataset dan lingkungan pengujian. Jika ditanya, bedakan gangguan layanan yang dimodelkan dalam simulasi dari waktu pemulihan layanan nyata yang masih perlu diverifikasi.*
 
 ---
 
-## 08B. Research Datasets and Experimental Environment
+## 05B. Research Datasets and Experimental Environment
 
-![Empat dataset publik untuk evaluasi deteksi lintas jaringan dan satu skenario AWS EC2 terisolasi dengan empat mesin penyerang, satu server target, dan satu mesin analisis trafik.](gambar/08b_datasets_aws.png)
+![Empat dataset publik, simulasi empat klien yang bertukar pembaruan model dengan server pusat, dan eksperimen AWS terpisah dengan empat mesin penyerang, satu target, dan satu mesin analisis.](gambar/08b_datasets_aws.png)
 
-### Catatan penyaji halaman 08B
+### Catatan penyaji halaman 05B
 
 **Hanya untuk penyaji. Jangan tampilkan di slide PPT.**
 
-Perkiraan durasi 45 detik.
+Perkiraan durasi 60 detik.
 
-*Tunjuk empat dataset di kiri. Setiap keterangan menunjukkan salah satu contoh penggunaan dataset.*
+*Tunjuk empat dataset di atas, lalu empat klien di kiri. Jelaskan satu putaran FedAvg dengan mengikuti panah hijau, biru, lalu hijau kembali.*
 
-Saya menggunakan empat dataset publik dengan pola trafik dan jenis serangan yang berbeda. Misalnya, saya dapat melatih detektor pada CIC-IDS2017, kemudian mengujinya pada CSE-CIC-IDS2018 untuk melihat apakah detektor tetap mengenali serangan ketika kondisi jaringan berubah.
+Dalam simulasi ini, setiap klien mewakili satu organisasi dan menggunakan satu dataset dengan karakteristik trafik yang berbeda. Pada awal putaran, server pusat membagikan model global yang sama kepada keempat klien. Setiap klien kemudian melatih model dengan data lokal sehingga parameternya bisa berbeda.
 
-*Ikuti panah oranye dari empat mesin ke server target, lalu panah putus-putus ke mesin analisis.*
+Panah biru menunjukkan pembaruan model yang dikirim ke pusat. Data trafik mentah tetap di masing-masing klien. Server menggabungkan pembaruan dengan rata-rata berbobot. Panah hijau menunjukkan model global terbaru yang menjadi titik awal bersama untuk putaran berikutnya.
 
-Pada beberapa eksperimen, saya juga menguji detektor dengan trafik yang dihasilkan di AWS. Dalam skenario ini, empat mesin menyimulasikan serangan ke satu server target. Mesin analisis memeriksa rekaman trafik tersebut. Pengujian ini membantu menilai kemampuan detektor di lingkungan cloud terkontrol. Keamanan tindakan mitigasi otomatis pada layanan produksi masih perlu diuji secara terpisah.
+*Beralih ke diagram kanan. Tegaskan bahwa ini eksperimen terpisah.*
 
-*Jika ditanya tentang jumlah mesin, jelaskan bahwa konfigurasi bergantung pada eksperimen. Paper 2 menggunakan dua instans EC2 karena fungsi target dan analisis digabung pada satu mesin.*
+Di AWS, empat mesin menyimulasikan serangan ke satu server target. Mesin keenam menganalisis rekaman trafik. Di sini saya menguji kemampuan detektor mengenali ancaman pada trafik yang dihasilkan dalam lingkungan cloud terkontrol.
+
+Setelah menjelaskan rancangan eksperimen, saya akan meninjau penelitian terdahulu yang mendasari keenam tema dalam arsitektur ini.
+
+*Jika ditanya tentang Paper 8, WCA-FedAvg menentukan bobot agregasi berdasarkan MCC validasi dan ukuran data lokal. Pada metode personalisasi seperti FedPer-Cal, sebagian parameter tetap spesifik untuk tiap klien.*
+
+*Jika ditanya tentang jumlah mesin, jelaskan bahwa konfigurasi bergantung pada eksperimen. Paper 3 menggunakan dua instans EC2 karena fungsi target dan analisis digabung pada satu mesin.*
 
 ---
 
+## 06A. State of the Art: Detection, Trustworthy AI, and Collaborative Learning
+
+| Research Theme | Prior Studies | Key Methods and Findings |
+|---|---|---|
+| **T1. Intelligent Threat Detection** | Sommer & Paxson (2010) [1]; Engelen dkk. (2021) [2]; Liu dkk. (2022) [3]; Cantone dkk. (2024) [4]; Fathima A H dkk. (2025) [5] | Audit ekstraksi fitur aliran (CICFlowMeter), evaluasi GBDT/DNN lintas-dataset, dan *adaptive memory replay* membuktikan bahwa artefak pelabelan, pergeseran kovariat, serta perubahan trafik menurunkan F1/MCC secara tajam di luar domain latih. |
+| **T2. Explainable and Trustworthy AI** | Guo dkk. (2017) [6]; Geifman & El-Yaniv (2019) [7]; Lundberg dkk. (2020) [8]; Arreche dkk. (2024) [9]; Talpini dkk. (2024) [10] | Atribusi *TreeSHAP* dan kerangka XAI-IDS memetakan kontribusi fitur lokal-ke-global, sementara *temperature scaling*, *selective classification* (*SelectiveNet*), dan kuantifikasi ketidakpastian menekan *overconfidence* pada distribusi tetap. |
+| **T3. Collaborative and Adaptive Learning** | McMahan dkk. (2017) [11]; Li dkk. (2020) [12]; Li dkk. (2021) [13]; Sarhan dkk. (2023) [14]; Carillo dkk. (2026) [15] | Agregasi *FedAvg*, regularisasi proksimal (*FedProx*), personalisasi (*Ditto*), dan *federated incremental learning* melatih detektor lintas-jaringan tanpa berbagi data mentah, namun rata-rata global kerap menyamarkan degradasi klien *non-IID* terlemah. |
+
+Nomor [1]–[15] merujuk pada publikasi di Lampiran A.
+
+---
+
+## 06B. State of the Art: Threat Analysis, Decision-Making, and Recovery
+
+| Research Theme | Prior Studies | Key Methods and Findings |
+|---|---|---|
+| **T4. Threat Analysis and Intelligence** | Hassan dkk. (2019) [16]; van Ede dkk. (2022) [17]; Yang dkk. (2024) [18]; Jalalvand dkk. (2024) [19]; Cai dkk. (2026) [20] | Studi empiris SOC mengungkap dominasi pemicu jinak; triase graf *provenance* (*NoDoze*), korelasi kontekstual (*DEEPCASE*), pemeringkatan multikriteria, dan ekstraksi aturan berbasis LLM mereduksi beban alarm tetapi sensitif terhadap kualitas konteks bukti. |
+| **T5. Risk-Based Autonomous Decision Making** | Kheir dkk. (2010) [21]; Stakhanova dkk. (2012) [22]; Mozannar & Sontag (2020) [23]; Foley dkk. (2024) [24]; Popa dkk. (2026) [25] | Pemodelan ketergantungan layanan, seleksi respons sensitif-biaya, kerangka *learning-to-defer* ke pakar, serta agen RL/MARL otonom mengoptimalkan kebijakan mitigasi di simulator tanpa batas keselamatan eksplisit saat bukti meragukan. |
+| **T6. Autonomous Mitigation and Recovery** | Continella dkk. (2016) [26]; Bartock dkk. (2016) [27]; Bouwman dkk. (2022) [28]; Wang dkk. (2024) [29]; Marchioro dkk. (2026) [30] | Penyimpanan *self-healing* (*ShieldFS*, *DeftPunk*) memulihkan integritas data pasca-ransomware, sedangkan panduan pemulihan NIST, pengukuran komunitas CTI, dan evaluasi NIRS menyoroti duplikasi laporan mitra serta gangguan kolateral layanan. |
+
+Nomor [16]–[30] merujuk pada publikasi di Lampiran B.
+
+---
+
+## 07A. Research Gaps and Research Positioning: Detection, Trustworthy AI, and Collaborative Learning
+
+| Research Theme | Research Gap | Proposed Approach |
+|---|---|---|
+| **T1. Intelligent Threat Detection**<br>*(RQ1)* | Evaluasi detektor umumnya mengasumsikan distribusi stasioner pada satu jaringan; belum memisahkan degradasi akibat ketidakselarasan fitur lintas-jaringan, kerentanan perturbasi adversarial terarah, serta pergeseran ambang keputusan saat trafik berubah sepanjang waktu. [1]–[5] | • **Paper 2:** Semantic Feature Mapping and Few-Shot Calibration for Cross-Network Intrusion Detection<br>• **Paper 3:** Adversarial Robustness of Cross-Network Intrusion Detection using Semantic Feature Mapping<br>• **Paper 4:** Beyond Drift Detection: Diagnosing Threshold Calibration and Model Adaptation Failures in Network Intrusion Detection under Limited Label Budgets |
+| **T2. Explainable and Trustworthy AI**<br>*(RQ1)* | Penjelasan fitur pasca-pelatihan belum menguji stabilitas atribusi lintas kondisi jaringan, belum mendeteksi kegagalan prediksi berkeyakinan tinggi (*high-confidence failures*) pada cakupan selektif yang setara, serta belum mengukur konsistensi penjelasan pada model federatif berkelanjutan. [6]–[10] | • **Paper 5:** Condition-Aware Explainable AI for Cross-Dataset Network Intrusion Detection: Failure Diagnosis and Label-Efficient Adaptation<br>• **Paper 6:** Beyond Confidence Calibration: Evaluating High-Confidence Failures and Selective Prediction in Cross-Network Intrusion Detection<br>• **Paper 10:** Trust and Explanation Consistency in Federated Continual Network Intrusion Detection under Distribution Shift |
+| **T3. Collaborative and Adaptive Learning**<br>*(RQ2)* | Agregasi federatif standar berfokus pada kenaikan rata-rata global tanpa menjamin generalisasi lintas-dataset maupun perlindungan bagi klien *non-IID* terlemah (*worst-off client*), serta belum mengisolasi kompromi antara personalisasi dan retensi pengetahuan saat muncul serangan baru. [11]–[15] | • **Paper 7:** Cross-Dataset Federated Learning for Network Intrusion Detection: Evaluating Global and Local Models across Heterogeneous Clients<br>• **Paper 8:** Worst-Client-Aware and Personalized Federated Learning for Heterogeneous Network Intrusion Detection<br>• **Paper 9:** Federated Continual Learning for Network Intrusion Detection: Disentangling the Effects of Replay, Calibration, and Personalization |
+
+### Catatan penyaji halaman 07A
+
+**Hanya untuk penyaji. Jangan tampilkan di slide PPT.**
+
+**Central Research Gap**
+
+Penelitian terdahulu sering menguji deteksi, penjelasan prediksi, penentuan prioritas peringatan, dan pemilihan respons secara terpisah. Yang masih perlu kita ukur adalah dampak kesalahan deteksi terhadap keputusan dan pemulihan layanan di tiap organisasi.
+
+Misalnya, ketika jadwal pencadangan berubah, pola trafik juga berubah. Detektor bisa sangat yakin bahwa trafik itu berbahaya, padahal pencadangan tersebut sah. Jika sistem langsung memblokir koneksi, berapa lama layanan akan terganggu? Apakah dampaknya sama di setiap organisasi? Inilah hubungan yang ingin saya teliti.
+
+---
+
+## 07B. Research Gaps and Research Positioning: Threat Analysis, Decision-Making, and Recovery
+
+| Research Theme | Research Gap | Proposed Approach |
+|---|---|---|
+| **T4. Threat Analysis and Intelligence**<br>*(RQ3)* | Korelasi peringatan konvensional sering mengabaikan batas kuota tinjauan analis dan dinamika keandalan sumber, sementara konsultasi LLM belum dievaluasi secara berpasangan terhadap detektor terkalibrasi di bawah rasio biaya *false positive* dan *false negative* yang asimetris. [16]–[20] | • **Paper 11:** Cost-Aware Network Incident Prioritization under Limited Review Capacity: Alert Correlation and Dynamic Source Reliability<br>• **Paper 12:** Quantifying the Impact of Selective LLM Consultation on Network Intrusion Detection under Asymmetric Error Costs |
+| **T5. Risk-Based Autonomous Decision Making**<br>*(RQ3 / RQ4)* | Model respons sensitif-biaya dan agen RL otonom meminimalkan kerugian harapan di simulator, tetapi belum menetapkan batas cakupan otonomi maksimum yang secara simultan mengendalikan risiko kerugian ekor, gangguan kumulatif pada trafik sah, dan kapasitas eskalasi analis. [21]–[25] | • **Paper 13:** Quantifying the Limits of Autonomous Network Intrusion Response under Prediction Uncertainty and Operational Risk |
+| **T6. Autonomous Mitigation and Recovery**<br>*(RQ4)* | Pemulihan penyimpanan berfokus pada integritas berkas lokal pasca-ransomware, sedangkan pertahanan kolaboratif belum memisahkan efek pelatihan model federatif dari pertukaran bukti mitra saat keputusan maupun membatasi risiko kerugian tambahan pada penerima terburuk hingga layanan pulih. [26]–[30] | • **Paper 1:** Design of a cloud backup system based on multi-compression algorithms for ransomware attack mitigation<br>• **Paper 14:** Quantifying Collaboration Safety Boundaries in Federated Autonomous Cyber Defense under Heterogeneous Operational Risks |
+
+---
+
+<!-- Halaman 08 disembunyikan sementara. Pemetaan paper sudah ada di 07A dan 07B.
+## 08. Mapping the 14 Papers to Research Themes
+
+![Paper 1 — T6, Cloud Backup with Multiple Compression Algorithms for Ransomware Mitigation. Paper 2 — T1, Semantic Feature Mapping and Few-Shot Calibration for Cross-Network Intrusion Detection. Paper 3 — T1, Adversarial Robustness of Cross-Network Intrusion Detection. Paper 4 — T1, Distribution Drift, Threshold Calibration, and Model Adaptation. Paper 5 — T2, Condition-Aware Explainable AI for Cross-Dataset Network Intrusion Detection. Paper 6 — T2, Confidence Calibration and Selective Prediction in Cross-Network Intrusion Detection. Paper 7 — T3, Cross-Dataset Federated Learning for Network Intrusion Detection. Paper 8 — T3, Worst-Client-Aware and Personalized Federated Learning. Paper 9 — T3, Federated Continual Learning for Network Intrusion Detection. Paper 10 — T2, Trust and Explanation Consistency in Federated Continual Intrusion Detection. Paper 11 — T4, Cost-Aware Incident Prioritization under Limited Review Capacity. Paper 12 — T4, Selective LLM Consultation under Asymmetric Error Costs. Paper 13 — T5, Limits of Autonomous Network Intrusion Response under Operational Risk. Paper 14 — T6, Collaboration Safety Boundaries in Federated Autonomous Cyber Defense](gambar/07_papers_by_theme.png)
+
+### Catatan penyaji halaman 08
+
+**Hanya untuk penyaji. Jangan tampilkan di slide PPT.**  
+Perkiraan durasi 50 detik.
+
+*Tunjuk kolom tengah dan kaitkan dengan arsitektur halaman 04. Cukup soroti hubungan antarbagian. Judul ditampilkan dalam versi ringkas. Paper 13 dan 14 masih berupa rancangan.*
+
+Paper 1 memberi saya titik awal untuk menilai keberhasilan pemulihan data. Paper 2 sampai 6 membahas dua pertanyaan yang saling terkait. Bisakah detektor mengenali ancaman di jaringan yang berbeda? Seberapa jauh kita dapat mempercayai hasilnya?
+
+*Tunjuk Paper 10. Setiap paper memiliki satu tema utama. Paper 10 menggunakan pembelajaran federatif dari T3, tetapi fokus evaluasinya adalah keandalan prediksi dan penjelasan pada T2.*
+
+Pada Paper 7 sampai 10, saya meneliti bagaimana organisasi belajar bersama dan apakah penjelasan model tetap konsisten ketika trafik berubah. Paper 11 dan 12 membahas prioritas insiden dan kapan bantuan LLM bermanfaat.
+
+*Tunjuk dua baris terakhir. Paper 13 berfokus pada kewenangan keputusan di T5. Paper 14 masuk T6 karena dampak kolaborasi diukur hingga layanan pulih.*
+
+Pada Paper 13, saya akan menguji kapan satu organisasi boleh bertindak secara otonom. Pada Paper 14, saya akan menguji apakah berbagi model dan bukti dengan mitra memperbaiki hasil pertahanan hingga layanan pulih. Selanjutnya, saya akan menjelaskan jadwal penelitian dan pengajuan naskah per semester.
+-->
+
 ## 09. Research Roadmap
 
-![Semester 1 dan 2 mencakup tiga paper yang sudah diajukan. Semester 3 menargetkan pengajuan Paper 3, 4, 5, 6, 7, 8, termasuk paper untuk persyaratan disertasi. Semester 4 menargetkan Paper 9, 10, 11, 12, 13 dan awal penulisan disertasi. Revisi berlanjut hingga presentasi akhir pada semester 5.](gambar/09_roadmap_semesters.png)
+![Semester 1 dan 2 mencakup tiga paper yang sudah diajukan. Semester 3 menargetkan pengajuan Paper 4, 5, 6, 7, 8, 9, termasuk paper untuk persyaratan disertasi. Semester 4 menargetkan Paper 10, 11, 12, 13, 14 dan awal penulisan disertasi. Revisi berlanjut hingga presentasi akhir pada semester 5.](gambar/09_roadmap_semesters.png)
 
 ### Catatan penyaji halaman 09
 
@@ -190,7 +214,7 @@ Perkiraan durasi 45 detik.
 
 *Tunjuk dua kolom hijau, lalu soroti semester 3.*
 
-Bapak dan Ibu penguji, tiga naskah sudah saya ajukan ke jurnal. Dalam roadmap ini, saya menempatkan Paper 0 pada semester pertama serta Paper 1 dan Paper 2 pada semester kedua.
+Bapak dan Ibu penguji, tiga naskah sudah saya ajukan ke jurnal. Dalam roadmap ini, saya menempatkan Paper 1 pada semester pertama serta Paper 2 dan Paper 3 pada semester kedua.
 
 Pada semester ketiga, saya menargetkan pengajuan enam naskah. Semester ini penting karena paper yang digunakan untuk memenuhi persyaratan disertasi harus diajukan pada semester ketiga.
 
@@ -206,11 +230,11 @@ Selanjutnya, saya akan menjelaskan kontribusi ilmiah yang menghubungkan seluruh 
 
 | RQ | Proposed Novelty | Kontribusi ilmiah |
 |---|---|---|
-| **RQ1**<br>Bagaimana menjaga keandalan deteksi lintas jaringan saat trafik dan pola serangan berubah? | **Paper 1**<br>Semantic Feature Mapping and Few-Shot Calibration | Mengusulkan metode pemetaan fitur semantik dan kalibrasi dengan sedikit data berlabel untuk deteksi intrusi lintas jaringan. |
-|  | **Paper 2**<br>Adversarial Robustness across Networks | Menyajikan bukti empiris tentang hubungan antara generalisasi lintas jaringan dan ketahanan detektor terhadap pengelakan adversarial. |
-|  | **Paper 3**<br>Drift and Threshold Calibration Failures | Mengusulkan prosedur diagnosis untuk membedakan kegagalan ambang keputusan, pembalikan arah skor, dan penurunan kemampuan pemeringkatan. |
-|  | **Paper 4**<br>Condition-Aware Explainable AI | Mengusulkan metode diagnosis berbasis perubahan atribusi TreeSHAP untuk menelusuri penyebab kegagalan deteksi lintas dataset. |
-|  | **Paper 5**<br>High-Confidence Failures and Selective Prediction | Menyajikan perbandingan tiga cara memilih kasus untuk ditinjau saat detektor sangat yakin bahwa trafik serangan adalah normal dan kuota tinjauan hanya 10%. |
+| **RQ1**<br>Bagaimana menjaga keandalan deteksi lintas jaringan saat trafik dan pola serangan berubah? | **Paper 2**<br>Semantic Feature Mapping and Few-Shot Calibration | Mengusulkan metode pemetaan fitur semantik dan kalibrasi dengan sedikit data berlabel untuk deteksi intrusi lintas jaringan. |
+|  | **Paper 3**<br>Adversarial Robustness across Networks | Menyajikan bukti empiris tentang hubungan antara generalisasi lintas jaringan dan ketahanan detektor terhadap pengelakan adversarial. |
+|  | **Paper 4**<br>Drift and Threshold Calibration Failures | Mengusulkan prosedur diagnosis untuk membedakan kegagalan ambang keputusan, pembalikan arah skor, dan penurunan kemampuan pemeringkatan. |
+|  | **Paper 5**<br>Condition-Aware Explainable AI | Mengusulkan metode diagnosis berbasis perubahan atribusi TreeSHAP untuk menelusuri penyebab kegagalan deteksi lintas dataset. |
+|  | **Paper 6**<br>High-Confidence Failures and Selective Prediction | Menyajikan perbandingan tiga cara memilih kasus untuk ditinjau saat detektor sangat yakin bahwa trafik serangan adalah normal dan kuota tinjauan hanya 10%. |
 
 ### Catatan penyaji halaman 10A
 
@@ -218,9 +242,9 @@ Selanjutnya, saya akan menjelaskan kontribusi ilmiah yang menghubungkan seluruh 
 
 Perkiraan durasi 30 detik.
 
-*Gunakan contoh lonjakan trafik pencadangan. Tunjuk Paper 3 dan Paper 5.*
+*Gunakan contoh lonjakan trafik pencadangan. Tunjuk Paper 4 dan Paper 6.*
 
-Saat trafik pencadangan melonjak, detektor bisa salah membedakan aktivitas normal dari serangan. Paper 3 membantu menilai apakah penyesuaian ambang saja cukup atau kemampuan model mengurutkan risiko juga menurun. Paper 5 membahas kesalahan yang sulit terlihat ketika model sangat yakin. Jika analis hanya sanggup memeriksa 10% kasus, kasus mana yang perlu didahulukan?
+Saat trafik pencadangan melonjak, detektor bisa salah membedakan aktivitas normal dari serangan. Paper 4 membantu menilai apakah penyesuaian ambang saja cukup atau kemampuan model mengurutkan risiko juga menurun. Paper 6 membahas kesalahan yang sulit terlihat ketika model sangat yakin. Jika analis hanya sanggup memeriksa 10% kasus, kasus mana yang perlu didahulukan?
 
 ---
 
@@ -228,10 +252,10 @@ Saat trafik pencadangan melonjak, detektor bisa salah membedakan aktivitas norma
 
 | RQ | Proposed Novelty | Kontribusi ilmiah |
 |---|---|---|
-| **RQ2**<br>Bagaimana organisasi belajar bersama tanpa kehilangan kemampuan mengenali ancaman lama? | **Paper 6**<br>Cross-Dataset Federated Learning | Mengusulkan protokol perbandingan model federatif dan lokal berdasarkan MCC gabungan, MCC tiap klien, dan MCC klien terlemah. |
-|  | **Paper 7**<br>Worst-Client-Aware Personalized Learning | Mengusulkan WCA-FedAvg untuk membobot pembaruan model berdasarkan kinerja validasi dan ukuran data, serta FedPer-Cal untuk personalisasi dan kalibrasi ambang tiap klien. |
-|  | **Paper 8**<br>Federated Continual Learning | Mengusulkan metode FCL-PerCal yang memadukan replay berstrata, regularisasi selektif, personalisasi, dan kalibrasi per fase untuk pembelajaran federatif berkelanjutan. |
-|  | **Paper 9**<br>Trust and Explanation Consistency | Menyajikan evaluasi nilai tambah perubahan atribusi Integrated Gradients dalam memperkirakan kinerja model federatif pada fase berikutnya. |
+| **RQ2**<br>Bagaimana organisasi belajar bersama tanpa kehilangan kemampuan mengenali ancaman lama? | **Paper 7**<br>Cross-Dataset Federated Learning | Mengusulkan protokol perbandingan model federatif dan lokal berdasarkan MCC gabungan, MCC tiap klien, dan MCC klien terlemah. |
+|  | **Paper 8**<br>Worst-Client-Aware Personalized Learning | Mengusulkan WCA-FedAvg untuk membobot pembaruan model berdasarkan kinerja validasi dan ukuran data, serta FedPer-Cal untuk personalisasi dan kalibrasi ambang tiap klien. |
+|  | **Paper 9**<br>Federated Continual Learning | Mengusulkan metode FCL-PerCal yang memadukan replay berstrata, regularisasi selektif, personalisasi, dan kalibrasi per fase untuk pembelajaran federatif berkelanjutan. |
+|  | **Paper 10**<br>Trust and Explanation Consistency | Menyajikan evaluasi nilai tambah perubahan atribusi Integrated Gradients dalam memperkirakan kinerja model federatif pada fase berikutnya. |
 
 ### Catatan penyaji halaman 10B
 
@@ -239,9 +263,9 @@ Saat trafik pencadangan melonjak, detektor bisa salah membedakan aktivitas norma
 
 Perkiraan durasi 30 detik.
 
-*Tunjuk Paper 7 dan Paper 8. Hubungkan Paper 9 dengan keandalan deteksi pada RQ1 melalui tema T2.*
+*Tunjuk Paper 8 dan Paper 9. Hubungkan Paper 10 dengan keandalan deteksi pada RQ1 melalui tema T2.*
 
-Ketika beberapa organisasi melatih model bersama, kenaikan kinerja rata-rata bisa menutupi penurunan di satu organisasi. Karena itu, Paper 7 memberi perhatian khusus pada klien dengan kinerja terendah. Paper 8 menguji apakah model masih mengenali ancaman lama setelah mempelajari trafik baru. Paper 9 menilai apakah perubahan penjelasan model membantu memperkirakan kinerja pada fase berikutnya.
+Ketika beberapa organisasi melatih model bersama, kenaikan kinerja rata-rata bisa menutupi penurunan di satu organisasi. Karena itu, Paper 8 memberi perhatian khusus pada klien dengan kinerja terendah. Paper 9 menguji apakah model masih mengenali ancaman lama setelah mempelajari trafik baru. Paper 10 menilai apakah perubahan penjelasan model membantu memperkirakan kinerja pada fase berikutnya.
 
 ---
 
@@ -249,11 +273,11 @@ Ketika beberapa organisasi melatih model bersama, kenaikan kinerja rata-rata bis
 
 | RQ | Proposed Novelty | Kontribusi ilmiah |
 |---|---|---|
-| **RQ3**<br>Bagaimana memilih prioritas insiden dan merekomendasikan respons berdasarkan bukti, risiko, dan ketidakpastian? | **Paper 10**<br>Cost-Aware Incident Prioritization | Mengusulkan kerangka evaluasi prioritas insiden yang memperhitungkan keterbatasan detektor dan biaya pemeriksaan peringatan oleh analis. |
-|  | **Paper 11**<br>Selective LLM Consultation | Menyajikan analisis biaya alarm palsu dan serangan terlewat untuk menentukan kapan konsultasi LLM selektif dan fusi keputusan bermanfaat. |
-| **RQ4**<br>Kapan mitigasi otonom lokal dan kolaboratif mengurangi kerugian tanpa melampaui batas gangguan layanan? | **Paper 0**<br>Cloud Backup for Ransomware Mitigation | Mengusulkan sistem pencadangan awan terisolasi dengan kompresi adaptif dan verifikasi integritas berkas hasil pemulihan. |
-|  | **Paper 12**<br>Limits of Autonomous Intrusion Response | Mengusulkan metode untuk mengestimasi cakupan maksimum respons otonom dengan membatasi peluang terlampauinya ambang kerugian, gangguan trafik sah, atau beban analis. |
-|  | **Paper 13**<br>Collaboration Safety Boundaries | Mengusulkan metode estimasi proporsi maksimum keputusan yang boleh berubah karena laporan mitra dengan membatasi risiko kerugian tambahan bagi penerima paling terdampak. |
+| **RQ3**<br>Bagaimana memilih prioritas insiden dan merekomendasikan respons berdasarkan bukti, risiko, dan ketidakpastian? | **Paper 11**<br>Cost-Aware Incident Prioritization | Mengusulkan kerangka evaluasi prioritas insiden yang memperhitungkan keterbatasan detektor dan biaya pemeriksaan peringatan oleh analis. |
+|  | **Paper 12**<br>Selective LLM Consultation | Menyajikan analisis biaya alarm palsu dan serangan terlewat untuk menentukan kapan konsultasi LLM selektif dan fusi keputusan bermanfaat. |
+| **RQ4**<br>Kapan mitigasi otonom lokal dan kolaboratif mengurangi kerugian tanpa melampaui batas gangguan layanan? | **Paper 1**<br>Cloud Backup for Ransomware Mitigation | Mengusulkan sistem pencadangan awan terisolasi dengan kompresi adaptif dan verifikasi integritas berkas hasil pemulihan. |
+|  | **Paper 13**<br>Limits of Autonomous Intrusion Response | Mengusulkan metode untuk mengestimasi cakupan maksimum respons otonom dengan membatasi peluang terlampauinya ambang kerugian, gangguan trafik sah, atau beban analis. |
+|  | **Paper 14**<br>Collaboration Safety Boundaries | Mengusulkan metode estimasi proporsi maksimum keputusan yang boleh berubah karena laporan mitra dengan membatasi risiko kerugian tambahan bagi penerima paling terdampak. |
 
 ### Catatan penyaji halaman 10C
 
@@ -261,15 +285,40 @@ Ketika beberapa organisasi melatih model bersama, kenaikan kinerja rata-rata bis
 
 Perkiraan durasi 40 detik.
 
-*Mulai dari RQ3, lalu tunjuk dua batas pada RQ4. Paper 12 juga mendukung RQ3 melalui tema T5.*
+*Mulai dari RQ3, lalu tunjuk dua batas pada RQ4. Paper 13 juga mendukung RQ3 melalui tema T5.*
 
-Pada RQ3, saya menilai insiden mana yang perlu diperiksa lebih dahulu dan kapan bantuan LLM mengurangi biaya kesalahan. Pada RQ4, Paper 12 mengukur seberapa sering sistem boleh bertindak sendiri. Paper 13 mengukur seberapa sering laporan mitra boleh mengubah keputusan itu tanpa menimbulkan risiko tambahan yang berlebihan bagi penerima paling terdampak.
+Pada RQ3, saya menilai insiden mana yang perlu diperiksa lebih dahulu dan kapan bantuan LLM mengurangi biaya kesalahan. Pada RQ4, Paper 13 mengukur seberapa sering sistem boleh bertindak sendiri. Paper 14 mengukur seberapa sering laporan mitra boleh mengubah keputusan itu tanpa menimbulkan risiko tambahan yang berlebihan bagi penerima paling terdampak.
 
-Kembali ke contoh pencadangan, Paper 0 memeriksa apakah berkas dapat dipulihkan secara utuh. Dampak keputusan mitigasi terhadap pemulihan layanan masih perlu diuji pada layanan nyata.
+Kembali ke contoh pencadangan, Paper 1 memeriksa apakah berkas dapat dipulihkan secara utuh. Dampak keputusan mitigasi terhadap pemulihan layanan masih perlu diuji pada layanan nyata.
 
 ---
 
-## 11. Research Summary and Expected Outcomes
+## 11. Research Paper Publication Status
+
+| Paper | Judul | Nama Publisher | Status |
+|---:|---|---|---|
+|  | A Feature-Reduced SSH Brute-Force Detection Method Using XGBoost on AWS Infrastructure | IES, 2026 | **Published** |
+| 1 | Design of a cloud backup system based on multi-compression algorithms for ransomware attack mitigation | Institute of Advanced Engineering and Science (IAES)<br>**IJECE**<br>February 2027 | **Published** |
+| 2 | Semantic Feature Mapping and Few-Shot Calibration for Cross-Network Intrusion Detection | Institute of Advanced Engineering and Science (IAES)<br>**IJ-AI** | **Submitted** |
+| 3 | Adversarial Robustness of Cross-Network Intrusion Detection using Semantic Feature Mapping | Institut Teknologi Bandung (ITB)<br>**JICTRA** | **Submitted** |
+
+### Catatan penyaji halaman 11
+
+**Hanya untuk penyaji. Jangan tampilkan di slide PPT.**
+
+Perkiraan durasi 25 detik.
+
+Dari 14 paper yang saya rencanakan, tiga sudah saya ajukan ke jurnal. Paper 1 membahas pemulihan data setelah serangan ransomware dan sudah terbit di IJECE. Paper 2 membahas kemampuan detektor mengenali ancaman lintas jaringan, sedangkan Paper 3 menguji ketahanannya terhadap perubahan masukan adversarial. Keduanya sudah saya ajukan, masing-masing ke IJ-AI dan JICTRA.
+
+*Gunakan empat status untuk memperbarui tabel ini, yaitu Submitted, Revised, Accepted, dan Published. Tambahkan Paper 4 sampai 14 setelah masing-masing diajukan.*
+
+*Status Paper 1 mengikuti informasi terbaru penulis. Roadmap masih mencantumkan jadwal terbit Februari 2027. Sebelum sidang, cocokkan status dengan halaman artikel atau DOI. Jika baru ada surat penerimaan dan artikel belum terbit daring, gunakan Accepted.*
+
+*Laman jurnal untuk rujukan penyaji tersedia di [IJECE](https://ijece.iaescore.com/index.php/IJECE), [IJ-AI](https://ijai.iaescore.com/index.php/IJAI), dan [JICTRA](https://journals.itb.ac.id/index.php/jictra).*
+
+---
+
+## 12. Research Summary and Expected Outcomes
 
 | Aspek | Target penelitian |
 |---|---|
@@ -281,7 +330,7 @@ Kembali ke contoh pencadangan, Paper 0 memeriksa apakah berkas dapat dipulihkan 
 
 > **Toward Intelligent, Adaptive, Collaborative, and Risk-Constrained Autonomous Cyber Defense.**
 
-### Catatan penyaji halaman 11
+### Catatan penyaji halaman 12
 
 **Hanya untuk penyaji. Jangan tampilkan di slide PPT.**
 
@@ -293,13 +342,13 @@ Saat trafik pencadangan melonjak, sistem perlu mengenali ancaman meskipun pola t
 
 ---
 
-## 12. Thank You — Questions and Discussion
+## 13. Thank You — Questions and Discussion
 
 **Terima kasih.**
 
 Hero Yudo Martono
 
-### Catatan penyaji halaman 12
+### Catatan penyaji halaman 13
 
 **Hanya untuk penyaji. Jangan tampilkan di slide PPT.**
 

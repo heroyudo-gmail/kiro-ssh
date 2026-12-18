@@ -1,18 +1,18 @@
-# Author Notes for Papers 12 and 13
+# Author Notes for Papers 13 and 14
 Prioritas berikutnya adalah validasi lintas hari dengan kebijakan beku. Panel representatif dengan bukti setara diperlukan jika cakupan RQ2 diperluas kembali ke pergeseran batas maksimum. Validasi cloud dan kalibrasi simulator menyusul ketika pekerjaan eksternal dimulai. Tahap akhir mencakup audit referensi, finalisasi gambar dan penulisan bahasa Inggris.
 **Khusus penulis. Seluruh file ini berada di luar naskah jurnal.**
 
-Kedua artikel masih berupa draf studi empiris. Paper 12 telah mencakup simulasi utama dan audit tambahan. RQ1–RQ4 di masing-masing artikel adalah pertanyaan khusus studi tersebut. Kode RQ pada disertasi merujuk pada empat pertanyaan di [naskah proposal](Naskah.md).
+Kedua artikel masih berupa draf studi empiris. Paper 13 telah mencakup simulasi utama dan audit tambahan. RQ1–RQ4 di masing-masing artikel adalah pertanyaan khusus studi tersebut. Kode RQ pada disertasi merujuk pada empat pertanyaan di [naskah proposal](Naskah.md).
 
 Kedua uji awal memakai 366 ID aliran yang sama. Dalam naskah akhir, jelaskan penggunaan ulang data dan rujuk studi pendamping sesuai status publikasinya. Jangan menjumlahkan keduanya menjadi 732 pengamatan independen. Target Q1 adalah sasaran publikasi. Urutan penulis, afiliasi, penulis korespondensi, pendanaan, dan pernyataan ketersediaan data perlu dikonfirmasi sebelum pengiriman.
 
-## [Paper 12](paper12.md)
+## [Paper 13](paper13.md)
 
-**Paper 12 · T5 — Risk-Based Autonomous Decision Making**
+**Paper 13 · T5 — Risk-Based Autonomous Decision Making**
 
 **Status** — Revisi kelima. Sasaran utama adalah kerangka pengukuran batas otonomi. Judul dipertahankan. Hasil belum membuktikan perubahan batas maksimum oleh LLM pada trafik representatif atau keamanan layanan nyata.
 
-Dalam [disertasi](roadmap_disertasi.md), Paper 12 menghubungkan analisis bukti dengan kewenangan respons lokal. Nomor RQ berikut khusus untuk Paper 12.
+Dalam [disertasi](roadmap_disertasi.md), Paper 13 menghubungkan analisis bukti dengan kewenangan respons lokal. Nomor RQ berikut khusus untuk Paper 13.
 
 ### Follow-up for the Promotor
 
@@ -70,7 +70,7 @@ Bagian 2.7 menambahkan sumber metodologis [67]–[73]. Identitas publikasi perlu
 
 Urutan kerja berikutnya mengikuti ketergantungan data. Dahulukan penyiapan panel dengan bukti setara serta pengujian lintas hari. Validasi cloud dan kalibrasi simulator menyusul ketika pekerjaan eksternal dimulai. Tahap terakhir mencakup audit, finalisasi gambar dan penulisan bahasa Inggris. Perkiraan lima minggu dari reviewer bergantung pada ketersediaan data dan infrastruktur.
 
-Dalam disertasi, Paper 12 menghubungkan deteksi dan analisis bukti dengan batas kewenangan keputusan lokal pada tema kelima. Pelaksanaan tindakan, pembatalan dan pengujian pengendali kewenangan dapat diteruskan pada tema keenam tanpa memperluas klaim Paper 12.
+Dalam disertasi, Paper 13 menghubungkan deteksi dan analisis bukti dengan batas kewenangan keputusan lokal pada tema kelima. Pelaksanaan tindakan, pembatalan dan pengujian pengendali kewenangan dapat diteruskan pada tema keenam tanpa memperluas klaim Paper 13.
 
 ### Third Review and Local Replication
 
@@ -125,7 +125,7 @@ Tarif, waktu layanan dan dampak tindakan adalah asumsi sintetis. Hasil ini belum
 
 - [Keluaran detektor sebelumnya](notebook11/), [perhitungan risiko](notebook12/l12_03.ipynb), dan [evaluasi pemeringkatan](notebook12/l12_04.ipynb).
 - [Ringkasan lokal](notebook12/out_l12_04/l12_04_summary_gemini.json) dan [data per aliran](notebook12/out_l12_03/results_366_gemini.jsonl).
-- Simpan konfigurasi dan hasil pemilihan kebijakan untuk Paper 13. Periksa kembali kelayakan pada setiap klien.
+- Simpan konfigurasi dan hasil pemilihan kebijakan untuk Paper 14. Periksa kembali kelayakan pada setiap klien.
 
 ### Reviewer Follow-up
 
@@ -158,18 +158,18 @@ Tabel B4 dapat direplikasi dari akar repositori dengan `py LLM/notebook12/l12_05
 
 ### Open Research Tasks
 
-- [ ] Periksa apakah ID hasil inferensi Paper 11 dapat dipasangkan dengan seluruh aliran uji.
+- [ ] Periksa apakah ID hasil inferensi Paper 12 dapat dipasangkan dengan seluruh aliran uji.
 - [ ] Tentukan sumber konteks aset, biaya respons dan kapasitas analis bersama promotor.
 - [ ] Pilih model lokal dan model pembanding yang dapat direplikasi.
 - [ ] Verifikasi literatur dan perbedaan metode sebelum menyatakan kebaruan.
 
-**Scope Relative to [Paper 13](paper13.md)** — Seluruh keputusan di sini memakai informasi satu organisasi. Manfaat pertukaran bukti antarklien diuji secara terpisah.
+**Scope Relative to [Paper 14](paper14.md)** — Seluruh keputusan di sini memakai informasi satu organisasi. Manfaat pertukaran bukti antarklien diuji secara terpisah.
 
 **Research Notes** — [Judul 1 dan 2](referensi/judul.md), [survei LLM](referensi/llm_survey.md), [integrasi LLM dan IDS](referensi/referensi2.md).
 
-## [Paper 13](paper13.md)
+## [Paper 14](paper14.md)
 
-**Paper 13 · T6 — Autonomous Mitigation and Recovery**
+**Paper 14 · T6 — Autonomous Mitigation and Recovery**
 
 **Target minimal 90 tercapai.** Nilai keseluruhan dari promotor meningkat dari 76 menjadi 88 lalu **92/100**. Penulis menjeda revisi setelah ulasan ketiga. Simulasi keputusan reviewer tetap *Major Revision*. Proyeksi 96–97/100 setelah revisi akhir merupakan estimasi subjektif kesiapan ilmiah. [Paket promotor](paper13_review_r3.zip) dan [paket reproduksi](paper13_reproduction_r3.zip).
 
@@ -188,11 +188,11 @@ Judul dipertahankan. Tabel 15 memakai 100 partisi lama. Tabel 18 memakai audit b
 | Penulisan dan reproduksi | 4 | 4,4 | 4,7 | 5 |
 | **Jumlah berbobot** | **76,5** | **87,4** | **91,4** | **100** |
 
-Promotor menetapkan nilai keseluruhan 92/100 untuk Paper 13(2). Jumlah komponen berbobot mencapai 91,4/100. Generalisasi lintas jaringan mendapat 85/100 dalam penilaian terpisah. Validasi operasional nyata mendapat nilai terendah, 40/100.
+Promotor menetapkan nilai keseluruhan 92/100 untuk Paper 14(2). Jumlah komponen berbobot mencapai 91,4/100. Generalisasi lintas jaringan mendapat 85/100 dalam penilaian terpisah. Validasi operasional nyata mendapat nilai terendah, 40/100.
 
 ### Reading the Results
 
-Paper 12 mengukur cakupan keputusan otomatis. Paper 13 mengukur seberapa sering bukti mitra boleh mengubah tindakan setelah federasi. Lima RQ artikel ini tidak mengubah empat RQ disertasi. Kaitan dengan tema keenam terletak pada konsekuensi mitigasi dan pemulihan simulasi.
+Paper 13 mengukur cakupan keputusan otomatis. Paper 14 mengukur seberapa sering bukti mitra boleh mengubah tindakan setelah federasi. Lima RQ artikel ini tidak mengubah empat RQ disertasi. Kaitan dengan tema keenam terletak pada konsekuensi mitigasi dan pemulihan simulasi.
 
 - **RQ1 dan RQ5.** Tabel 6 dan 10–12 menunjukkan bahwa interaksi bergantung pada profil biaya dan komposisi federasi. Jangan menyatakan bahwa kolaborasi selalu merugikan.
 - **RQ2.** Tabel 13–14 membandingkan gerbang dengan fusi langsung dan detektor tanpa laporan. Gerbang membantu dibandingkan fusi langsung, tetapi gagal mengungguli detektor saja pada transfer.
@@ -258,6 +258,6 @@ py LLM/notebook13/l13_20_payload.py
 
 [Hasil awal](notebook13/out_l13_04/outcomes.csv), [permutasi](notebook13/out_l13_07/permutations.csv), [kebijakan beku](notebook13/out_l13_07/frozen.csv), [MLP](notebook13/out_l13_07/mlp.csv), [replikasi](notebook13/out_l13_07/replication.csv), [uji Holm](notebook13/out_l13_07/replication_holm.csv). Nama mean_gate dan strict mewakili margin 0 dan 0,5. Paket reproduksi tidak menyertakan trafik mentah, cache atau arsip LLM. Audit isi dan metadata 68 referensi tetap terbuka.
 
-Berkas CIC tambahan berada di LLM/data/cic2018/cic2018_test.csv.gz. [Manifest audit](notebook13/out_l13_15/audit.json), [hasil sertifikasi](notebook13/out_l13_15/certification.csv), [perbandingan gerbang](notebook13/out_l13_15/benchmarks.csv), [SFM](notebook13/out_l13_15/sfm.csv), [blok jam](notebook13/out_l13_15/clock_blocks.csv), [skala](notebook13/out_l13_15/scale.csv) dan [pesan](notebook13/out_l13_15/payload.csv). Revisi ini menggunakan kembali keluaran tahap 04–13 dan menjalankan tahap 14–20. Referensi 65–68 berasal dari pustaka lokal Paper 12.
+Berkas CIC tambahan berada di LLM/data/cic2018/cic2018_test.csv.gz. [Manifest audit](notebook13/out_l13_15/audit.json), [hasil sertifikasi](notebook13/out_l13_15/certification.csv), [perbandingan gerbang](notebook13/out_l13_15/benchmarks.csv), [SFM](notebook13/out_l13_15/sfm.csv), [blok jam](notebook13/out_l13_15/clock_blocks.csv), [skala](notebook13/out_l13_15/scale.csv) dan [pesan](notebook13/out_l13_15/payload.csv). Revisi ini menggunakan kembali keluaran tahap 04–13 dan menjalankan tahap 14–20. Referensi 65–68 berasal dari pustaka lokal Paper 13.
 
 **Research Notes** — [Judul 1–4](referensi/judul.md), [pemetaan penelitian Level 2](referensi/referensi.md), [integrasi LLM dan IDS](referensi/referensi2.md), [daftar awal jurnal](referensi/daftar_jurnal.md).

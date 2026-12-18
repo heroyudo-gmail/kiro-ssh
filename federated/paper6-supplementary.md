@@ -1,6 +1,6 @@
-# Paper 6 — Supplementary Material (Appendix A & B)
+# Paper 7 — Supplementary Material (Appendix A & B)
 
-> Dipisahkan dari paper6-federated.md agar naskah utama mengikuti struktur artikel jurnal.
+> Dipisahkan dari paper7.md agar naskah utama mengikuti struktur artikel jurnal.
 
 ## Appendix A. Two-Client Experiments (Supporting)
 
