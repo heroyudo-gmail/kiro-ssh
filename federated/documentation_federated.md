@@ -1,4 +1,8 @@
-# Dokumentasi Percobaan — Paper 4 (Federated Cross-Network NIDS via SFM)
+# Dokumentasi Eksperimen Paper 7
+
+Gunakan [naskah utama](paper7.md) untuk hasil studi tiga klien dan [rencana penelitian](rencana7.md) untuk usulan empat klien. Catatan historis di bawah menggunakan penomoran lama, termasuk Paper 4 untuk studi federatif berbasis SFM. Judul, target jurnal, dan hasil setiap tahap berlaku untuk versi pada tahap tersebut.
+
+## Riwayat eksperimen federatif berbasis SFM
 
 > **Judul kerja:** *Federated Cross-Network NIDS via Semantic Feature Mapping:
 > can a shared semantic feature space solve feature-schema heterogeneity in
@@ -22,7 +26,7 @@
 > BERHASIL -> FedPer 0,731, clustered 0,745 (~centralized) -> failure boundary dapat
 > DIMITIGASI dengan personalisasi. NORMALISASI (nb13): FedAvg cross-dataset local-z=0,650
 > vs pooled-z=−0,026 -> 'kolaps' sebagian ARTEFAK pooled-z; narasi direvisi jadi
-> 'underperform bukan collapse' (local-z angka utama). NASKAH: paper6-federated.tex (target Q4, 'semantic feature
+> 'underperform bukan collapse' (local-z angka utama). NASKAH: paper7.tex (target Q4, 'semantic feature
 > alignment', self-contained). Lihat Bagian D–J (TEMA 1-4) + RINGKASAN ALUR 5 langkah.
 > **JANGAN mengarang angka** — placeholder `[TBD]`/`--` sampai hasil nyata.
 >
@@ -93,23 +97,23 @@ M5 − M0 = −0,106 [−0,118; −0,094]; M1 − M5 = +0,100 [0,085; 0,116]. Pe
 1. **FSFM sebagai metode tidak didukung.** Keuntungan atas irisan 9 fitur (M2) nyata, tetapi seluruhnya datang dari memakai semua fitur dengan isi-nol: M3 (isi-nol biasa) setara M5, di semua klien dan juga dengan FedProx (M8 vs M7). Tidak ada nilai tambah dari agregasi bertingkat.
 2. **Metode federated terbaik adalah yang sudah ada:** FedPer (0,840) dan FedProx isi-nol (0,811); keduanya mengalahkan M5.
 3. **Irisan 9 fitur tidak stabil untuk UNSW** (MCC 0,10–0,52 antar seed, simpangan baku 0,200 pada M2); isi-nol menstabilkan (simpangan baku 0,011). Dugaan (BELUM diuji): bendera "punya ekstensi" pada input bekerja sebagai penanda domain. Ablasi tanpa bendera akan mengujinya.
-4. **Local-only terbaik pada test klien sendiri** (0,870, setara terpusat 0,864). Ini TIDAK bertentangan dengan Paper 6: Paper 6 menilai local-only pada gabungan test dua klien (gagal ditransfer), sedangkan `jG_01` menilai tiap klien pada datanya sendiri. Nilai federasi untuk transfer lintas-domain tidak diukur di sini.
+4. **Local-only terbaik pada test klien sendiri** (0,870, setara terpusat 0,864). Ini TIDAK bertentangan dengan Paper 7: eksperimen awal Paper 7 menilai local-only pada gabungan test dua klien (gagal ditransfer), sedangkan `jG_01` menilai tiap klien pada datanya sendiri. Nilai federasi untuk transfer lintas-domain tidak diukur di sini.
 5. Sesuai pembacaan yang disepakati di `fsfm-design.md` ("H1 lolos, H2 gagal"): tingkat tidak lebih baik dari pad/FedPer. Klaim cadangan "setara, dengan biaya komunikasi/privasi lebih baik" TIDAK terukur oleh percobaan ini, jadi tidak boleh diklaim.
 
 ## Batasan percobaan
 
 Tiga klien saja, dua dari alat yang sama (CICFlowMeter); satu konfigurasi MLP numpy; faktor satuan tidak diterapkan pada data latih; simulasi dalam satu proses (bukan deployment AWS); privasi dan komunikasi agregasi bertingkat tidak diukur.
 
-## Dampak ke Paper 6
+## Dampak ke Paper 7
 
-`paper6-federated.tex` tetap TANPA SFM/FSFM; naskah tidak diubah oleh hasil ini. FSFM tidak bisa menjadi kontribusi keamanan utama. Hasil ini hanya layak dilaporkan sebagai hasil negatif yang jujur
-("agregasi bertingkat tidak menambah nilai di atas zero-padding dan FedPer pada setup ini"), dan terpisah dari klaim Paper 6.
+`paper7.tex` tetap TANPA SFM/FSFM; naskah tidak diubah oleh hasil ini. FSFM tidak bisa menjadi kontribusi keamanan utama. Hasil ini hanya layak dilaporkan sebagai hasil negatif yang jujur
+("agregasi bertingkat tidak menambah nilai di atas zero-padding dan FedPer pada setup ini"), dan terpisah dari klaim Paper 7.
 
 ---
 
-# HASIL RE-VALIDASI PAPER 6 (jH_01 + jH_02) — setelan kuat, tanpa SFM
+# HASIL RE-VALIDASI Paper 7 (jH_01 + jH_02) — setelan kuat, tanpa SFM
 
-> **Bagian ini adalah hasil terbaru untuk Paper 6** (`paper6-federated.tex`, sudah ditulis ulang sesuai hasil ini).
+> **Bagian ini adalah hasil terbaru untuk Paper 7** (`paper7.tex`, sudah ditulis ulang sesuai hasil ini).
 > Angka dari eksekusi nyata di SageMaker (1 Des 2026), 3 kondisi x 5 seed {13,42,101,202,303}, bukan data uji kering.
 > Notebook: `notebooks/02_survey-tanpaSFM/jH_01_revalidate_strong.ipynb` dan `jH_02_budget_sensitivity.ipynb`.
 > Hasil di S3: `federated_journal/reval/results/` (jH_01) dan `federated_journal/reval2/results/` (jH_02); salinan lokal
@@ -159,7 +163,7 @@ di far9 E5 turun dari 0,677 (ronde 60) ke 0,633 (ronde 100). Kerugian terhadap t
 
 ## Status naskah dan batasan
 
-- `paper6-federated.tex`: judul diganti menjadi "Cross-Dataset Federated Learning for Network Intrusion Detection: Performance, Normalization, and Heterogeneity Analysis" (alternatif 1 dari review); abstrak, kontribusi, bagian 4.5 (re-validasi), 4.6 (anggaran), diskusi, ancaman validitas, dan kesimpulan ditulis ulang. `paper6-federated.txt` (plain-text untuk Word) dan `paper7.md` (versi Indonesia) dibuat dari `.tex`; sinkronkan ulang bila `.tex` berubah.
+- `paper7.tex`: judul diganti menjadi "Cross-Dataset Federated Learning for Network Intrusion Detection: Performance, Normalization, and Heterogeneity Analysis" (alternatif 1 dari review); abstrak, kontribusi, bagian 4.5 (re-validasi), 4.6 (anggaran), diskusi, ancaman validitas, dan kesimpulan ditulis ulang. Arsip teks JICTRA untuk Word dan `paper7.md` (versi Indonesia) dibuat dari `.tex`; sinkronkan ulang bila `.tex` berubah.
 - **Eksperimen adversarial (R5, R6) belum diuji ulang dengan model setelan kuat**; naskah menyatakannya sebagai batasan.
 - **TODO sebelum submit:** pilih jurnal dan cek kuartilnya sendiri di Scimago/Scopus Sources; konversi ke templat jurnal; abstrak ~330 kata mungkin perlu dipangkas.
 - Belum dikerjakan: sumber data ketiga, pemeriksaan kebocoran (deduplikasi, split waktu), sapuan jumlah klien, personalisasi.
@@ -190,15 +194,15 @@ Dari dua review pembaca (skor rata-rata 7,2 dari 10; skor terendah validitas dat
 
 | File | Ukuran | Bahasa | Status | Isi singkat |
 |---|---|---|---|---|
-| **`paper6-federated.tex`** | ~70 KB | Inggris | **NASKAH AKTIF — siap submit** | Versi FINAL Paper 6 untuk JICTRA (ITB, Scopus Q4). Judul: *"When Does Cross-Dataset Federated Learning Work for Network Intrusion Detection? A Controlled Study with Semantic Feature Alignment."* Angka hasil NYATA sudah terisi (homogen MCC 0,563/0,674; cross-dataset FedAvg 0,650; FedPer 0,731; centralized 0,745). Framing temuan-terkontrol: SFM perlu tapi tak cukup; FedPer menutup gap. Gaya referensi IEEE, TNR 11pt, maks 20 hlm. |
-| **`nids-fl.tex`** | ~25 KB | Indonesia | TIDAK terkait Paper 6 | Materi kuliah MK Cyber Security: *review paper state-of-the-art* FL untuk NIDS, studi kasus metode **Fed-ANIDS** (Expert Systems with Applications, 2023). Bukan naskah riset kita; sekadar bahan ajar/telaah literatur yang kebetulan satu folder. |
+| **`paper7.tex`** | ~70 KB | Inggris | **NASKAH AKTIF — siap submit** | Versi FINAL Paper 7 untuk JICTRA (ITB, Scopus Q4). Judul: *"When Does Cross-Dataset Federated Learning Work for Network Intrusion Detection? A Controlled Study with Semantic Feature Alignment."* Angka hasil NYATA sudah terisi (homogen MCC 0,563/0,674; cross-dataset FedAvg 0,650; FedPer 0,731; centralized 0,745). Framing temuan-terkontrol: SFM perlu tapi tak cukup; FedPer menutup gap. Gaya referensi IEEE, TNR 11pt, maks 20 hlm. |
+| **`nids-fl.tex`** | ~25 KB | Indonesia | TIDAK terkait Paper 7 | Materi kuliah MK Cyber Security: *review paper state-of-the-art* FL untuk NIDS, studi kasus metode **Fed-ANIDS** (Expert Systems with Applications, 2023). Bukan naskah riset kita; sekadar bahan ajar/telaah literatur yang kebetulan satu folder. |
 
-**Kesimpulan hubungan:** `paper6-federated.tex` adalah NASKAH AKTIF Paper 6 (riset federated).
+**Kesimpulan hubungan:** `paper7.tex` adalah NASKAH AKTIF Paper 7 (riset federated).
 Draf awal berbahasa Indonesia (dulu `paper-4.tex`, framing optimis "SFM menyelesaikan heterogenitas",
 seluruh angka `[TBD]`) **sudah dibuang** karena usang dan menyesatkan: temuan nyata (RUN-1/RUN-2)
 justru temuan-negatif ("SFM perlu tapi tak cukup; FedAvg kolaps, FedPer memulihkan"). `nids-fl.tex`
-berdiri sendiri (materi kuliah, bukan Paper 6). **Untuk submit, pakai `paper6-federated.tex`.**
-Versi plain-text untuk transfer ke Word JICTRA ada di `paper6-federated.txt`.
+berdiri sendiri (materi kuliah, bukan Paper 7). **Untuk submit, pakai `paper7.tex`.**
+Versi teks untuk Word JICTRA merupakan arsip lama.
 
 ---
 
@@ -750,7 +754,7 @@ diwarisi dari `unswnb-15/notebooks/01,02,05`. JANGAN mengarang angka.
 | 10 | Jembatan non-IID bertingkat (nb09) — titik putus | ✅ selesai: UNSW putus α≈0,1; CIC tahan sampai α=0,01 (asimetri prior-label) |
 | 11 | Eksperimen one-class federated (nb10) — mitigasi | ✅ selesai: federated-AE 0,039 (gagal); diagnosa = ruang SFM kurang separable |
 | 12 | Mitigasi heterogeneity-aware (nb12) — FedPer/clustered | ✅ selesai: FedPer 0,731 / clustered 0,745 (~centralized) — mitigasi BERHASIL |
-| 13 | Naskah JICTRA (target Scopus Q4 ITB) | ◐ draft `paper6-federated.tex` (self-contained, revisi 2 review, +mitigasi); kompilasi Overleaf |
+| 13 | Naskah JICTRA (target Scopus Q4 ITB) | ◐ draft `paper7.tex` (self-contained, revisi 2 review, +mitigasi); kompilasi Overleaf |
 
 ## N. ROADMAP BERTAHAP (langkah kerja)
 

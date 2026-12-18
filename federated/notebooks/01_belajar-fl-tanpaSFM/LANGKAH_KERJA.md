@@ -86,5 +86,5 @@ Di `../02_survey-tanpaSFM/`:
   `../documentation_federated.md` TEMA 2). Reviewer menghargai kejujuran yang dianalisis.
 - **Model identik** di semua notebook belajar & survey: MLP numpy `d->128->64->1`,
   z-score lokal per-klien (lihat `../aws/fed_node_survey.py`). Jangan ubah tanpa alasan.
-- **SFM tidak dipakai di jalur ini.** Folder `../03_federated-denganSFM/` (Paper 6) TERPISAH.
+- **SFM tidak dipakai di jalur ini.** Folder `../03_federated-denganSFM/` (Paper 7) TERPISAH.
 - **Shell:** jangan tulis file lewat PowerShell `Set-Content -Encoding UTF8` (menambah BOM).

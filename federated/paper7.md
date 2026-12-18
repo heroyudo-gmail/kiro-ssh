@@ -5,7 +5,7 @@
 **Penulis:** Hero Yudo Martono, Iwan Syarif, Ferry Astika Saputra
 **Afiliasi:** Politeknik Elektronika Negeri Surabaya (PENS), Surabaya, Indonesia — hero@pens.ac.id, iwanarif@pens.ac.id, ferryas@pens.ac.id
 
-> **Catatan versi.** Naskah kerja berbahasa Indonesia untuk artikel jurnal (tiga klien, MCC gabungan sebagai metrik utama). Eksperimen pendukung dua klien dan *baseline* lama (Lampiran A dan B) telah dipisahkan ke berkas suplemen tersendiri (paper6-supplementary.md) agar struktur naskah sesuai standar artikel jurnal. Versi Inggris yang akan dikirim ada di paper6-federated.tex. Angka tiga klien dari journal_out/threenode*. Angka memakai titik desimal. Naskah ini tidak memakai SFM.
+> **Catatan versi.** Naskah kerja berbahasa Indonesia untuk artikel jurnal (tiga klien, MCC gabungan sebagai metrik utama). Eksperimen pendukung dua klien dan *baseline* lama (Lampiran A dan B) telah dipisahkan ke berkas suplemen tersendiri (paper7-supplementary.md) agar struktur naskah sesuai standar artikel jurnal. Versi Inggris yang akan dikirim ada di paper7.tex. Angka tiga klien dari journal_out/threenode*. Angka memakai titik desimal. Naskah ini tidak memakai SFM.
 
 ---
 

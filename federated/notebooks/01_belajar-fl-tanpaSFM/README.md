@@ -53,5 +53,5 @@ single-dataset; versi cross-dataset (**R3**) dan adversarial (**R5/R6**) ada di
 ## Hubungan dengan folder lain
 - `../02_survey-tanpaSFM/` : versi RISET (cross-dataset, multi-seed CI, adversarial)
   -> paper utama `../paper-survey.md`. Logika FedAvg/FedProx/MLP identik dengan folder ini.
-- `../03_federated-denganSFM/` : eksperimen Paper 6 berbasis SFM (TERPISAH, bukan rujukan).
+- `../03_federated-denganSFM/` : eksperimen Paper 7 berbasis SFM (TERPISAH, bukan rujukan).
 - `../04_adversarial-fl/` : eksperimen serangan/pertahanan FL.

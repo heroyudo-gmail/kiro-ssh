@@ -1,4 +1,4 @@
-"""Fast 8-vCPU runner for Paper 6 fixes: jJ_01 (train-only imputation) & jJ_02 (duration unit + proxy ablation).
+"""Fast 8-vCPU runner for Paper 7 fixes: jJ_01 (train-only imputation) & jJ_02 (duration unit + proxy ablation).
 Designed for AWS ml.m5.2xlarge (8 vCPU, 32 GB RAM, 50 GB EBS):
 - float32 + single-thread BLAS per worker + ProcessPoolExecutor(max_workers=8)
 - Incremental CSV & S3 checkpointing after every completed (variant, track, seed) job
