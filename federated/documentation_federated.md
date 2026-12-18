@@ -1,6 +1,6 @@
-# Dokumentasi Eksperimen Paper 7
+﻿# Dokumentasi Eksperimen Paper 7
 
-Gunakan [naskah utama](paper7.md) untuk hasil studi tiga klien dan [rencana penelitian](rencana7.md) untuk usulan empat klien. Catatan historis di bawah menggunakan penomoran lama, termasuk Paper 4 untuk studi federatif berbasis SFM. Judul, target jurnal, dan hasil setiap tahap berlaku untuk versi pada tahap tersebut.
+Gunakan [naskah utama](paper7.md) untuk hasil studi tiga klien, Bagian S di bawah untuk usulan empat klien, dan [narasi presentasi](narasi7.md) untuk urutan slide ke promotor. Catatan historis di bawah menggunakan penomoran lama, termasuk Paper 4 untuk studi federatif berbasis SFM. Judul, target jurnal, dan hasil setiap tahap berlaku untuk versi pada tahap tersebut.
 
 ## Riwayat eksperimen federatif berbasis SFM
 
@@ -1002,4 +1002,60 @@ sampai R round / konvergen. **Pertukaran lewat S3 → node tak perlu saling buka
 > **Status R:** topologi DITETAPKAN = **3 EC2 IP publik, tanpa NAT, SG ketat + SSM,
 > bobot via S3.** CloudFormation `aws/fed-vpc-3ec2-public.yaml` + skrip server/client +
 > runbook disusun di Fase 2 (Bagian N), mengikuti pola `unswnb-15/aws/`.
+
+## S. Rencana pengembangan Paper 7 (dipindahkan dari `rencana7.md`, yang kini menjadi `narasi7.md`)
+
+Berkas naskah: [paper7.md](paper7.md) (acuan utama), [paper7.tex](paper7.tex) (LaTeX Inggris),
+[paper7id.tex](paper7id.tex) (LaTeX Indonesia), [paper7-supplementary.md](paper7-supplementary.md)
+(Lampiran A dan B). Cakupan naskah saat ini: tiga klien (CIC-IDS2017, CSE-CIC-IDS2018, UNSW-NB15),
+FedAvg/FedProx/FedPer vs Local-only/Local-routed/Terpusat, MCC gabungan/per klien/minimum, dan
+CIC-DDoS2019 sebagai jaringan baru untuk uji *zero-shot* dengan normalisasi tanpa label.
+
+### S.1 Target publikasi
+* **Opsi utama (Q2):** JOIV, *International Journal on Informatics Visualization* — `https://joiv.org/index.php/joiv/index`
+* **Opsi alternatif (Q3):** JOIN, *Jurnal Online Informatika* (maks. 10 halaman) — `https://join.if.uinsgd.ac.id/index.php/join`
+
+### S.2 Posisi dan status butir rencana
+* **Jenis paper:** studi evaluasi empiris dan protokol (*trade-off study*), **tanpa SFM**.
+* **Sudah selesai di naskah** (Bagian 5.3–5.4 `paper7.md`): imputasi median latih-saja, konversi satuan
+  `duration` (`clean_u`), ablasi tanpa fitur proksi (`F7`, `F74P`), deduplikasi, dan audit duplikat
+  lintas-klien.
+* **Tumpang tindih dengan Paper 8** (`federated1/`, empat klien): perluasan ke 4 klien dengan
+  CIC-DDoS2019, SCAFFOLD, FedNova, ambang per klien, dan skenario *few-label* sudah dikerjakan di sana.
+  Bila tetap ditambahkan ke Paper 7, batas kontribusi kedua paper harus ditegaskan agar tidak dianggap
+  *salami slicing*. Bila CIC-DDoS2019 dilatih sebagai klien keempat, hasilnya harus dilaporkan terpisah
+  dari uji *zero-shot*.
+
+### S.3 Usulan 4 klien (bila dikerjakan)
+
+| Klien | Dataset | Ekstraktor | Fitur | Sumber data | Catatan |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| 1 | `CIC-IDS2017` | CICFlowMeter | 76 | S3 / CSV mentah | Split 70/30 terstratifikasi, *cap* 100k latih |
+| 2 | `CSE-CIC-IDS2018` | CICFlowMeter | 76 | S3 / CSV mentah | Split 70/30 terstratifikasi, *cap* 100k latih |
+| 3 | `CIC-DDoS2019` | CICFlowMeter | 76 | `CICDDoS2019/data/cleaned_train.pkl`, `cleaned_test.pkl` | Day-split resmi; pertahankan **seluruh** `BENIGN` (`7.315` latih, `5.484` uji), lalu *subsample* serangan |
+| 4 | `UNSW-NB15` | Argus/Bro | 9 inti | `unswnb-15/` / S3 | Partisi resmi dengan *prior shift* |
+
+* **Metode tambahan yang diusulkan:** SCAFFOLD (*control variates*), FedNova (normalisasi langkah lokal),
+  kalibrasi *threshold* per klien dari *validation split* (untuk FNR tinggi UNSW pada ambang 0.5).
+* **Skenario tambahan:** klien *few-label* (1%, 5%, 10% data lokal) dan/atau *leave-one-dataset-out*.
+* **Opsional untuk JOIV Q2:** satu arsitektur tambahan selain MLP $d\to128\to64\to1$ (1D-CNN atau Residual MLP),
+  grafik konvergensi per *round*, distribusi skor dan kalibrasi *threshold* klien lemah, kurva *few-label*,
+  dan perluasan Tabel SOTA menjadi 7–10 studi terverifikasi *full-text*.
+
+### S.4 Aturan eksekusi server (maksimal 30 menit, anti-hilang)
+Belajar dari eksekusi `jJ_01`/`jJ_02` (8 jam tanpa hasil karena loop NumPy CPU tunggal dan unggah S3 di akhir):
+1. **Mesin latih cepat:** PyTorch (GPU bila ada, atau multi-core CPU) dengan logika identik
+   (MLP $d\to128\to64\to1$, ReLU, BCE, Adam $\text{lr}=10^{-3}$, batch 256, reset momen Adam tiap *round*, 5 *seed*).
+2. **Checkpoint S3 per *job*:** unggah CSV setiap selesai satu `(variant, track, seed)`.
+3. ***Time guard* 25 menit:** berhenti rapi, hitung ringkasan dari hasil yang ada, lalu unggah ke S3.
+4. **Uji kering lokal** (`FSFM_FAST=1`) sebelum eksekusi penuh.
+
+### S.5 Tahapan (bila rencana 4 klien dijalankan)
+1. Persiapan data bersih 4 klien: konversi CIC-DDoS2019 ke 76 fitur standar, imputasi latih-saja,
+   deduplikasi eksak, dan audit duplikat lintas-klien.
+2. Skrip cepat 4 klien (< 30 menit): gabungan logika `jI_01`, `jJ_01`, `jJ_02`, SCAFFOLD, FedNova, dan
+   kalibrasi *threshold*, dengan *checkpoint* S3 dan *time guard*.
+3. Eksekusi di server, tarik CSV dari S3, verifikasi angka dan uji Holm.
+4. Pembaruan naskah `paper7.tex` dan `paper7.md` (abstrak, metodologi, tabel, diskusi, keterbatasan).
+5. Konversi ke template JOIV (Q2) atau JOIN (Q3) sesuai keputusan akhir.
 
