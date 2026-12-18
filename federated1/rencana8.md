@@ -1,10 +1,10 @@
 # Rencana Paper: Personalized Federated Learning for Heterogeneous Network Intrusion Detection across Distributed Networks
 
-Sumber utama: `federated/paper6-federated.tex` (dan `paper6-isriti.tex`). Isi diambil sebagian dan ditulis ulang. Alur cerita baru, tujuan sama: menunjukkan kapan FL lintas-jaringan berhasil dan bagaimana membuatnya bekerja pada klien yang heterogen.
+Sumber utama berasal dari [naskah Paper 7](../federated/paper7.md) dan [versi LaTeX](../federated/paper7.tex). Isi diambil sebagian dan ditulis ulang. Alur cerita baru, tujuan sama: menunjukkan kapan FL lintas-jaringan berhasil dan bagaimana membuatnya bekerja pada klien yang heterogen.
 
 ## 1. Perubahan alur cerita
 
-| | Paper 6 (lama) | Paper baru |
+| | Paper 7 | Paper 8 |
 |---|---|---|
 | Pertanyaan | Kapan cross-dataset FL berhasil, dan mengapa tampak gagal? | Bagaimana membuat tiap jaringan mendapat model yang cocok untuk dirinya di tengah heterogenitas? |
 | Posisi FedAvg | Subjek utama | Baseline global yang diuji kelemahannya |
@@ -14,7 +14,7 @@ Sumber utama: `federated/paper6-federated.tex` (dan `paper6-isriti.tex`). Isi di
 
 Alur baru:
 1. Heterogenitas nyata ada di empat sumber: skema fitur, skala/normalisasi, proporsi kelas, dan kerentanan adversarial.
-2. Satu model global standar (FedAvg) memihak sebagian klien dan menjatuhkan klien minoritas/berbeda (contoh: pada skema F76P di Paper 6, rata-rata 3 node FedAvg = 0.728 karena UNSW/15 hanya 0.456; sedangkan adversarial training seragam menaikkan CIC dan menghancurkan UNSW).
+2. Satu model global standar (FedAvg) memihak sebagian klien dan menjatuhkan klien minoritas/berbeda (contoh: pada skema F76P di Paper 7, rata-rata 3 node FedAvg = 0.728 karena UNSW/15 hanya 0.456; sedangkan adversarial training seragam menaikkan CIC dan menghancurkan UNSW).
 3. Model lokal sering sudah sebaik federated pada domain sendiri (0.870 vs maksimum 0.840 pada pengecekan 3 klien), namun gagal total saat dipakai lintas-node (*single local model* di *pooled test* maks 0.517). Jadi nilai federasi harus dibuktikan pada kondisi tertentu, bukan diasumsikan.
 4. Strategi global lanjutan (FedProx, SCAFFOLD, FedNova, FedAdam) dan strategi personalisasi (FedPer, fine-tuning lokal, threshold per klien) dibandingkan pada protokol yang sama untuk menjawab: apakah 1 model global sudah cukup, atau kapan personalisasi wajib dipakai, untuk klien apa, dan dengan biaya berapa.
 
@@ -25,9 +25,9 @@ Alur baru:
 - RQ4. Apakah personalisasi memperbaiki ketahanan adversarial per klien, termasuk kasus UNSW yang rusak oleh adversarial training seragam?
 - RQ5. Berapa biaya komunikasi dan latensi personalisasi di cloud?
 
-## 3. Bagian yang bisa dipakai ulang dari paper6
+## 3. Bagian yang bisa dipakai ulang dari Paper 7
 
-| Bagian paper6 | Pemakaian di paper baru |
+| Bagian Paper 7 | Pemakaian di paper baru |
 |---|---|
 | Dua pasangan dataset, irisan 9 dan 76 fitur, tabel partisi | Setup eksperimen (ditulis ulang, dipadatkan) |
 | Protokol normalisasi konsisten (0.65 vs 0.23) | Satu subbagian protokol evaluasi |
@@ -114,7 +114,7 @@ Target venue: **JOIV (*International Journal on Informatics Visualization*, Scop
 2. Jalankan `p7_01.ipynb` di AWS (maks 25 menit/run), tarik hasil dari S3, cek performa `WCA-FedAvg` & `FedPer-Cal`.
 3. Buat & jalankan `p7_02.ipynb` (RQ3) dan `p7_03.ipynb` (RQ4) dengan pengaman waktu yang sama.
 4. Ukur biaya cloud nyata di EC2 (`p7_04.ipynb` / RQ5).
-5. Isi seluruh `[TBD]` di `paper8.md`, sinkronkan ke `paper7id.tex` dan `paper7.tex` (termasuk 35+ referensi & figure di `figure/`).
+5. Isi seluruh `[TBD]` di `paper8.md`, sinkronkan ke `paper8id.tex` dan `paper8.tex` (termasuk 35+ referensi & figure di `figure/`).
 6. Verifikasi DOI & konversi ke template resmi JOIV (maks 12 halaman) untuk compile di Overleaf.
 
 ## 8. Risiko dan hal yang harus diputuskan
