@@ -1,6 +1,8 @@
 # Quantifying the Limits of Autonomous Network Intrusion Response under Prediction Uncertainty and Operational Risk
 
-**Mengukur Batas Otonomi dalam Respons terhadap Intrusi Jaringan di Tengah Ketidakpastian Prediksi dan Risiko Operasional**
+**Judul bahasa Indonesia**
+
+Mengukur Batas Otonomi dalam Respons terhadap Intrusi Jaringan di Tengah Ketidakpastian Prediksi dan Risiko Operasional
 
 ## Abstract
 

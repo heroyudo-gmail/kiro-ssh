@@ -1,5 +1,9 @@
 # Federated Continual Learning for Network Intrusion Detection: Disentangling the Effects of Replay, Calibration, and Personalization
 
+**Judul bahasa Indonesia**
+
+Pembelajaran Federatif Berkelanjutan untuk Deteksi Intrusi Jaringan: Memisahkan Pengaruh Pemutaran Ulang Data, Kalibrasi, dan Personalisasi
+
 **Penulis:** Hero Yudo Martono, Iwan Syarif, Ferry Astika Saputra (Politeknik Elektronika Negeri Surabaya).
 
 ---

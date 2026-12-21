@@ -237,17 +237,17 @@ Namun, kemampuan memulihkan data belum menjelaskan kapan gangguan dapat dikenali
 
 ### 5.1 Paper 2 — Generalisasi lintas jaringan
 
-[Paper 2](../unswnb-15/paper2.tex) mempertemukan CSE-CIC-IDS2018 dan UNSW-NB15. Kedua sumber menggunakan alat ekstraksi berbeda. Langkah awalnya adalah menentukan apakah dua kolom yang tampak sejenis benar-benar mengukur hal yang sepadan. Pemetaan semantik menghasilkan sembilan fitur bersama yang digunakan untuk pengujian.
+[Paper 2](../unswnb-15/paper2en.tex) mempertemukan CSE-CIC-IDS2018 dan UNSW-NB15. Kedua sumber menggunakan alat ekstraksi berbeda. Langkah awalnya adalah menentukan apakah dua kolom yang tampak sejenis benar-benar mengukur hal yang sepadan. Pemetaan semantik menghasilkan sembilan fitur bersama yang digunakan untuk pengujian.
 
 Naskah melaporkan MCC XGBoost sekitar 0,91 pada CIC dan 0,74 pada UNSW ketika model dievaluasi dalam jaringan masing-masing. Pada transfer langsung, MCC mendekati nol. Eksperimen pelatihan gabungan menunjukkan bahwa fitur bersama masih memuat informasi pembeda. Kegagalan model sumber tunggal dengan demikian memerlukan penjelasan lain di samping jumlah fitur yang terbatas.
 
-Temuan itu memunculkan dua arah pengujian. Pertama, apakah model yang memperoleh contoh dari lingkungan baru juga lebih tahan terhadap gangguan pada masukan? Kedua, apa yang terjadi jika perubahan lingkungan berlangsung terus-menerus?
+Temuan itu memunculkan dua arah pengujian. Pertama, bagaimana menjaga ketahanan detektor ketika jumlah fitur dikurangi dan masukan berubah akibat serangan pengelakan? Kedua, apa yang terjadi jika perubahan lingkungan berlangsung terus-menerus?
 
 ### 5.2 Paper 3 — Ketahanan terhadap perubahan masukan
 
-[Paper 3](../unswnb-15/paper3.tex) memisahkan ketahanan lintas jaringan dari ketahanan terhadap perubahan masukan yang disengaja. Dengan mempertahankan representasi fitur yang sama, studi ini membandingkan pelatihan dasar, adaptasi menggunakan sedikit label target, pelatihan untuk meningkatkan ketahanan, dan kombinasi keduanya.
+[Paper 3](../unswnb-15/paper3.tex) menguji ketahanan detektor XGBoost terhadap serangan pengelakan pada CSE-CIC-IDS2018. Peneliti memilih 10 dari 68 fitur berdasarkan kontribusinya pada model, kemudian membandingkan model dasar dan model yang mendapat pelatihan adversarial pada trafik bersih serta trafik yang dimanipulasi.
 
-Pada skenario yang dilaporkan, adaptasi dengan contoh target memulihkan MCC target ke kisaran 0,65–0,90. Pelatihan untuk ketahanan masukan saja belum menutup kesenjangan lintas jaringan. Implikasinya bagi arsitektur adalah perlunya memeriksa jenis perubahan yang dihadapi sebelum memilih intervensi. Pengujian pada representasi fitur juga memiliki batas ketika diterjemahkan ke trafik operasional.
+Pengujian dilanjutkan pada trafik jaringan di AWS untuk menilai apakah pola ketahanan yang diamati pada data uji juga muncul di lingkungan awan. Bagi rancangan detektor, hasil ini menunjukkan pentingnya menguji ketahanan model setelah reduksi fitur serta memeriksa kinerjanya pada trafik bersih.
 
 ### 5.3 Paper 4 — Adaptasi ketika trafik berubah
 
@@ -259,7 +259,7 @@ Perbaikan pada satu hari dapat berasal dari kecocokan prosedur dengan karakteris
 
 ### 5.4 Paper 5 — Diagnosis keputusan yang keliru
 
-[Paper 5](../unswnb-15/paper4-xai.tex) membedakan kemampuan mengurutkan skor dari kemampuan mengenali serangan pada ambang operasi. Dalam transfer CIC-IDS2017 ke CSE-CIC-IDS2018, XGBoost menghasilkan ROC-AUC 0,964. Namun pada ambang 0,5, sensitivitas hanya 0,013. Dalam arah sebaliknya, ROC-AUC turun menjadi 0,386. Kedua kegagalan memerlukan diagnosis berbeda.
+[Paper 5](../unswnb-15/paper5.tex) membedakan kemampuan mengurutkan skor dari kemampuan mengenali serangan pada ambang operasi. Dalam transfer CIC-IDS2017 ke CSE-CIC-IDS2018, XGBoost menghasilkan ROC-AUC 0,964. Namun pada ambang 0,5, sensitivitas hanya 0,013. Dalam arah sebaliknya, ROC-AUC turun menjadi 0,386. Kedua kegagalan memerlukan diagnosis berbeda.
 
 Analisis kontribusi bertanda memperlihatkan sesuatu yang hilang pada rerata global. Pada arah 2018 ke 2017, ukuran segmen minimum arah maju memberi kontribusi rata-rata positif pada alarm palsu dan negatif pada serangan yang terlewat. Pelacakan ID yang sama juga menunjukkan bahwa pelatihan ulang dapat memulihkan sebagian serangan sekaligus menghilangkan deteksi yang sebelumnya benar.
 

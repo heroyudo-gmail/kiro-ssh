@@ -2,11 +2,38 @@
 
 Versi naratif tersedia dalam [Buku Disertasi Berbasis Kumpulan Artikel](buku_disertasi.md).
 
+## Awal perjalanan menuju S3
+
+Sebelum memutuskan untuk melanjutkan studi S3, penulis pertama kali berlatih menulis paper ilmiah melalui penelitian tentang deteksi serangan *brute-force* pada SSH menggunakan XGBoost di infrastruktur AWS. Paper berjudul [*A Feature-Reduced SSH Brute-Force Detection Method Using XGBoost on AWS Infrastructure*](../aws/hero3.tex) ini diterima di **IES 2026**. Penerimaan tersebut memperkuat semangat penulis untuk melanjutkan studi S3.
+
+Paper IES 2026 ini dicatat sebagai latar belakang perjalanan penelitian dan berada di luar penomoran Paper 1–14 dalam roadmap disertasi.
+
 ## Pertanyaan utama disertasi
 
 Dalam kondisi apa sistem pertahanan siber berbasis AI dapat mengubah peringatan jaringan menjadi tindakan yang mengurangi dampak ancaman tanpa menimbulkan gangguan layanan yang tidak dapat diterima?
 
 **Dua paper penutup ditargetkan ke jurnal Q1.** Paper 13 menguji batas otonomi di satu organisasi. Paper 14 menguji apakah kolaborasi antarorganisasi memperbaiki hasil pertahanan dari awal sampai akhir, termasuk bagi organisasi yang paling rentan dirugikan.
+
+## Daftar judul paper disertasi
+
+Judul lengkap mengikuti bagian 07A dan 07B dalam [Naskah.md](Naskah.md). Kolom status merangkum catatan publikasi atau tahap pengerjaan yang terdokumentasi. Tanda — berarti jurnal tujuan belum tercantum.
+
+| No. | Judul lengkap dalam bahasa Inggris | Jurnal tujuan | Kuartil atau peringkat target | Status |
+|---:|---|---|---|---|
+| 1 | [Design of a cloud backup system based on multi-compression algorithms for ransomware attack mitigation](../ransomware/paper1.tex) | IJECE | SINTA 1 | Published menurut catatan penulis di Naskah.md (edisi Februari 2027) |
+| 2 | [Semantic Feature Mapping for Cross-Network Intrusion Detection: Validation on a Controlled Cloud Testbed](../unswnb-15/paper2en.tex) | JICTRA ITB | Q4 | Submitted |
+| 3 | [Strengthening network intrusion detection resilience through feature reduction and adversarial training against evasion attacks](../unswnb-15/paper3.tex) | IAES IJ-AI | Q3 | Submitted |
+| 4 | [Diagnosing Model Adaptation Failures and Assessing Verification Feasibility in Network Intrusion Detection under Limited Label Budgets](../unswnb-15/paper4.tex) | — | Q2 | Revisi terfokus selesai, menunggu penilaian ulang |
+| 5 | [Condition-Aware Explainable AI for Cross-Dataset Network Intrusion Detection: Failure Diagnosis and Label-Efficient Adaptation](../unswnb-15/paper5.tex) | — | Q2 | Naskah dan hasil evaluasi lintas hari tersedia |
+| 6 | [Beyond Confidence Calibration: Evaluating High-Confidence Failures and Selective Prediction in Cross-Network Intrusion Detection](Naskah.md) | — | Q2 | Naskah dan hasil evaluasi lintas model tersedia |
+| 7 | [Cross-Dataset Federated Learning for Network Intrusion Detection: Evaluating Global and Local Models across Heterogeneous Clients](../federated/paper7.tex) | JOIN | Q3 | Model global dan lokal telah dibandingkan |
+| 8 | [Worst-Client-Aware and Personalized Federated Learning for Heterogeneous Network Intrusion Detection](../federated1/paper8.md) | JOIV | Q2 | Kinerja klien terlemah telah dianalisis |
+| 9 | [Federated Continual Learning for Network Intrusion Detection: Disentangling the Effects of Replay, Calibration, and Personalization](../federated2/paper9.md) | — | Q2 | Hasil ablasi pada tiga urutan domain tersedia |
+| 10 | [Trust and Explanation Consistency in Federated Continual Network Intrusion Detection under Distribution Shift](Naskah.md) | — | Q2 | Evaluasi mencakup delapan urutan dan empat target |
+| 11 | [Cost-Aware Network Incident Prioritization under Limited Review Capacity: Alert Correlation and Dynamic Source Reliability](Naskah.md) | — | Q2 | Eksperimen E20–E25 menyusul ulasan promotor |
+| 12 | [Quantifying the Impact of Selective LLM Consultation on Network Intrusion Detection under Asymmetric Error Costs](Naskah.md) | — | Q2 | Evaluasi mencakup 9.000 respons |
+| 13 | [Quantifying the Limits of Autonomous Network Intrusion Response under Prediction Uncertainty and Operational Risk](paper13.md) | — | Q1 | Revisi kelima menambah validasi simulasi |
+| 14 | [Quantifying Collaboration Safety Boundaries in Federated Autonomous Cyber Defense under Heterogeneous Operational Risks](paper14.md) | — | Q1 | Revisi dijeda setelah ulasan ketiga promotor |
 
 ## 1. Peta kontribusi penelitian
 
@@ -14,14 +41,14 @@ Nomor paper mengikuti alur ilmiah disertasi. [Indeks naskah](indeks_paper.md) me
 
 | Tahap | Paper | Fokus penelitian | Publikasi atau target |
 |---|---|---|---|
-| 0. Landasan mitigasi dan pemulihan | [Paper 1](../ransomware/paper1.tex) | Pencadangan awan terisolasi, kompresi adaptif dan verifikasi integritas untuk mitigasi ransomware | IJECE · SINTA 1 · dijadwalkan terbit Februari 2027 menurut penulis |
-| 1. Deteksi cerdas | [Paper 2](../unswnb-15/paper2.tex) | Generalisasi deteksi intrusi lintas dataset | [IAES IJ-AI](https://ijai.iaescore.com/index.php/IJAI) · Q3 |
-| 1 | [Paper 3](../unswnb-15/paper3.tex) | Ketahanan detektor terhadap perubahan masukan adversarial | [JICTRA ITB](https://journals.itb.ac.id/index.php/jictra) · Q4 |
-| 1 | [Paper 4](../unswnb-15/paper4.md) | Adaptasi terhadap perubahan distribusi trafik dari waktu ke waktu | Q2 |
+| 0. Landasan mitigasi dan pemulihan | [Paper 1](../ransomware/paper1.tex) | Pencadangan awan terisolasi, kompresi adaptif dan verifikasi integritas untuk mitigasi ransomware | IJECE · SINTA 1 · Published menurut catatan penulis (edisi Februari 2027) |
+| 1. Deteksi cerdas | [Paper 2](../unswnb-15/paper2en.tex) | Pemetaan fitur semantik lintas jaringan dan validasi pada lingkungan uji awan terkendali | [JICTRA ITB](https://journals.itb.ac.id/index.php/jictra) · Q4 |
+| 1 | [Paper 3](../unswnb-15/paper3.tex) | Reduksi fitur dan pelatihan adversarial untuk ketahanan terhadap serangan pengelakan | [IAES IJ-AI](https://ijai.iaescore.com/index.php/IJAI) · Q3 |
+| 1 | [Paper 4](../unswnb-15/paper4.md) | Diagnosis kegagalan adaptasi dan kelayakan verifikasi dengan label terbatas | Q2 |
 | 1 | [Paper 5](../unswnb-15/paper5.md) | Diagnosis kegagalan deteksi menggunakan SHAP | Q2 |
 | 1 | [Paper 6](../unswnb-15/paper6.md) | Kalibrasi keyakinan, pengukuran ketidakpastian dan prediksi selektif | Q2 |
-| 2. Deteksi kolaboratif | [Paper 7](../federated/paper7.md) | Perbandingan model global dan lokal pada klien heterogen | Q3 |
-| 2 | [Paper 8](../federated1/paper8.md) | Personalisasi dan kinerja klien dengan hasil terendah | Q2 |
+| 2. Deteksi kolaboratif | [Paper 7](../federated/paper7.md) | Perbandingan model global dan lokal pada klien heterogen | JOIN · Q3 |
+| 2 | [Paper 8](../federated1/paper8.md) | Personalisasi dan kinerja klien dengan hasil terendah | JOIV · Q2 |
 | 2 | [Paper 9](../federated2/paper9.md) | Pembelajaran federatif berkelanjutan saat domain berubah | Q2 |
 | 2 | [Paper 10](../federated3/paper10.md) | Keandalan prediksi dan konsistensi penjelasan lintas klien dan waktu | Q2 |
 | 3. Analisis dan intelijen ancaman | [Paper 11](../federated3/paper11.md) | Korelasi peringatan dan prioritas risiko berbasis bukti tanpa LLM | Q2 |
@@ -29,15 +56,17 @@ Nomor paper mengikuti alur ilmiah disertasi. [Indeks naskah](indeks_paper.md) me
 | 4. Pertahanan siber otonom | [Paper 13](paper13.md) | Keamanan keputusan dan dampak mitigasi lokal | **Q1** |
 | 4 | [Paper 14](paper14.md) | Pertahanan kolaboratif dari deteksi hingga pemulihan layanan | **Q1** |
 
+**Pembaruan Paper 4.** Penilaian promotor atas versi sebelum revisi terfokus adalah 88,5/100 (Major Revision). [Naskah revisi](../unswnb-15/paper4.md) dan [tanggapan untuk promotor](../unswnb-15/revision4/focused/tanggapan.md) belum dinilai ulang. Tabel penilaian di bawah mempertahankan catatan 17 Desember 2026.
+
 ### 1.1 Penilaian sementara Paper 1–14 per 17 Desember 2026
 
-**Asisten telah menilai material Paper 1–12. Rata-rata 91,42/100 dan 10 dari 12 paper mencapai minimal 90/100.** Paper 7 dan 8 masih di bawah ambang pemantauan tersebut. Paper 13 memperoleh 91/100 pada ulasan revisi keempat. Promotor memberi Paper 14 nilai 92/100 pada ulasan ketiga, setelah 76/100 dan 88/100. Nilai promotor dan penulis tidak masuk ke dalam rata-rata.
+**Riwayat penilaian 17 Desember 2026.** Rata-rata 91,42/100 dan capaian 10 dari 12 naskah dengan nilai minimal 90/100 berlaku untuk pemetaan lama. Nilai 92/100 berasal dari [studi ketahanan lintas jaringan](../unswnb-15/paper3a.tex) dengan rincian 23, 28, 22, dan 19 poin. Naskah IJ-AI yang ditetapkan sebagai Paper 3 belum dinilai dalam ulasan itu. Paper 7 dan 8 masih di bawah ambang pemantauan tersebut. Paper 13 memperoleh 91/100 pada ulasan revisi keempat. Promotor memberi Paper 14 nilai 92/100 pada ulasan ketiga, setelah 76/100 dan 88/100. Nilai promotor dan penulis tidak masuk ke dalam rata-rata.
 
 | Paper | Target | Asisten (/100) | Promotor / reviewer (/100) | Dasar penilaian dan batas bukti |
 |---:|---|---:|---:|---|
 | 1 | IJECE · SINTA 1 | **90** | — | Pemulihan dan integritas diuji pada dua platform. Cakupan terbatas pada simulasi dengan 43 berkas sintetis. |
-| 2 | IAES IJ-AI · Q3 | **91** | — | Pemetaan sembilan fitur dan validasi AWS memperkuat diagnosis lintas jaringan. Model utama hanya XGBoost. |
-| 3 | JICTRA ITB · Q4 | **92** | — | Uji dua arah memisahkan generalisasi dan ketahanan. Bukti ketahanan pada trafik operasional masih terbatas. |
+| 2 | JICTRA ITB · Q4 | **91** | — | Pemetaan sembilan fitur dan validasi AWS memperkuat diagnosis lintas jaringan. Model utama hanya XGBoost. |
+| 3 | IAES IJ-AI · Q3 | — | — | Penilaian untuk naskah reduksi fitur dan pelatihan adversarial belum tersedia. |
 | 4 | Q2 | **90** | 90 | Diagnosis membedakan pergeseran data dari kegagalan ambang. Selisih MCC pada simulasi campuran sensitif terhadap satu seed. |
 | 5 | Q2 | **94** | 94 | Evaluasi lintas hari dan atribusi bertanda memperjelas sumber kesalahan. Beberapa keluarga serangan memiliki sampel sangat kecil. |
 | 6 | Q2 | **93** | 93 | Evaluasi kesalahan berkeyakinan tinggi lintas model kuat. Contoh kesalahan untuk melatih pemilih terkonsentrasi pada satu hari. |
@@ -50,7 +79,7 @@ Nomor paper mengikuti alur ilmiah disertasi. [Indeks naskah](indeks_paper.md) me
 | 13 | Q1 | — | **91** | Revisi keempat, *Major Revision*. Revisi kelima menambah validasi simulasi. Uji lintas hari dan layanan nyata masih terbuka. |
 | 14 | Q1 | — | **92** | Target minimal 90 tercapai. [Ulasan ketiga](catatan_paper12_13.md) mencatat skor berbobot 91,4/100 dan simulasi keputusan *Major Revision*. Revisi dijeda. |
 
-**Dasar penilaian.** Asisten meninjau bagian utama naskah, termasuk hasil dan keterbatasan, tanpa menjalankan ulang eksperimen. Untuk Paper 4 dan 5, versi yang diperiksa adalah [paper3-streaming.tex](../unswnb-15/paper3-streaming.tex) dan [paper4-xai.tex](../unswnb-15/paper4-xai.tex). Skor bersifat sementara dan tidak menyatakan peluang diterima jurnal. Target publikasi mengikuti arahan penulis.
+**Dasar penilaian.** Asisten meninjau bagian utama naskah, termasuk hasil dan keterbatasan, tanpa menjalankan ulang eksperimen. Untuk Paper 4 dan 5, versi yang diperiksa adalah [paper4.tex](../unswnb-15/paper4.tex) dan [paper5.tex](../unswnb-15/paper5.tex). Skor bersifat sementara dan tidak menyatakan peluang diterima jurnal. Target publikasi mengikuti arahan penulis.
 
 **Riwayat nilai.** Penulis menetapkan nilai 90 untuk Paper 1. Penilaian asisten pada tabel dihitung tersendiri. Nilai promotor untuk Paper 4–10 dan 12 berasal dari bagian 11 ulasan pertama Paper 11. Urutan nilai promotor Paper 11 adalah 78, 87 dan 92. Angka 92 dari promotor dan 93 dari asisten menilai versi sebelum E20–E25. Nilai promotor Paper 10 juga belum mencakup revisi terakhir. Tanda — menunjukkan nilai belum tersedia. Riwayat skor reviewer Paper 13 adalah 48 → 72 → 84 → 88 → 91. [Revisi kelima](catatan_paper12_13.md) belum dinilai ulang.
 
@@ -60,7 +89,7 @@ Nomor paper mengikuti alur ilmiah disertasi. [Indeks naskah](indeks_paper.md) me
 |---:|---:|---:|---:|---:|---:|
 | 1 | 22 | 27 | 22 | 19 | 90 |
 | 2 | 23 | 27 | 22 | 19 | 91 |
-| 3 | 23 | 28 | 22 | 19 | 92 |
+| 3 | — | — | — | — | — |
 | 4 | 23 | 27 | 21 | 19 | 90 |
 | 5 | 24 | 28 | 23 | 19 | 94 |
 | 6 | 24 | 28 | 22 | 19 | 93 |

@@ -1,0 +1,5 @@
+cache/
+before/
+!*.csv
+!manifest.json
+!cpu.txt

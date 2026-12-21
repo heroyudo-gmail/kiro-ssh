@@ -1,0 +1,634 @@
+% English version of paper4.md
+\documentclass[10pt,a4paper]{article}
+\usepackage{graphicx}
+\IfFileExists{placeins.sty}{\usepackage{placeins}}{\newcommand{\FloatBarrier}{}}
+\setlength{\emergencystretch}{2em}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\IfFileExists{kvsetkeys.sty}{\usepackage{hyperref}}{\usepackage{url}}
+\usepackage{geometry}
+\geometry{margin=2.15cm}
+\ifdefined\hypersetup\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}\fi
+
+
+
+
+\usepackage{tikz,pgfplots}
+\usetikzlibrary{arrows.meta,babel}
+\pgfplotsset{compat=1.18}
+\definecolor{ink}{HTML}{192F43}
+\definecolor{navy}{HTML}{305B9C}
+\definecolor{sea}{HTML}{006961}
+\definecolor{rust}{HTML}{AC450D}
+\tikzset{
+ flow/.style={font=\sffamily\small,text=ink,line width=.7pt},
+ pstep/.style={draw=navy,fill=navy!6,rounded corners=3pt,align=center,inner sep=5pt,minimum height=1.05cm},
+ dark/.style={pstep,draw=ink,fill=ink,text=white},
+ good/.style={pstep,draw=sea,fill=sea!9},
+ warn/.style={pstep,draw=rust,fill=rust!8},
+ link/.style={draw=ink,-{Stealth[length=2mm]}}}
+\pgfplotsset{
+ result/.style={scale only axis,axis x line*=bottom,axis y line*=left,
+ axis line style={ink!55},tick style={draw=none},xmajorgrids,grid style={ink!18},
+ tick label style={font=\sffamily\footnotesize,text=ink},y dir=reverse,
+ title style={font=\sffamily\small\bfseries,text=ink},scaled x ticks=false,
+ xticklabel style={/pgf/number format/fixed,/pgf/number format/precision=3},
+ clip=false},
+ seriesA/.style={only marks,navy,mark=*,mark size=2.35pt},
+ seriesB/.style={only marks,rust,mark=diamond*,mark size=3.2pt},
+ seriesC/.style={only marks,sea,mark=square*,mark size=2.1pt}}
+\newcommand{\pointkey}[3]{\tikz[baseline=-.6ex]{\draw[#1,fill=#1] #2;}\,#3}
+\newcommand{\bluekey}[1]{\pointkey{navy}{(0,0) circle (2.2pt)}{#1}}
+\newcommand{\redkey}[1]{\pointkey{rust}{(0,3pt)--(3pt,0)--(0,-3pt)--(-3pt,0)--cycle}{#1}}
+\newcommand{\greenkey}[1]{\pointkey{sea}{(-2pt,-2pt) rectangle (2pt,2pt)}{#1}}
+\newcommand{\budgetkey}{\bluekey{1\% budget}\qquad\redkey{5\% budget}\par\medskip}
+\title{\textbf{Diagnosing Model Adaptation Failures and Assessing Verification Feasibility in Network Intrusion Detection under Limited Label Budgets}}
+\author{Hero Yudo Martono, \quad Iwan Syarif, \quad Ferry Astika Saputra \\
+\textit{Department of Informatics Engineering, Politeknik Elektronika Negeri Surabaya}}
+\date{}
+\makeatletter\newcommand{\tablecaptiontype}{\def\@captype{table}}\makeatother
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{9pt plus 2pt minus 2pt}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+\renewcommand{\topfraction}{.90}
+\renewcommand{\bottomfraction}{.80}
+\renewcommand{\textfraction}{.10}
+\begin{document}
+\renewcommand{\abstractname}{Abstract}
+\renewcommand{\refname}{References}
+\renewcommand{\tablename}{Table}
+\renewcommand{\figurename}{Figure}
+\maketitle
+\begin{abstract}
+
+When traffic distributions change, network intrusion detection operators must decide whether to update a model and whether they have enough labels to verify the proposed update. We distinguish four possible explanations for adaptation failure. The model may rank attacks poorly, assign risk scores in reverse order, use an unsuitable decision threshold, or lack sufficient evidence for verification. We derive a lower bound on the number of labels needed from each class before requesting annotations. Even with no false alarms, verification requires at least 35 benign examples for the upper endpoint of a two-sided 95\% Wilson confidence interval for the false positive rate to remain at or below 10\%. We evaluated this rule by replaying seven days of CSE-CIC-IDS2018 traffic with XGBoost, random forests, and logistic regression. Each session comprised 18,000 flows with an annotation delay of 250 flows. The system tests threshold adjustment, score reversal, or retraining and retains the active model when evidence is insufficient. At a 1\% budget, checking feasibility before annotation reduced mean requests from 176.8 to 164.3 labels per session. Confusion matrices were identical in all 105 paired simulations. At 5\%, the additional saving was only 1.9 labels per session. In a separate comparison at 5\%, candidate verification reduced the false positive rate from 3.93\% to 0.44\% and recall from 17.18\% to 14.14\%. At the same budget, the mean advantage of the adaptive policy over the static model disappeared when we excluded February 16. None of 14 comparisons remained significant after Holm correction. These findings distinguish insufficient verification evidence from poor candidate performance and show why label savings must be assessed alongside attack detection.
+
+\end{abstract}
+\textbf{Keywords} network intrusion detection, label budget, verification feasibility, adaptation, distribution shift.
+
+\section{Introduction}
+
+A network intrusion detection system (NIDS) that performs well on its source network may deteriorate on a different network \cite{r1,r2}. Operators must monitor how well the model separates attacks from benign traffic at the destination. When detection deteriorates, they must decide when to collect new labels and how to improve decisions.
+
+Changes in traffic distributions can be difficult to interpret. Rescheduling backups may increase traffic at certain hours without affecting classification accuracy. Conversely, attack detection may deteriorate while monitored feature summaries remain stable. Requesting labels after every alarm can exhaust the annotation budget on changes that leave detection unaffected. Periodic checks may miss deterioration between inspections.
+
+The appropriate response depends on the risk scores. If attacks still rank above benign flows, adjusting the decision threshold may suffice. If the order reverses, the system can test score reversal. If scores barely separate the two classes, retraining warrants consideration. Each option requires labeled data to select an action and an independent sample to check whether the candidate improves on the active model.
+
+This split limits the evidence available for verification. Consider a budget of 40 labels, half reserved for verification. Even if all 20 verification flows are benign and none triggers a false alarm, the upper endpoint of the two-sided 95\% Wilson interval for the false positive rate is approximately 16.1\% \cite{r3}. A candidate cannot meet a 10\% limit under these conditions. Rejection alone therefore provides no evidence that the candidate performs worse than the active model.
+
+We connect failure diagnosis to a feasibility check before requesting further labels. Given the benign and attack counts already available, the system computes the minimum additional evidence required and compares it with the remaining budget. We replay seven days of CSE-CIC-IDS2018 traffic to measure label savings and the effects of accepting or rejecting updates on subsequent detections and false alarms.
+
+\subsection{Research Questions}
+
+How often do distribution shifts coincide with performance degradation? At equal budgets and annotation delays, does monitoring improve decisions over periodic inspection? We examine how sampling and verification affect label use and acceptance.
+
+When a candidate is rejected, does the problem involve ranking, orientation, thresholds, or insufficient evidence? We assess the consequences through subsequent detections and false alarms.
+
+\subsection{Research Contributions}
+
+We link four indicators of adaptation failure to testable actions. The framework distinguishes when to adjust thresholds, reverse scores, retrain the model, or wait for sufficient verification evidence.
+
+We derive a lower bound on additional labels from class deficits. We isolate the effect of checking this bound by comparing policies that differ only in when they stop requesting labels. We also measure how verification affects subsequent detection and false alarms.
+
+\section{Related Work}
+
+\subsection{Domain Shift and Concept Drift}
+
+Domain adaptation studies how differences between source and target distributions affect learning \cite{r4}. For a data stream at time $t$, the joint distribution factors as
+
+\[
+P_t(X,Y)=P_t(X)P_t(Y\mid X).\tag{1}
+\]
+
+Unlabeled features reveal changes in $P_t(X)$. Establishing a change in $P_t(Y\mid X)$, which we call \emph{concept drift}, requires further evidence \cite{r5}. Dataset changes, class proportions, and network load can all shift feature distributions. Even a drop in MCC may reflect class composition. We therefore describe monitor outputs as signals of \emph{feature distribution shift}.
+
+\subsection{Drift Monitoring and Active Learning}
+
+CUSUM accumulates deviations from a reference \cite{r6}. We supply distribution distances so monitoring can begin before labels arrive. Active learning on changing streams connects observation selection to the annotation budget \cite{r7}. Sampling only near the decision boundary can miss confident mistakes. We include random sampling as a comparator and separate update and evaluation samples.
+
+Other approaches to detection and adaptation use autoencoders \cite{r8}, self-supervision \cite{r9}, active selection \cite{r10,r11}, and historical memory \cite{r12,r13}.
+
+Unlabeled monitoring depends on representation and sensitivity to unnecessary alarms \cite{r14,r15}. ADWIN adjusts window size \cite{r16}, whereas KSWIN compares distributions within a window \cite{r17}. Kernel two-sample tests \cite{r18} can reveal multivariate changes missed by marginal distances. In stream evaluation \cite{r19}, label arrival determines when decisions can affect predictions \cite{r20,r21}. We use active selection \cite{r22} and combine uncertainty with input-space diversity, drawing on batch selection research \cite{r23}.
+
+\subsection{Cross-Network Transfer and Prior Work}
+
+Differences in recording and feature extraction affect comparability across networks. We draw on UNSW-NB15 \cite{r24} and the CIC intrusion dataset methodology \cite{r25}. We use XGBoost \cite{r26} as the initial model and CSE-CIC-IDS2018 recordings \cite{r27} to examine changes across days.
+
+Interpreting ROC and precision--recall curves requires attention to positive class prevalence \cite{r28,r29}. The Matthews correlation coefficient (MCC) uses all four confusion matrix entries \cite{r30}, but attainable values depend on the decision rule and optimization objective \cite{r31,r32}. This matters when a model predicts only one class in a new domain.
+
+\subsection{Research Gap and Study Positioning}
+
+Jin and Lee \cite{r33} distinguish source threshold transfer, target quantile alert control, and orientation diagnosis. In transfer from HIKARI-2021 to CICIDS2017, retrospective reversal revealed information in XGBoost scores. A Transformer improved ranking without necessarily improving decisions at the transferred threshold. Here, orientation selection uses only adjustment labels that have arrived. Evaluation labels support performance measurement and retrospective comparisons.
+
+Jeon and Kim \cite{r34} examined arrival bias in exact duplicate groups. They chose among threshold adjustment, pooled training, and target training, withholding deployment when validation diversity was inadequate. Across four classifiers and seven attack classes, their diversity check blocked 24 of 30 erroneous deployments. We ask an earlier question. Can the remaining budget still provide enough examples from each class to meet statistical limits? The studies use different labeling units, precluding direct comparison of label counts.
+
+Change monitoring and sampling govern different decisions. Page's sequential test \cite{r35} and Hinkley's work on change points \cite{r36} inform when to investigate. Lewis and Gale \cite{r37} prioritize the most uncertain examples. We test these ideas separately to distinguish request timing from flow selection.
+
+We examine how adaptation failure diagnosis relates to evidence feasibility and the consequences of rejecting a candidate on subsequent traffic.
+
+\section{Proposed Method}
+
+In each session, predictions precede annotations. The system must test candidates within the remaining budget while controlling false alarms and missed attacks. Separate flows support candidate construction and verification. The area under the ROC curve (AUC) measures the probability that an attack outranks a benign flow, assigning half credit to ties. Replacing $p$ with $1-p$ changes AUC to one minus its original value.
+
+Figure~\ref{fig:p4-1} shows detection and adaptation. Each distribution alarm invokes the session's request policy. If either class has too few labels, the system retains adjustment and verification samples until the next alarm. The active detector continues processing flows even after P3 stops requesting labels.
+
+% Figure 1
+\begin{figure}[!htbp]\centering\small\sffamily\hyphenpenalty=10000
+\resizebox{.80\linewidth}{!}{\begin{tikzpicture}[flow]
+\node[dark,text width=7.7cm] (start) at (0,0) {\textbf{Incoming flows and active NIDS}\\Predict before labels arrive};
+\node[pstep,text width=7.7cm] (alarm) at (0,-1.55) {\textbf{Drift alarm?}\\Wasserstein distance and CUSUM};
+\node[pstep,text width=7.7cm] (policy) at (0,-3.25) {\textbf{Apply the session policy}\\P1 fixed, P2 adaptive, P3 adaptive with gate};
+\node[warn,text width=2.8cm] (stop) at (6.1,-3.25) {\textbf{P3 gate fails}\\Stop requests};
+\node[pstep,text width=7.7cm] (req) at (0,-4.85) {\textbf{Request labels within budget}\\Wait 250 flows, then split equally};
+\node[pstep,text width=7.7cm] (cover) at (0,-6.45) {\textbf{Enough examples in both sets?}\\Check normal and attack counts};
+\node[pstep,text width=2.45cm] (wait) at (-6,-4) {\textbf{No}\\Keep both sets until the next alarm};
+\node[good,text width=6.5cm] (adjust) at (-4,-8.5) {\textbf{Adjustment set}\\Diagnose and build a candidate};
+\node[pstep,text width=6.5cm] (check) at (4,-8.5) {\textbf{Verification set}\\Compare with active predictions};
+\node[good,text width=6.5cm] (accept) at (-4,-10.6) {\textbf{Adopt candidate}\\Apply only to future flows};
+\node[pstep,text width=6.5cm] (retain) at (4,-10.6) {\textbf{Retain active detector}\\Continue with the current rule};
+\draw[link] (start)--(alarm);
+\draw[link] (alarm.east) -- ++(1.8,0) |- (start.east);
+\node at (5.5,-1.84) {No: monitor};
+\draw[link] (alarm)--node[right]{Yes}(policy);
+\draw[link] (policy)--(stop);
+\draw[link] (policy)--(req);
+\draw[link] (req)--(cover);
+\draw[link] (cover.west) -| (wait);
+\draw[link] (wait) |- (alarm);
+\draw (cover.south)--node[right]{Yes}(0,-7.58);
+\draw[link] (0,-7.58)-|(adjust);
+\draw[link] (0,-7.58)-|(check);
+\draw[link] (adjust)--(check);
+\draw[link] (check)--node[right]{Fail}(retain);
+\draw[link] (check.south) -- (4,-9.56) -| node[pos=.25,above]{Pass} (accept);
+\node at (0,-11.58) {After either decision, clear both sets and resume monitoring.};
+\end{tikzpicture}}
+\par\normalfont\small\caption{Detection and adaptation under policies P1, P2, and P3.}\label{fig:p4-1}
+\end{figure}
+
+\subsection{Failure Taxonomy}
+
+Additional experiments distinguish four potentially overlapping conditions. F1 indicates weak ranking when adjustment AUC lies between 0.4 and 0.6. The system tests retraining on that target sample alone. F2 indicates possible reversal below 0.4 and prompts a test of $1-p$. F3 indicates a potential threshold mismatch when ranking remains useful. After choosing orientation, the system searches unique scores for a threshold. F4 indicates inadequate class coverage or precision. If the candidate fails verification, the active rule remains in place. These indicators guide action without establishing a definitive cause.
+
+Threshold adjustment changes classifications without recalibrating probabilities. Score reversal is a separate action. The following limits are exploratory assumptions for comparison and have yet to be validated as service requirements.
+
+\subsection{Minimum Evidence for Candidate Verification}
+
+Suppose the upper endpoint of the two-sided Wilson interval for the false positive rate (FPR) must be at most $\alpha$ and the lower endpoint for recall at least $\rho$. With $n_0$ benign flows, zero false alarms minimize the upper endpoint. With $n_1$ attacks, perfect detection maximizes the lower endpoint. For critical value $z$, the Wilson formula \cite{r3} gives
+
+\[
+U_{\min}=\frac{z^2}{n_0+z^2},\qquad L_{\max}=\frac{n_1}{n_1+z^2}.
+\]
+
+Solving both inequalities and rounding up gives the following necessary conditions, including our minimum of ten examples per class.
+
+\[
+N_0=\max\left(10,\left\lceil z^2(1-\alpha)/\alpha\right\rceil\right),\quad N_1=\max\left(10,\left\lceil z^2\rho/(1-\rho)\right\rceil\right).
+\]
+
+For $z=1.96$, $\alpha=0.10$, and $\rho=0.50$, verification requires at least $N_0=35$ benign examples and $N_1=10$ attacks. This optimistic bound can increase with verification errors. The candidate must also improve $\mathrm{MCC}_0$.
+
+Table~\ref{tab:p4-1} shows how the FPR ceiling affects the number of labels required before a candidate can pass. Both pools start empty. At a recall floor of 50\%, ten correctly detected attacks satisfy the minimum attack requirement. Equal allocation means that each additional benign example required for verification raises the total requirement by two labels.
+
+\begin{table}[!htbp]\centering\small\setlength{\tabcolsep}{5pt}
+\caption{Minimum label requirements with equal allocation and ten verification attacks.}\label{tab:p4-1}
+\begin{tabular}{lrrr}\toprule
+FPR limit & Min. benign & Verification labels & Total labels\\\midrule
+20\% & 16 & 26 & 52\\
+10\% & 35 & 45 & 90\\
+5\% & 73 & 83 & 166\\
+1\% & 381 & 391 & 782\\
+0.1\% & 3838 & 3848 & 7696\\
+\bottomrule\end{tabular}\end{table}
+
+A 1\% budget over 18,000 flows permits 180 labels. A 10\% FPR ceiling requires at least 90, leaving room for 90 more if class proportions are unfavorable. Tightening the ceiling to 5\% raises the minimum to 166, leaving just 14 labels to cover further deficits. At a 1\% ceiling, even the most favorable class sequence requires 782 labels. In that case P3 can stop before requesting the first annotation.
+
+\subsection{Pre-Adaptation Verification Feasibility Gate}
+
+Let $u$ and $v$ denote class counts in the adjustment and verification pools and $[x]_+$ the positive part of $x$. Each pair adds one example to each pool. The minimum additional label count is therefore
+
+\[
+D_u=\sum_{j=0}^1[10-u_j]_+,\quad D_v=\sum_{j=0}^1[N_j-v_j]_+,\quad B_{\min}=2\max(D_u,D_v).
+\]
+
+Each pool needs at least the sum of its class deficits. Under paired allocation, the larger deficit determines the lower bound. If the remaining budget is below $B_{\min}$, no label sequence can satisfy both requirements. Requests stop for the session because the budget cannot replenish and no requests are pending. A sufficient budget still cannot guarantee the required class mix.
+
+Figure~\ref{fig:p4-2} illustrates how to compute the additional evidence required when both pools already contain observations. For this numerical example, assume that each pool contains 40 flows. The adjustment pool has 31 benign flows and nine attacks, leaving a deficit of one attack. The verification pool has 32 benign flows and eight attacks, leaving deficits of three benign flows and two attacks. These counts illustrate the arithmetic. The experimental protocol starts with 90 labels when the budget permits.
+
+Adding the two deficits would underestimate the requirement. Requesting six labels would allocate only three examples to verification, which needs five. Five pairs supply five examples to each pool. The lower bound is therefore $B_{\min}=2\max(1,5)=10$ additional labels.
+
+% Figure 2
+\begin{figure}[!htbp]\centering\small\sffamily\hyphenpenalty=10000
+\setlength{\tabcolsep}{4pt}
+\begin{tikzpicture}[flow]
+\node[pstep,text width=6.9cm] (u) at (-3.95,0) {\textbf{Adjustment set}\\[4pt]
+\begin{tabular}{@{}lrrr@{}}Class&Required&Available&Missing\\\midrule Normal&10&31&0\\Attack&10&9&1\end{tabular}\\[5pt]$D_u=0+1=1$};
+\node[good,text width=6.9cm] (v) at (3.95,0) {\textbf{Verification set}\\[4pt]
+\begin{tabular}{@{}lrrr@{}}Class&Required&Available&Missing\\\midrule Normal&35&32&3\\Attack&10&8&2\end{tabular}\\[5pt]$D_v=3+2=5$};
+\node[dark,text width=12cm] (minb) at (0,-2.75) {\textbf{Minimum additional budget \quad $B_{\min}=2\max(1,5)=10$ labels}\\Each pair adds one example to each set.};
+\node[warn,text width=6.9cm] (stop) at (-3.95,-4.65) {\textbf{Fewer than 10 labels left}\\Stop requests for this session};
+\node[good,text width=6.9cm] (go) at (3.95,-4.65) {\textbf{At least 10 labels left}\\Use P2 sizing within the remaining budget};
+\foreach \src/\dst in {u/stop,v/go}{
+\draw[link] (\src)--(\src |- minb.north);
+\draw[link] (\dst |- minb.south)--(\dst);}
+\node at (0,-5.68) {Passing the gate guarantees neither class coverage nor candidate acceptance.};
+\end{tikzpicture}
+\par\normalfont\small\caption{Minimum additional labels required by P3.}\label{fig:p4-2}
+\end{figure}
+
+With eight labels remaining, verification can receive at most four new examples. P3 stops requesting annotations while the active detector continues processing traffic. With exactly ten labels left, verification remains possible. The five new verification examples must include exactly three benign flows and two attacks. Adjustment must also receive at least one attack. With more than ten labels available, P3 follows the P2 sizing rule in Section~\ref{sec:p4-34}. Thus $B_{\min}$ determines whether a request is still feasible, while P2 determines its size.
+
+\subsection{Label Acquisition and Candidate Verification}\label{sec:p4-34}
+
+P1 requests 90 random labels per alarm or the remaining budget if smaller. P2 sizes requests by class deficits. P3 checks $B_{\min}$ before each P2 request. All three use CUSUM on the mean Wasserstein distance across nine normalized features. Reference and calibration sets contain 5,000 and 12,000 source flows outside training. The statistic accumulates deviations above the mean plus half a standard deviation, with a floor of zero. Crossing five standard deviations triggers an alarm.
+
+Every 250 flows, the monitor examines the latest 1,000 flows. A 1,250-flow cooldown follows each alarm. For P2 and P3, the first request for each new pair of pools draws 90 random flows from the latest window. Labels arrive after 250 flows. Updates take effect after predicting all flows with the same completion time. Equal halves go to adjustment and verification. Daily caps of 180 or 900 labels may truncate the final request.
+
+Adjustment requires ten examples per class and verification requires ten attacks and 35 benign flows. Until coverage is adequate, the next request equals four times the largest of the four deficits, clipped to 20--120 labels. This heuristic doubles the deficit for the split and doubles it again assuming half the examples belong to the underrepresented class. Extreme prevalence undermines this assumption. We also test factors of two and six.
+
+Once coverage is sufficient, we compare the candidate with active predictions on the verification pool. The candidate must improve $\mathrm{MCC}_0$ and satisfy Wilson bounds of at most 10\% FPR and at least 50\% recall. These scenarios examine distinct requirements for false alarms and detection of at least half the attacks. Both pools reset after the decision. An accepted update affects only later flows.
+
+Continuing the example in Figure~\ref{fig:p4-2}, suppose the verification pool reaches 35 benign flows and ten attacks. With $z=1.96$ and no false alarms, the Wilson upper bound for FPR is 9.89\%. A single false alarm raises the upper bound to 14.53\% even though the observed FPR is only 2.86\%. The candidate then fails the 10\% limit.
+
+Among the ten attacks, eight correct detections yield an observed recall of 80\%, yet the Wilson lower bound is only 49.02\%. Nine detections raise it to 59.58\%. With this class composition, the candidate must detect at least nine attacks without a false alarm and still improve $\mathrm{MCC}_0$ over the active model. This example distinguishes stopping annotation because the required evidence is unattainable from rejecting a candidate after its performance can be assessed.
+
+The primary policy builds candidates using frozen source scores. After retraining, these reflect source model suitability and may differ from active model performance. The active-score variant uses the latest accepted model and its orientation. Threshold changes alone preserve ranking. Both variants verify candidates against current predictions.
+
+\FloatBarrier
+\section{Experimental Setup}
+
+\subsection{Data and classifiers}
+
+The preliminary stream combined 6,000 examples each from CIC, UNSW-NB15, and AWS using nine aligned features. Each preliminary check used 20 adjustment and 20 verification labels. We then tested policies separately on individual CSE-CIC-IDS2018 days. After filtering dates and invalid values, we retained first occurrences of feature vectors and removed matches to reference data and previously processed days. Deduplication order does not represent chronological training.
+
+For each seed, we trained XGBoost \cite{r26}, a random forest, and logistic regression on 30,000 source examples from February 14. XGBoost used 100 trees, depth 5, and learning rate 0.1. The random forest used 100 trees. Logistic regression used training-set standardization and at most 1,000 iterations. Primary retraining retained each model family and settings, weighting target adjustment examples uniformly and excluding source examples.
+
+We used seeds 13, 42, 101, 202, and 303 on the same recordings. Each session used 18,000 flows sampled without replacement with seed 310 and sorted by estimated completion time. February 21 and 28 were initially held out for early validation. Their results were known during subsequent policy development. Later sensitivity analyses are retrospective.
+
+\subsection{Single and repeated updates}
+
+For single updates on February 16, 21, 22, 23, and 28, we drew 90 or 450 random labels from the first 9,000 flows (1\% or 5\%). After equal allocation and a 250-flow delay, we assessed the last 8,750 flows. This schedule isolates action selection from monitoring. We compared 0.5 with searches over 99 linear thresholds (0.01 to 0.99), 99 geometric thresholds ($10^{-9}$ to 1), percentiles 1 to 99, and unique scores. Ties in $\mathrm{MCC}_0$ favored the lowest threshold.
+
+Repeated updates added March 1 and 2, 2018. Each day started with the source model at 0.5. We evaluated all 18,000 predictions before their respective labels could be used. The 1\% and 5\% budgets applied to the entire session (180 and 900 labels). Periodic checks began at flow 1,000 and recurred every 1,250 flows. In P2 ablations, direct deployment retained the class coverage requirement. Removing retraining or reversal substituted threshold adjustment on original scores.
+
+\subsection{Alternative policies}
+
+P4 and P5 replace P3's CUSUM trigger with ADWIN \cite{r16} and Page--Hinkley. Both receive empirical percentile ranks of mean Wasserstein distances relative to 45 source calibration windows. After source warm-up, monitors update every 250 flows with at least 1,250 flows between alarms. We used River 0.27.0 with ADWIN delta 0.002 and upward Page--Hinkley with threshold 4 and delta 0.02. The comparison evaluates monitor settings together with input transformations.
+
+P6 reserves random verification flows and selects adjustment flows closest to the active threshold. P7 retains P3's random sampling but checks every 1,250 flows. Before each session, the first check is drawn uniformly from flows 1,000 to 2,000 in steps of 250. P4--P7 retain P3's feasibility check to isolate component changes.
+
+Starting at flow 1,000, P8 updates the threshold every 250 flows using quantiles of the latest 1,000 source model scores on target traffic. Nominal alert rates of 1\%, 5\%, and 10\% require no labels. Ties trigger alerts. P9 follows the P3 schedule and tests threshold adjustment, pooled training, and target training in sequence. It uses the 90th percentile of benign adjustment scores and selects the first stage attaining at least 90\% recall and at most 10\% FPR on verification data. The first two stages also require 20 distinct attack vectors. P9 has no separate Wilson test.
+
+Exploratory P3+ keeps random verification. Half the adjustment slots are random. If deficits differ, up to one quarter prioritize predicted members of the class with the larger deficit. Both allocations round down. Remaining slots favor flows nearest the active threshold. In addition to P3's criteria, candidate verification recall must match or exceed active recall.
+
+\subsection{Sensitivity analysis}
+
+To assess P3 sensitivity, we varied one component at a time while retaining the same panels and seeds. We varied the diagnostic AUC cutoffs, verification limits for FPR and recall, the request size multiplier, and the use of source or active scores. We also omitted one CUSUM feature at a time and recalculated the reference and alarm threshold from source data. Classifiers retained all nine features.
+
+For the daily deduplication control, we still excluded reference matches and retained a single occurrence of each vector within a day. Identical vectors could recur on other target days. We resampled 18,000 flows per session with the same seed. Since filtering also changes sample composition, differences in performance reflect both changes.
+
+\subsection{Evaluation metrics and statistical tests}
+
+We report standard MCC when its denominator is positive and set $\mathrm{MCC}_0$ to zero otherwise. Raw outputs flag undefined MCC. Undefined recall and FPR remain missing. Simulations receive equal weight. We distinguish candidates evaluated, candidates accepted, and requests already unable to meet minimum requirements.
+
+For each budget, we averaged $\mathrm{MCC}_0$ across three models and five seeds per day and paired P2 with seven comparators by day. Two-sided tests enumerate all 128 sign flips of seven daily differences using the absolute mean. We applied Holm correction to these 14 tests.
+
+For each budget, daily P3 $\mathrm{MCC}_0$ was paired with nine other configurations. Holm correction covered these 18 two-sided sign-flip tests separately from the initial 14. Reuse of the development panel makes these comparisons exploratory.
+
+\section{Results and Discussion}
+
+\subsection{Failure diagnosis and single updates}
+
+On the mixed stream, CUSUM signaled near the onset of all five MCC declines, yet only 6 of 53 signals fell within the matching windows. Other signals may reflect persistent shifts or blocks with undefined MCC. Of 410 preliminary checks using uncertainty sampling after alarms, 255 encountered single-class samples and 134 had undefined verification MCC. Only 21 allowed comparison of two MCC values and all were rejected. This motivated checking feasibility before annotation.
+
+On February 16, mean source XGBoost AUC reached 0.795 despite a mean 95th score percentile of approximately 0.000051. AUC fell to 0.525 on February 21. Random forest AUC was 0.500 on February 16. These differences explain why threshold search may help XGBoost while the forest needs additional evidence to improve ranking. These retrospective AUC estimates use full-session labels.
+
+On February 16 at 5\%, linear, geometric, percentile, and unique-score searches for XGBoost yielded mean $\mathrm{MCC}_0$ values of 0.000, 0.702, 0.699, and 0.699. The policy achieved 0.893 and direct retraining 0.979. On February 28 retraining reached only 0.010. Table~\ref{tab:p4-2} covers three days with at least 100 test attacks. February 22 and 23 had only six and one test attacks, respectively.
+
+\begin{table}[!htbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Mean $\mathrm{MCC}_0$ over five seeds at 5\%. Unverified actions are deployed directly. LR, RF, and XGB denote logistic regression, random forest, and XGBoost.}\label{tab:p4-2}
+\begin{tabular}{lrrrrr}\toprule
+February & Model & Attacks & Static & Unverified & Policy\\\midrule
+16 & LR & 1155 & 0.000 & 0.861 & 0.861\\
+16 & RF & 1155 & 0.000 & 0.982 & 0.982\\
+16 & XGB & 1155 & 0.000 & 0.893 & 0.893\\
+21 & LR & 139 & 0.825 & -0.010 & 0.825\\
+21 & RF & 139 & 0.000 & 0.398 & 0.000\\
+21 & XGB & 139 & 0.000 & 0.466 & 0.000\\
+28 & LR & 642 & -0.009 & 0.043 & -0.009\\
+28 & RF & 642 & -0.001 & 0.017 & -0.001\\
+28 & XGB & 642 & 0.002 & 0.010 & 0.002\\
+\bottomrule\end{tabular}\end{table}
+
+On February 21 at 5\%, no verification sample contained 35 benign examples. Rejection preserved logistic regression $\mathrm{MCC}_0$ of 0.825 when reversal and threshold adjustment would have yielded a negative mean. Rejection also blocked retrained XGBoost and random forest candidates that outperformed their static models on test data. Retrained XGBoost reached recall 0.309 and FPR 0.002. Higher $\mathrm{MCC}_0$ did not imply meeting the 0.50 recall target. Test labels assessed consequences only after decisions.
+
+\subsection{Label use and verification under repeated updates}
+
+Table~\ref{tab:p4-3} separates request sizing (P1 to P2) from feasibility checking (P2 to P3). Figure~\ref{fig:p4-3} shows that request sizing accounts for most of the reduction in label use at 5\%. Feasibility checking eliminates the remaining requests that cannot supply sufficient evidence.
+
+\begin{table}[!htbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Performance over 105 simulations per row. Labels are session means. Infeasible counts requests made with insufficient budget. The final columns count candidates.}\label{tab:p4-3}
+\begin{tabular}{lrrrrrrrr}\toprule
+Budget & Policy & $\mathrm{MCC}_0$ & Recall & FPR & Labels & Infeasible & Tested & Accepted\\\midrule
+1\% & P1 & 0.1137 & 0.1353 & 0.0210 & 180.00 & 0 & 24 & 13\\
+1\% & P2 & 0.1138 & 0.1283 & 0.0139 & 176.80 & 66 & 30 & 12\\
+1\% & P3 & 0.1138 & 0.1283 & 0.0139 & 164.34 & 0 & 30 & 12\\
+5\% & P1 & 0.1542 & 0.1511 & 0.0039 & 804.86 & 0 & 141 & 39\\
+5\% & P2 & 0.1396 & 0.1414 & 0.0044 & 540.69 & 12 & 120 & 39\\
+5\% & P3 & 0.1396 & 0.1414 & 0.0044 & 538.74 & 0 & 120 & 39\\
+\bottomrule\end{tabular}\end{table}
+
+% Figure 3
+\begin{figure}[!htbp]\centering\small\sffamily\hyphenpenalty=10000
+\pointkey{navy}{(0,0) rectangle (10pt,5pt)}{1\% budget}\qquad\pointkey{rust}{(0,0) rectangle (10pt,5pt)}{5\% budget}\par\medskip
+\begin{tikzpicture}
+\begin{axis}[width=6.9cm,height=3.85cm,scale only axis,
+xmin=0.5,xmax=3.5,ymin=0,ymax=930,
+xtick={1,2,3},xticklabels={P1,P2,P3},ytick={0,200,400,600,800},
+axis lines*=left,axis line style={ink!55},tick style={draw=none},
+ymajorgrids,grid style={ink!16},axis on top=false,
+tick label style={font=\sffamily\footnotesize,text=ink},
+title={(a) Mean labels per session},title style={font=\sffamily\small\bfseries,text=ink}]
+\addplot[ybar,bar shift=0pt,bar width=21pt,draw=none,fill=navy] coordinates {(0.8,180.00) (1.8,176.80) (2.8,164.34)};
+\addplot[ybar,bar shift=0pt,bar width=21pt,draw=none,fill=rust] coordinates {(1.2,804.86) (2.2,540.69) (3.2,538.74)};
+\node[anchor=south,inner sep=1.5pt,font=\sffamily\scriptsize,text=navy] at (axis cs:0.8,180.00){180.00};
+\node[anchor=south,inner sep=1.5pt,font=\sffamily\scriptsize,text=navy] at (axis cs:1.8,176.80){176.80};
+\node[anchor=south,inner sep=1.5pt,font=\sffamily\scriptsize,text=navy] at (axis cs:2.8,164.34){164.34};
+\node[anchor=south,inner sep=1.5pt,font=\sffamily\scriptsize,text=rust] at (axis cs:1.2,804.86){804.86};
+\node[anchor=south,inner sep=1.5pt,font=\sffamily\scriptsize,text=rust] at (axis cs:2.2,540.69){540.69};
+\node[anchor=south,inner sep=1.5pt,font=\sffamily\scriptsize,text=rust] at (axis cs:3.2,538.74){538.74};
+\end{axis}
+\end{tikzpicture}\hfill%
+\begin{tikzpicture}
+\begin{axis}[width=6.9cm,height=3.85cm,scale only axis,
+xmin=0.5,xmax=3.5,ymin=0,ymax=80,
+xtick={1,2,3},xticklabels={P1,P2,P3},ytick={0,20,40,60,80},
+axis lines*=left,axis line style={ink!55},tick style={draw=none},
+ymajorgrids,grid style={ink!16},axis on top=false,
+tick label style={font=\sffamily\footnotesize,text=ink},
+title={(b) Total infeasible requests},title style={font=\sffamily\small\bfseries,text=ink}]
+\addplot[ybar,bar shift=0pt,bar width=21pt,draw=none,fill=navy] coordinates {(0.8,0) (1.8,66) (2.8,0)};
+\addplot[ybar,bar shift=0pt,bar width=21pt,draw=none,fill=rust] coordinates {(1.2,0) (2.2,12) (3.2,0)};
+\node[anchor=south,inner sep=1.5pt,font=\sffamily\scriptsize,text=navy] at (axis cs:0.8,0){0};
+\node[anchor=south,inner sep=1.5pt,font=\sffamily\scriptsize,text=navy] at (axis cs:1.8,66){66};
+\node[anchor=south,inner sep=1.5pt,font=\sffamily\scriptsize,text=navy] at (axis cs:2.8,0){0};
+\node[anchor=south,inner sep=1.5pt,font=\sffamily\scriptsize,text=rust] at (axis cs:1.2,0){0};
+\node[anchor=south,inner sep=1.5pt,font=\sffamily\scriptsize,text=rust] at (axis cs:2.2,12){12};
+\node[anchor=south,inner sep=1.5pt,font=\sffamily\scriptsize,text=rust] at (axis cs:3.2,0){0};
+\end{axis}
+\end{tikzpicture}
+\par\normalfont\small\caption{Label use and infeasible requests by policy.}\label{fig:p4-3}
+\end{figure}
+
+P3 stopped requests in 66 of 105 simulations at 1\% and 12 of 105 at 5\%, saving 7.05\% and 0.36\% relative to P2. Confusion matrices and counts of evaluated and accepted candidates matched across all 210 pairs. Once class coverage becomes impossible, further labels used solely for that update cannot change decisions.
+
+At 5\%, P2 accepted 39 of 120 candidates, including 25 on February 16, 13 on February 21, and one on March 2. Compared with P1, P2 saved 264.2 labels per session but reduced mean $\mathrm{MCC}_0$ by 0.0145.
+
+Table~\ref{tab:p4-4} separates two questions about annotation cost. Comparing P3 with P1 measures the combined effect of adaptive request sizing and feasibility checking. Comparing P3 with P2 isolates the feasibility check. At 5\%, only 1.94 of the 266.11 labels saved per session relative to P1 can be attributed directly to the check.
+
+\begin{table}[!htbp]\centering\small\setlength{\tabcolsep}{5pt}
+\caption{P3 savings per session relative to each baseline. Performance differences subtract the baseline from P3 before rounding. Recall and FPR differences are in percentage points.}\label{tab:p4-4}
+\begin{tabular}{llrrrrr}\toprule
+Budget & Reference & Labels saved & Saved (\%) & $\Delta$ $\mathrm{MCC}_0$ & $\Delta$ Recall & $\Delta$ FPR\\\midrule
+1\% & P1 & 15.66 & 8.70 & +0.0001 & -0.70 & -0.71\\
+1\% & P2 & 12.46 & 7.05 & 0.0000 & 0.00 & 0.00\\
+5\% & P1 & 266.11 & 33.06 & -0.0145 & -0.97 & +0.06\\
+5\% & P2 & 1.94 & 0.36 & 0.0000 & 0.00 & 0.00\\
+\bottomrule\end{tabular}\end{table}
+
+Savings were concentrated on particular days. At 1\%, February 16 accounted for 654 of the 1,308 labels saved relative to P2. At 5\%, February 21 accounted for all 204 saved labels. With the larger budget, the system less frequently reached a point where verification was impossible. This explains why savings relative to P2 fell from 7.05\% to 0.36\% under the same stopping rule.
+
+\subsection{Comparison with alternative policies}
+
+Table~\ref{tab:p4-5} lists internal controls P1, P2, and P7 first, followed by literature-based comparisons, exploratory P3+, and the proposed policy P3. Parentheses for P8 indicate nominal alert rates. All results come from simulations on identical streams. P8 and P9 adapt selected parts of the published procedures.
+
+\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Methods and mean $\mathrm{MCC}_0$ by label budget.}\label{tab:p4-5}
+\begin{tabular}{lp{3.85cm}p{5.2cm}rr}\toprule
+Code & Method & Origin & $\mathrm{MCC}_0$ (1\%) & $\mathrm{MCC}_0$ (5\%)\\\midrule
+P1 & Fixed requests & Internal control & 0.1137 & 0.1542\\
+P2 & Adaptive requests & Internal control & 0.1138 & 0.1396\\
+P7 & Random start & Internal control & 0.1221 & 0.1389\\
+P4 & ADWIN & Bifet and Gavaldà (2007) \cite{r16} & 0.0430 & 0.0430\\
+P5 & Page-Hinkley & Page (1954) \cite{r35} and Hinkley (1970) \cite{r36} & 0.0430 & 0.0430\\
+P6 & Uncertainty sampling & Lewis and Gale (1994) \cite{r37} & 0.0801 & 0.0817\\
+P8 (1\%) & Target score quantile & Jin and Lee (2026) \cite{r33} & -0.0080 & -0.0080\\
+P8 (5\%) & Target score quantile & Jin and Lee (2026) \cite{r33} & 0.0150 & 0.0150\\
+P8 (10\%) & Target score quantile & Jin and Lee (2026) \cite{r33} & 0.0139 & 0.0139\\
+P9 & Staged adaptation & Jeon and Kim (2026) \cite{r34} & 0.0391 & 0.0447\\
+P3+ & Mixed sampling & Exploratory variant & 0.1148 & 0.1221\\
+\textbf{P3} & \textbf{Feasibility check} & \textbf{Proposed} & \textbf{0.1138} & \textbf{0.1396}\\
+\bottomrule\end{tabular}\end{table}
+
+Figure~\ref{fig:p4-4} compares $\mathrm{MCC}_0$ and label use at both budgets. At 5\%, P1 achieved the highest $\mathrm{MCC}_0$ (0.1542) with 804.86 labels per session. P3 used 538.74 labels, 33.06\% fewer, with $\mathrm{MCC}_0$ of 0.1396. P4 triggered no alarms. The single P5 alarm per day and seed provided insufficient evidence to test a candidate. Both retained static predictions.
+
+% Figure 4
+\begin{figure}[!htbp]\centering
+{\small\sffamily\textcolor{navy}{\rule{1em}{.75em}} 1\% label budget\qquad
+\textcolor{rust}{\rule{1em}{.75em}} 5\% label budget}\par\medskip
+\begin{tikzpicture}
+\begin{axis}[ybar=1pt,bar width=12pt,width=.91\linewidth,height=5.2cm,scale only axis,
+xmin=0.48,xmax=12.52,ymin=-0.09,ymax=0.22,ytick distance=0.05,
+xtick={1,2,3,4,5,6,7,8,9,10,11,12},xticklabels={P1,P2,P7,P4,P5,P6,P8 (1\%),P8 (5\%),P8 (10\%),P9,P3+,P3},
+tick label style={font=\sffamily\scriptsize},scaled y ticks=false,
+yticklabel style={/pgf/number format/fixed,/pgf/number format/precision=2},
+title={(a) Mean $\mathrm{MCC}_0$ (higher is better)},title style={font=\sffamily\small\bfseries},
+axis lines*=left,ymajorgrids,grid style={black!12},tick style={draw=none},
+extra y ticks={0},extra y tick labels={\empty},extra y tick style={grid=major,grid style={black!60}}]
+\addplot[fill=navy,draw=none] coordinates {(1,0.113741) (2,0.113841) (3,0.122107) (4,0.043029) (5,0.043029) (6,0.080073) (7,-0.007984) (8,0.014995) (9,0.013893) (10,0.039149) (11,0.114773) (12,0.113841)};
+\addplot[fill=rust,draw=none] coordinates {(1,0.154165) (2,0.139625) (3,0.138852) (4,0.043029) (5,0.043029) (6,0.081721) (7,-0.007984) (8,0.014995) (9,0.013893) (10,0.044734) (11,0.122067) (12,0.139625)};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:1,0.113741){0.1137};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:2,0.113841){0.1138};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:12,0.113841){0.1138};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:11,0.114773){0.1148};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:4,0.043029){0.0430};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:5,0.043029){0.0430};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:6,0.080073){0.0801};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:3,0.122107){0.1221};
+\node[font=\scriptsize\sffamily,text=navy,anchor=east,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:7,-0.007984){-0.0080};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:8,0.014995){0.0150};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:9,0.013893){0.0139};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:10,0.039149){0.0391};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:1,0.154165){0.1542};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:2,0.139625){0.1396};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:12,0.139625){0.1396};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:11,0.122067){0.1221};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:4,0.043029){0.0430};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:5,0.043029){0.0430};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:6,0.081721){0.0817};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:3,0.138852){0.1389};
+\node[font=\scriptsize\sffamily,text=rust,anchor=east,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:7,-0.007984){-0.0080};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:8,0.014995){0.0150};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:9,0.013893){0.0139};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:10,0.044734){0.0447};
+\end{axis}\end{tikzpicture}\par\medskip
+\begin{tikzpicture}
+\begin{axis}[ybar=1pt,bar width=12pt,width=.91\linewidth,height=5.2cm,scale only axis,
+xmin=0.48,xmax=12.52,ymin=0,ymax=1100,ytick distance=200,
+xtick={1,2,3,4,5,6,7,8,9,10,11,12},xticklabels={P1,P2,P7,P4,P5,P6,P8 (1\%),P8 (5\%),P8 (10\%),P9,P3+,P3},
+tick label style={font=\sffamily\scriptsize},scaled y ticks=false,
+yticklabel style={/pgf/number format/fixed,/pgf/number format/precision=2},
+title={(b) Mean labels per session},title style={font=\sffamily\small\bfseries},
+axis lines*=left,ymajorgrids,grid style={black!12},tick style={draw=none},
+extra y ticks={0},extra y tick labels={\empty},extra y tick style={grid=major,grid style={black!60}}]
+\addplot[fill=navy,draw=none] coordinates {(1,180.000000) (2,176.800000) (3,163.828571) (4,0.000000) (5,90.000000) (6,166.552381) (7,0.000000) (8,0.000000) (9,0.000000) (10,164.342857) (11,164.171429) (12,164.342857)};
+\addplot[fill=rust,draw=none] coordinates {(1,804.857143) (2,540.685714) (3,599.142857) (4,0.000000) (5,90.000000) (6,544.590476) (7,0.000000) (8,0.000000) (9,0.000000) (10,538.742857) (11,541.085714) (12,538.742857)};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:1,180.000000){180.0};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:2,176.800000){176.8};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:12,164.342857){164.3};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:11,164.171429){164.2};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:4,0.000000){0};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:5,90.000000){90.0};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:6,166.552381){166.6};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:3,163.828571){163.8};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:7,0.000000){0};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:8,0.000000){0};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:9,0.000000){0};
+\node[font=\scriptsize\sffamily,text=navy,anchor=west,inner sep=1pt,rotate=90] at ([xshift=-6.5pt]axis cs:10,164.342857){164.3};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:1,804.857143){804.9};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:2,540.685714){540.7};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:12,538.742857){538.7};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:11,541.085714){541.1};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:4,0.000000){0};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:5,90.000000){90.0};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:6,544.590476){544.6};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:3,599.142857){599.1};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:7,0.000000){0};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:8,0.000000){0};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:9,0.000000){0};
+\node[font=\scriptsize\sffamily,text=rust,anchor=west,inner sep=1pt,rotate=90] at ([xshift=6.5pt]axis cs:10,538.742857){538.7};
+\end{axis}\end{tikzpicture}\par\medskip
+\caption{Detection performance and label use by policy.}\label{fig:p4-4}
+\end{figure}
+
+At 1\%, P7 achieved $\mathrm{MCC}_0$ of 0.1221 versus 0.1138 for P3. At 5\%, the small difference reversed (0.1389 versus 0.1396), with P3 using 60.40 fewer labels on average. P6 trailed P3 at both budgets. Sampling near the threshold may fail to supply useful adjustment examples.
+
+P8 achieved the highest recall, but FPR reached 32.64\% to 43.48\%. Ties and shifts between windows can push alert rates above target. At equal label consumption, P3 outperformed P9 in $\mathrm{MCC}_0$, recall, and FPR at both budgets. At 5\%, recall rose from 7.98\% to 14.14\% and FPR fell from 1.89\% to 0.44\%.
+
+Before rounding, P3+ raised mean $\mathrm{MCC}_0$ by 0.0009 at 1\% but reduced it by 0.0176 at 5\%. On February 16 at 5\%, it fell from 0.6888 to 0.5652. Excluding that day left a P3+ difference of only $+0.0001$ relative to P3. Verification recall constraints cannot guarantee subsequent recall. Across 18 additional tests, the minimum $p$ was 0.03125 before correction and 0.5625 after Holm correction. Seven days provide insufficient evidence of consistent superiority.
+
+\subsection{Sensitivity to verification and sampling rules}
+
+Table~\ref{tab:p4-6} shows that the effect of the FPR ceiling depends on the budget. At 1\%, tightening the ceiling from 10\% to 5\% reduced $\mathrm{MCC}_0$ from 0.1138 to 0.0430. Only three candidates could be tested and none was accepted. This is consistent with the small margin left after accounting for the 166-label minimum in Table~\ref{tab:p4-1}.
+
+\begin{table}[!htbp]\centering\small\setlength{\tabcolsep}{5pt}
+\caption{Sensitivity of P3. The first two numeric columns report $\mathrm{MCC}_0$ by budget. Recall, FPR, mean labels per session, and accepted updates use the 5\% budget.}\label{tab:p4-6}
+\begin{tabular}{lrrrrrr}\toprule
+Variant & 1\% & 5\% & Recall & FPR & Labels & Accepted\\\midrule
+Reference & 0.1138 & 0.1396 & 0.1414 & 0.0044 & 538.7 & 39\\
+AUC 0.30 and 0.70 & 0.1134 & 0.1380 & 0.1430 & 0.0052 & 538.7 & 41\\
+AUC 0.35 and 0.65 & 0.1134 & 0.1391 & 0.1430 & 0.0051 & 538.7 & 40\\
+AUC 0.45 and 0.55 & 0.1138 & 0.1407 & 0.1414 & 0.0043 & 538.7 & 38\\
+FPR limit 5\% & 0.0430 & 0.1460 & 0.1314 & 0.0007 & 653.9 & 24\\
+FPR limit 20\% & 0.1435 & 0.1533 & 0.1574 & 0.0035 & 532.2 & 42\\
+Recall floor 30\% & 0.1138 & 0.1419 & 0.1422 & 0.0033 & 538.7 & 40\\
+Recall floor 70\% & 0.1071 & 0.1255 & 0.1353 & 0.0136 & 538.7 & 35\\
+Factor 2 & 0.1094 & 0.1321 & 0.1226 & 0.0013 & 414.3 & 35\\
+Factor 6 & 0.1134 & 0.1390 & 0.1429 & 0.0051 & 647.1 & 40\\
+Active scores & 0.1138 & 0.1393 & 0.1411 & 0.0045 & 538.7 & 38\\
+Daily deduplication & 0.1069 & 0.1410 & 0.1301 & 0.0042 & 546.7 & 36\\
+\bottomrule\end{tabular}\end{table}
+
+At the 5\% budget, the same stricter FPR ceiling still permitted 24 updates. Subsequent FPR fell from 0.44\% to 0.07\%, while recall fell from 14.14\% to 13.14\%. Mean label use increased from 538.7 to 653.9 per session. A stricter limit changes both the evidence required and the timing of candidate deployment.
+
+Changing the AUC cutoffs produced a narrower $\mathrm{MCC}_0$ range of 0.1380 to 0.1407 at 5\%. The request multiplier had a larger effect on costs. A factor of two reduced label use to 414.3 per session with $\mathrm{MCC}_0$ of 0.1321. A factor of six required 647.1 labels without improving $\mathrm{MCC}_0$ over a factor of four. These comparisons describe sensitivity on the same panel and cannot establish optimal settings for a new network.
+
+\subsection{Robustness and limitations}
+
+Excluding February 16 reduced the mean $\mathrm{MCC}_0$ difference between P2 and the static model to zero at 1\% and $-$0.0021 at 5\%. When we omitted each CUSUM feature in turn and recalculated thresholds, P3 still saved 10.63 to 12.34 labels per session over P2 at 1\% and 1.89 to 2.40 at 5\%. All three classifiers retained all nine features. Confusion matrices and acceptance counts remained identical across 1,890 additional pairs.
+
+At 5\%, removing retraining reduced mean $\mathrm{MCC}_0$ by 0.0386 (approximately 27.7\%). Removing reversal reduced it by 0.0035. These comparisons are descriptive. Periodic checks slightly improved on CUSUM at 5\% and reduced performance at 1\%.
+
+The smallest $p$ was 0.0625 for removing the final check at 5\%. After Holm correction across 14 comparisons, the minimum was 0.875. With seven days from one environment, day independence and symmetry of differences remain uncertain. These exploratory results cannot establish equivalence.
+
+At 5\%, final P2 verification reduced FPR from 3.93\% to 0.44\% and recall from 17.18\% to 14.14\% relative to direct deployment after coverage. This recall is too low for operational use. Traffic correlation and repeated testing may reduce nominal Wilson coverage. Seven days in one environment with daily resets cannot establish continuous learning or cross-organization transfer.
+
+\FloatBarrier
+\section{Conclusion}
+
+Delayed, scarce labels can make verification impossible before candidate quality is known. Our framework distinguishes weak ranking, reversed orientation, and threshold mismatch from insufficient verification evidence. Each requires a different response. Retraining, for example, cannot supply missing attacks in the verification sample.
+
+Class deficits in the adjustment and verification pools identify when the remaining budget cannot suffice. In repeated updates, P3 saved 12.46 labels per session at 1\% and 1.94 at 5\% relative to P2. Across all 210 paired simulations, confusion matrices and accepted update counts matched. P3 stopped requesting labels when no affordable addition could change the decision.
+
+Changing request size and stopping infeasible requests have different consequences. At 5\%, switching from P1 to P2 reduced $\mathrm{MCC}_0$ by 0.0145. Final verification reduced false alarms, but recall on subsequent traffic remained low. Dependence on February 16 limits conclusions about adaptation across days.
+
+Future studies should test continual updates on independent networks with auditable flow and label arrival times. Session or host separation and time-block bootstrapping could help quantify the effect of traffic correlation on verification.
+
+\begin{thebibliography}{99}\small\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+
+\bibitem{r1} M. Cantone, C. Marrocco, and A. Bria, Machine learning in network intrusion detection: A cross-dataset generalization study, \emph{IEEE Access}, 2024. \url{https://doi.org/10.1109/ACCESS.2024.3472907}.
+
+\bibitem{r2} R. Elangovan et al., Cross-dataset temporal and semantic generalization of intrusion detection models for the future internet, \emph{Future Internet}, 2026. \url{https://doi.org/10.3390/fi18040194}.
+
+\bibitem{r3} E. B. Wilson, Probable inference, the law of succession, and statistical inference, Journal of the American Statictical Association, 22(158), 209--212, 1927. \url{https://doi.org/10.2307/2276774}.
+
+\bibitem{r4} S. Ben-David \emph{et al.}, A theory of learning from different domains, \emph{Machine Learning}, vol. 79, pp. 151--175, 2010. \url{https://doi.org/10.1007/s10994-009-5152-4}.
+
+\bibitem{r5} J. Gama \emph{et al.}, A survey on concept drift adaptation, \emph{ACM Computing Surveys}, 2014. \url{https://doi.org/10.1145/2523813}.
+
+\bibitem{r6} E. S. Page, Continuous inspection schemes, \emph{Biometrika}, vol. 41, pp. 100--115, 1954. \url{https://doi.org/10.1093/biomet/41.1-2.100}.
+
+\bibitem{r7} I. Žliobaitė \emph{et al.}, Active learning with drifting streaming data, \emph{IEEE Transactions on Neural Networks and Learning Systems}, 2014. \url{https://doi.org/10.1109/TNNLS.2012.2236570}.
+
+\bibitem{r8} Y. Mirsky et al., Kitsune: An ensemble of autoencoders for online network intrusion detection, \emph{NDSS}, 2018. \url{https://doi.org/10.14722/ndss.2018.23204}.
+
+\bibitem{r9} S. Yang et al., Self-supervised adaptation method to concept drift for network intrusion detection, \emph{IEEE Transactions on Dependable and Secure Computing}, 2025. \url{https://doi.org/10.1109/TDSC.2025.3599321}.
+
+\bibitem{r10} C. Nixon et al., SALAD: A split active learning based unsupervised network data stream anomaly detection method using autoencoders, \emph{Expert Systems with Applications}, 2024. \url{https://doi.org/10.1016/j.eswa.2024.123439}.
+
+\bibitem{r11} P. A. D. Nguyen et al., CD-AHAL: A concept drift-aware hybrid active learning framework for network intrusion detection, \emph{Journal of Computer Science and Cybernetics}, 2026. \url{https://doi.org/10.15625/1813-9663/24229}.
+
+\bibitem{r12} N. Fathima A H et al., Adaptive memory replay for network intrusion detection: Tackling data drift and catastrophic forgetting, \emph{Computer Networks}, 2025. \url{https://doi.org/10.1016/j.comnet.2025.111712}.
+
+\bibitem{r13} O. Delgado et al., Continual learning for adaptive IoT network intrusion detection via domain-incremental learning methods, \emph{Applied Soft Computing}, 2026. \url{https://doi.org/10.1016/j.asoc.2026.116022}.
+
+\bibitem{r14} F. Hinder et al., One or two things we know about concept drift---a survey on monitoring in evolving environments. Part A: detecting concept drift, \emph{Frontiers in Artificial Intelligence}, 2024. \url{https://doi.org/10.3389/frai.2024.1330257}.
+
+\bibitem{r15} D. Lukats et al., A benchmark and survey of fully unsupervised concept drift detectors on real-world data streams, \emph{International Journal of Data Science and Analytics}, 2025. \url{https://doi.org/10.1007/s41060-024-00620-y}.
+
+\bibitem{r16} A. Bifet and R. Gavaldà, Learning from time-changing data with adaptive windowing, \emph{SDM}, 2007. \url{https://doi.org/10.1137/1.9781611972771.42}.
+
+\bibitem{r17} C. Raab, M. Heusinger, and F.-M. Schleif, Reactive soft prototype computing for concept drift streams, \emph{Neurocomputing}, 2020. \url{https://doi.org/10.1016/j.neucom.2019.11.111}.
+
+\bibitem{r18} A. Gretton et al., A kernel two-sample test, \emph{Journal of Machine Learning Research}, 2012. \url{https://jmlr.org/papers/v13/gretton12a.html}.
+
+\bibitem{r19} A. Bifet et al., MOA: Massive online analysis, a framework for stream classification and clustering, \emph{PMLR 11}, 2010. \url{https://proceedings.mlr.press/v11/bifet10a.html}.
+
+\bibitem{r20} M. Grzenda, H. M. Gomes, and A. Bifet, Delayed labelling evaluation for data streams, \emph{Data Mining and Knowledge Discovery}, 2020. \url{https://doi.org/10.1007/s10618-019-00654-y}.
+
+\bibitem{r21} T. Pham et al., Stream-based active learning for sliding windows under the influence of verification latency, \emph{Machine Learning}, 2022. \url{https://doi.org/10.1007/s10994-021-06099-z}.
+
+\bibitem{r22} B. Settles, Active learning literature survey, \emph{University of Wisconsin--Madison}, 2009. \url{https://minds.wisc.edu/items/37538f44-36ae-413e-8967-e6c831e17a8e}.
+
+\bibitem{r23} J. T. Ash et al., Deep batch active learning by diverse, uncertain gradient lower bounds, \emph{ICLR}, 2020. \url{https://openreview.net/pdf/333298af887073a9582b3fb8f532a53ce4bcf078.pdf}.
+
+\bibitem{r24} N. Moustafa and J. Slay, UNSW-NB15: A comprehensive data set for network intrusion detection systems (UNSW-NB15 network data set), \emph{MilCIS}, 2015. \url{https://doi.org/10.1109/MilCIS.2015.7348942}.
+
+\bibitem{r25} I. Sharafaldin, A. H. Lashkari, and A. A. Ghorbani, Toward generating a new intrusion detection dataset and intrusion traffic characterization, \emph{ICISSP}, 2018. \url{https://doi.org/10.5220/0006639801080116}.
+
+\bibitem{r26} T. Chen and C. Guestrin, XGBoost: A scalable tree boosting system, \emph{KDD}, 2016. \url{https://doi.org/10.1145/2939672.2939785}.
+
+\bibitem{r27} Canadian Institute for Cybersecurity, University of New Brunswick, CSE-CIC-IDS2018 on AWS, 2018. \url{https://www.unb.ca/cic/datasets/ids-2018.html}.
+
+\bibitem{r28} J. Davis and M. Goadrich, The relationship between precision-recall and ROC curves, \emph{ICML}, 2006. \url{https://doi.org/10.1145/1143844.1143874}.
+
+\bibitem{r29} T. Saito and M. Rehmsmeier, The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets, \emph{PLoS ONE}, 2015. \url{https://doi.org/10.1371/journal.pone.0118432}.
+
+\bibitem{r30} D. Chicco and G. Jurman, The advantages of the Matthews correlation coefficient (MCC) over F1 score and accuracy in binary classification evaluation, \emph{BMC Genomics}, 2020. \url{https://doi.org/10.1186/s12864-019-6413-7}.
+
+\bibitem{r31} S. Boughorbel et al., Optimal classifier for imbalanced data using Matthews Correlation Coefficient metric, \emph{PLoS ONE}, 2017. \url{https://doi.org/10.1371/journal.pone.0177678}.
+
+\bibitem{r32} J. Hernández-Orallo, P. Flach, and C. Ferri, A unified view of performance metrics: Translating threshold choice into expected classification loss, \emph{JMLR}, 2012. \url{https://jmlr.org/papers/v13/hernandez-orallo12a.html}.
+
+\bibitem{r33} H. Jin and H. Lee, Benchmark-shift-aware intrusion detection for evolving network traffic: Cross-dataset generalization, calibrated alerting, and score-orientation diagnostics, \emph{Electronics}, 2026. \url{https://doi.org/10.3390/electronics15173761}.
+
+\bibitem{r34} S. Jeon and A. Kim, A label-efficient adaptive retraining framework for network intrusion detection under streaming arrival bias, \emph{Electronics}, 2026. \url{https://doi.org/10.3390/electronics15173812}.
+\bibitem{r35} E. S. Page, Continuous Inspection Schemes, Biometrika, 41(1--2), 100--115, 1954. \url{https://doi.org/10.1093/biomet/41.1-2.100}.
+\bibitem{r36} D. V. Hinkley, Inference about the change-point in a sequence of random variables, Biometrika, 57(1), 1--17, 1970. \url{https://doi.org/10.1093/biomet/57.1.1}.
+\bibitem{r37} D. D. Lewis and W. A. Gale, A Sequential Algorithm for Training Text Classifiers, 1994. \url{https://arxiv.org/abs/cmp-lg/9407020}.
+\end{thebibliography}
+\end{document}

@@ -1,6 +1,6 @@
 # Validasi temporal Paper 3
 
-Paket lokal ini melengkapi [eksperimen utama](../hasil_paper3.md) dan [eksperimen eksploratif](../revision/README.md). Naskah [paper3-streaming.tex](../../paper3-streaming.tex) menggunakan ketiga kelompok hasil. Belum ada publikasi repositori eksternal.
+Paket lokal ini melengkapi [eksperimen utama](../hasil_paper3.md) dan [eksperimen eksploratif](../revision/README.md). Naskah [paper4.tex](../../paper4.tex) menggunakan ketiga kelompok hasil. Belum ada publikasi repositori eksternal.
 
 ## Reproduksi
 

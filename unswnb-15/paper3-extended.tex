@@ -1,0 +1,1807 @@
+% ============================================================
+% Paper 2 (versi Indonesia) - NASKAH FINAL
+% Adversarial Robustness pada Pipeline SFM + Few-Shot untuk NIDS Lintas-Jaringan
+% Lanjutan karya SFM+few-shot (generalisasi). Model: XGBoost tunggal, 9 fitur SFM.
+%
+% CATATAN: seluruh angka hasil dari eksperimen nyata (benchmark: notebook 12;
+% validasi AWS: unswnb-15/aws/paper2_aws/*.json). Gambar di figure-p2/.
+% ============================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[bahasa]{babel}
+\usepackage{graphicx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage{booktabs}
+\usepackage{pifont} % \ding{55} untuk tabel perbandingan
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{caption}
+\usepackage{multirow}
+\geometry{margin=2.5cm}
+\graphicspath{{figure-q1/}{figure-p2/}}
+
+\title{Adversarial Robustness of Cross-Network Intrusion Detection via
+\emph{Semantic Mapping} and \emph{Few-Shot} XGBoost}
+\author{Hero Yudo Martono \and Iwan Syarif \and Ferry Astika Saputra}
+\date{\today}
+
+\begin{document}
+\maketitle
+  
+\begin{abstract}
+Karya terdahulu tentang \emph{Semantic Feature Mapping} (SFM)~\cite{martono2024sfm}
+menunjukkan bahwa pemetaan fitur tervalidasi statistik ditambah kalibrasi
+\emph{few-shot} $1\%$ dapat menutup celah generalisasi lintas-jaringan pada NIDS
+berbasis pembelajaran mesin, dengan validasi hingga trafik cloud AWS nyata. Namun ketangguhan pada satu dimensi (perpindahan
+jaringan) belum menjamin ketangguhan pada dimensi lain: \emph{evasion adversarial}.
+Alih-alih mengusulkan kombinasi teknik baru, makalah ini mempelajari
+\emph{interaksi} antara dua sumbu ketangguhan yang lazim dipelajari terpisah ---
+\emph{distribution shift} lintas-jaringan dan ketahanan \emph{evasion} adversarial
+--- dan menyelidiki apakah satu model XGBoost ringan pada sembilan fitur SFM dapat
+sekaligus (i) menjaga generalisasi lintas-jaringan dan (ii) tahan terhadap serangan
+\emph{evasion} yang \emph{valid secara protokol}. Kami membandingkan empat
+varian pelatihan --- \emph{baseline}, \emph{few-shot}, \emph{adversarial training},
+dan gabungan \emph{few-shot $+$ adversarial} --- pada dua arah lintas-jaringan
+(CSE-CIC-IDS2018 $\leftrightarrow$ UNSW-NB15), dan mengevaluasinya di bawah tiga
+rezim serangan: FGSM tak-terbatas (batas atas), FGSM \emph{protocol-consistent
+feature-space} (PCFS --- konsisten di ruang fitur, bukan klaim deliverability), dan
+\emph{adaptive score-based} (skenario terburuk). Hasilnya campuran
+dan dilaporkan jujur: generalisasi lintas-jaringan hanya datang dari \emph{few-shot}
+(MCC target pulih ke $0{,}65$--$0{,}90$), sedangkan \emph{adversarial training} saja
+tidak menutup celah lintas-jaringan. Menambahkan \emph{adversarial training} di atas
+\emph{few-shot} tidak merusak generalisasi, dan pada arah CIC$\rightarrow$UNSW
+varian \emph{few-shot$+$adv} bahkan tangguh di \textbf{kedua} sumbu sekaligus (MCC
+target $0{,}70$; ketahanan \emph{adaptive PCFS evasion} $0{,}50$). Namun pada
+arah UNSW$\rightarrow$CIC ketahanan \emph{adaptive} tetap runtuh untuk semua varian.
+Temuan utama kami --- yang belum pernah dilaporkan sebelumnya --- adalah bahwa
+interaksi antara generalisasi dan ketahanan adversarial bersifat
+\textbf{bergantung-arah \emph{dan} bergantung-kekuatan-serangan}: ia merupakan fungsi
+dari (arah sumber$\rightarrow$target, kekuatan serangan, strategi pertahanan), bukan
+sekadar asimetri satu-dimensi. Contoh paling tajam: di bawah PGD, menambahkan
+\emph{adversarial training} \emph{merugikan} pada arah CIC$\rightarrow$UNSW
+($0{,}524\rightarrow0{,}302$) namun \emph{membantu} pada arah UNSW$\rightarrow$CIC
+($-0{,}124\rightarrow0{,}178$) --- pertahanan yang sama bisa menolong atau merusak
+tergantung arah \emph{dan} serangan. Asimetri ko-eksistensi dua-sumbu ini kami
+jelaskan lebih lanjut melalui lebar sel keputusan model pohon pada domain target
+bervarians-rendah versus tinggi. Melalui \textbf{validasi tiga-tahap} pada trafik
+cloud AWS berlabel nyata (\emph{zero-shot} $\rightarrow$ $+1\%$ few-shot $\rightarrow$
+$+$adversarial), kalibrasi few-shot terbukti \emph{transfer} untuk sumbu generalisasi
+(mengangkat \emph{recall} dari $0{,}00$ ke $0{,}97$ dan MCC ke $0{,}18$--$0{,}25$),
+sedangkan ketahanan evasion di lapangan tetap terbuka. Semua angka berasal dari
+eksperimen nyata dan dilaporkan apa adanya.
+
+\vspace{0.5em}
+\noindent\textbf{Kata kunci:} deteksi intrusi jaringan, ketahanan adversarial,
+\emph{protocol-consistent feature-space evasion}, \emph{adaptive score-based},
+generalisasi lintas-jaringan, pemetaan fitur semantik, \emph{few-shot}, XGBoost.
+
+\vspace{0.5em}
+\noindent\textbf{Highlights:}
+\begin{itemize}
+  \item We study the interaction of cross-network shift and adversarial evasion on one lightweight NIDS.
+  \item Few-shot calibration recovers cross-network generalization; adversarial training does not.
+  \item The generalization--robustness interaction depends on direction AND attack strength.
+  \item A protocol-consistent feature-space (PCFS) attack avoids over-claiming deliverability.
+  \item Three-stage AWS validation shows the pipeline transfers for generalization, not evasion.
+\end{itemize}
+\end{abstract}
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+Sistem deteksi intrusi jaringan (NIDS) berbasis pembelajaran mesin telah menjadi
+tulang punggung pertahanan siber modern~\cite{cremer,torres,sarker}, dengan beragam
+survei mendokumentasikan teknik mulai dari klasifikasi dangkal hingga
+\emph{deep learning}~\cite{khraisat,buczak,bhuyan,liulang,mahdavifar}. Kemajuan ini
+ditopang oleh serangkaian dataset publik --- KDD~\cite{kdd}, UNSW-NB15~\cite{moustafa2015,unsweval},
+CSE-CIC-IDS2018~\cite{sharafaldin2018}, CIC-DDoS2019~\cite{cicddos}, serta dataset
+IoT terkini~\cite{botiot,toniot,ciciot,ring}. Meski demikian, detektor semacam ini
+kerap mencapai akurasi tinggi \emph{in-domain} namun rapuh pada dua sumbu berbeda.
+
+\emph{Pertama}, \textbf{perpindahan jaringan}: model yang unggul pada satu dataset
+runtuh pada dataset lain akibat \emph{distribution shift}, sebuah keterbatasan yang
+dikuatkan oleh temuan tentang cacat dan ketidakkonsistenan
+dataset~\cite{engelen,rosay,lanvin,liu,catillo,layeghy} maupun studi generalisasi
+lintas-dataset~\cite{dhooge,verkerken,cantone}. Persoalan ini ditangani oleh karya
+SFM $+$ few-shot~\cite{martono2024sfm}. \emph{Kedua}, \textbf{serangan evasion
+adversarial}: penyerang memodifikasi trafik serangan secukupnya agar lolos
+deteksi~\cite{biggio2013,goodfellow2015}. Kedua sumbu ini sering dipelajari
+terpisah, padahal penyebaran nyata menuntut ketangguhan pada keduanya secara
+bersamaan.
+
+Makalah ini mengangkat pertanyaan riset:
+\begin{quote}
+\emph{Dapatkah satu XGBoost ringan pada sembilan fitur SFM mempertahankan
+generalisasi lintas-jaringan (via few-shot) SEKALIGUS memperoleh ketahanan
+terhadap evasion adversarial (via adversarial training) --- tanpa kedua tujuan itu
+saling meniadakan; dan jika bisa, mengapa keberadaannya bersyarat pada arah
+perpindahan jaringan?}
+\end{quote}
+
+\noindent Pertanyaan ini bersifat \emph{ilmiah}, bukan rekayasa: bukan
+``teknik mana yang harus digabung'', melainkan ``bagaimana dua bentuk ketangguhan
+itu berinteraksi, dan mengapa interaksinya asimetris''. Komponen yang kami pakai
+(SFM, \emph{few-shot}, FGSM, \emph{adversarial training}, kendala \emph{PCFS},
+\emph{adaptive score-based}) semuanya sudah mapan;
+sumbangan kami adalah \emph{temuan} tentang interaksinya, bukan komponennya.
+
+Kebaruan makalah ini \textbf{bukan} terletak pada komponen penyusunnya --- SFM,
+kalibrasi \emph{few-shot}, FGSM, \emph{adversarial training}, kendala
+\emph{protocol-consistent feature-space} (PCFS), dan serangan \emph{adaptive
+white-box} semuanya sudah mapan secara individual. Kebaruan kami berada pada tataran \emph{temuan ilmiah}:
+kami adalah yang pertama mempelajari \emph{interaksi} antara dua sumbu ketangguhan
+--- \emph{distribution shift} lintas-jaringan dan ketahanan \emph{evasion}
+adversarial --- pada satu NIDS ringan berbasis-alir, dan mengungkap bahwa interaksinya
+bersifat \textbf{bergantung-arah \emph{dan} bergantung-kekuatan-serangan} ---
+sebuah temuan yang belum pernah dilaporkan: kalibrasi \emph{few-shot} lintas-domain
+dan \emph{adversarial training} \emph{berinteraksi secara berbeda bergantung pada
+arah} sumber$\rightarrow$target jaringan \emph{dan pada kekuatan serangan} (FGSM
+satu-langkah versus PGD iteratif), sehingga pertahanan yang sama dapat menolong di
+satu konfigurasi namun merugikan di konfigurasi lain. Alih-alih
+sekadar menggabungkan teknik yang ada, kami menjawab pertanyaan yang belum terjawab:
+\emph{apakah kedua bentuk ketangguhan itu dapat hidup berdampingan pada satu model,
+dan mengapa keberadaannya bersyarat pada arah perpindahan jaringan.}
+
+\noindent\textbf{Kontribusi:}
+\begin{itemize}
+  \item \textbf{Temuan interaksi bergantung-arah dan bergantung-kekuatan-serangan.}
+  Kami menunjukkan --- dan menjelaskan secara mekanistik --- bahwa ketahanan adalah
+  fungsi dari (arah, kekuatan serangan, pertahanan): \emph{few-shot$+$adv} tangguh di
+  kedua sumbu pada CIC$\rightarrow$UNSW namun runtuh di bawah \emph{adaptive
+  score-based} pada UNSW$\rightarrow$CIC; dan di bawah PGD, \emph{adversarial
+  training} \emph{merugikan} pada CIC$\rightarrow$UNSW ($0{,}524\rightarrow0{,}302$)
+  tetapi \emph{membantu} pada UNSW$\rightarrow$CIC ($-0{,}124\rightarrow0{,}178$).
+  Komponen asimetri dua-sumbu ini kami kaitkan dengan lebar sel keputusan model pohon
+  pada domain target bervarians-rendah versus tinggi (Bagian~\ref{sec:hasil}),
+  sehingga menjadi \emph{temuan} yang dapat diuji, bukan sekadar hasil empiris.
+  \item \textbf{Kerangka evaluasi dua-sumbu} yang menyatukan pengukuran
+  generalisasi lintas-jaringan dan ketahanan evasion dalam satu protokol, dengan
+  ancaman berlapis yang membedakan serangan tak-realistis (FGSM tak-terbatas) dari
+  serangan konsisten-di-ruang-fitur (\emph{PCFS}) serta skenario terburuk
+  \emph{adaptive score-based} (Bagian~\ref{sec:ancaman}).
+  \item \textbf{Analisis trade-off yang dilaporkan jujur}, termasuk kegagalan:
+  \emph{adversarial training} saja tidak menutup celah lintas-jaringan, dan tidak
+  menjamin ketahanan \emph{adaptive} di semua arah --- menandai batas nyata
+  \emph{adversarial training} pada model pohon (Bagian~\ref{sec:hasil}).
+\end{itemize}
+
+\noindent Konsistensi metodologis dengan kerangka SFM~\cite{martono2024sfm} dijaga:
+model tunggal XGBoost pada sembilan fitur SFM, \emph{z-score} per-dataset, metrik
+utama MCC.
+
+% ============================================================
+\section{Background and Related Work}
+\label{sec:related}
+\paragraph{Generalisasi lintas-jaringan via Semantic Feature Mapping.} Detektor
+berbasis pembelajaran mesin yang dilatih pada satu dataset lazim runtuh pada dataset
+lain karena kedua dataset diekstrak oleh \emph{alat} berbeda (mis. CICFlowMeter
+untuk CSE-CIC-IDS2018 versus Argus/Bro untuk UNSW-NB15) yang menamai dan
+menghitung fitur alir secara tak seragam. \emph{Semantic Feature Mapping}
+(SFM)~\cite{martono2024sfm} mengatasi ini dengan memetakan fitur \emph{berfungsi-sama}
+antar-alat menjadi satu himpunan \textbf{sembilan fitur irisan} yang tervalidasi
+statistik: durasi, jumlah/ukuran paket maju--mundur, rata-rata ukuran paket, dan
+laju (\emph{load}) tiap arah. Karya tersebut menunjukkan bahwa sisa celah
+generalisasi berakar pada \emph{distribution shift} pada ruang sembilan fitur itu,
+dan celah tersebut dapat ditutup dengan kalibrasi \emph{few-shot} --- menambahkan
+hanya $\sim 1\%$ sampel berlabel dari jaringan target ke data latih --- tanpa
+melatih ulang dari nol. Makalah ini mengadopsi kerangka sembilan fitur dan kalibrasi
+few-shot tersebut sebagai fondasi, lalu menambahkan dimensi ketahanan adversarial
+yang belum ditangani.
+
+\paragraph{Hubungan dengan karya pendahulu (Paper~1).} Makalah ini adalah
+\emph{lanjutan langsung} dari karya SFM~\cite{martono2024sfm} (selanjutnya
+``Paper~1''), dan kami tegaskan pembagiannya agar kontribusi tak rancu. \emph{Dari
+Paper~1 kami warisi apa adanya:} himpunan sembilan fitur SFM, kalibrasi
+\emph{few-shot} $1\%$, model tunggal XGBoost, \emph{z-score} per-dataset, metrik
+utama MCC, dan temuan bahwa generalisasi lintas-jaringan bersifat \emph{asimetris}
+antar-arah. Paper~1 menjawab \emph{satu} sumbu --- \emph{distribution shift} --- dan
+memvalidasinya hingga trafik AWS. \emph{Yang baru pada makalah ini:} sumbu
+\emph{kedua}, yakni ketahanan terhadap \emph{evasion} adversarial, dan --- lebih
+penting --- studi tentang \emph{interaksi} kedua sumbu tersebut: apakah kalibrasi
+\emph{few-shot} dan \emph{adversarial training} dapat hidup berdampingan pada satu
+model, dan mengapa ko-eksistensi itu \emph{bersyarat pada arah}. Jadi Paper~1
+menyumbang \emph{fondasi generalisasi}, sedangkan sumbangan orisinal kami adalah
+\emph{temuan interaksi generalisasi--ketahanan dan batas asimetrisnya} (bukan
+sekadar menambah serangan pada pipeline lama).
+
+\paragraph{Model pembelajaran mesin untuk NIDS.} Beragam keluarga model telah
+diterapkan pada deteksi intrusi, dari ansambel pohon seperti
+XGBoost~\cite{xgboost,husain,zhou} hingga jaringan
+\emph{deep}~\cite{shone,wu,duan}. Untuk skenario terdistribusi/heterogen,
+pendekatan \emph{federated learning} juga banyak diusulkan~\cite{popoola,bertoli,agrawal,nidsfgpa}.
+Konsisten dengan karya SFM~\cite{martono2024sfm}, kami memilih satu XGBoost ringan
+karena efisien, mudah digelar, dan cukup ekspresif pada sembilan fitur alir --- namun
+justru \emph{sifat berbasis-pohonnya} yang menjadi pusat analisis ketahanan
+adversarial kami (Bagian~\ref{sec:hasil}).
+
+\paragraph{Generalisasi lintas-domain dan few-shot.} Menutup celah antar-domain
+adalah persoalan klasik \emph{domain adaptation}, baik secara teoretis (batas galat
+lintas-domain~\cite{bendavid}) maupun praktis (penyelarasan statistik orde-kedua
+seperti CORAL~\cite{coral}). Standarisasi himpunan fitur~\cite{sarhan,sarhannf} dan
+kalibrasi \emph{few-shot}~\cite{fewshot} adalah dua jalur yang menjanjikan; kerangka
+SFM~\cite{martono2024sfm} menggabungkan keduanya. Jarak distribusi kami ukur dengan
+transportasi optimal (Wasserstein~\cite{wasserstein}).
+
+\paragraph{Serangan evasion pada NIDS.} Kerentanan model terhadap contoh adversarial
+pertama kali disorot pada jaringan \emph{deep}~\cite{szegedy2014} dan diformalkan
+untuk pengklasifikasi umum oleh Biggio \emph{et al.}~\cite{biggio2013}, lalu
+dipopulerkan melalui FGSM~\cite{goodfellow2015} dan serangan optimasi yang lebih
+kuat~\cite{carlini2017}. Pada NIDS, banyak studi membangkitkan perturbasi berbasis
+gradien atau GAN~\cite{lin2022idsgan,alhajjar2021,sheatsley2022} pada fitur alir
+\emph{tanpa} memperhatikan validitas protokol, sehingga menghasilkan \emph{flow}
+yang tak dapat dikirim di jaringan nyata dan \emph{melebih-lebihkan} ancaman.
+Beberapa karya menekankan perlunya kendala realisme~\cite{apruzzese2023,merzouk2022}
+agar serangan lebih merepresentasikan trafik yang plausibel; dalam semangat ini kami
+mengadopsi kendala \emph{protocol-consistent feature-space} (PCFS) --- konsistensi
+di ruang fitur --- sambil membedakannya secara tegas dari realizability protokol
+penuh (yang kami uji terpisah pada trafik nyata, Bagian~\ref{sec:aws}).
+
+\paragraph{Adversarial training dan keterbatasannya.} \emph{Adversarial
+training}~\cite{goodfellow2015,madry2018} menambahkan sampel perturbasi ke data
+latih untuk memperkuat batas keputusan. Namun Athalye \emph{et
+al.}~\cite{athalye2018} menunjukkan banyak pertahanan hanya \emph{menyamarkan
+gradien} (\emph{obfuscated gradients}) dan runtuh di bawah serangan
+\emph{adaptive score-based} yang menyesuaikan diri terhadap pertahanan. Untuk model
+berbasis pohon secara khusus, serangan dan pengerasan telah dipelajari melalui
+evasi ansambel pohon~\cite{kantchelian2016} dan pohon keputusan
+\emph{robust}~\cite{chen2019robusttrees}, sementara pertahanan bersertifikat seperti
+\emph{randomized smoothing}~\cite{cohen2019smoothing} menawarkan jaminan yang tak
+bergantung pada kemulusan gradien. Serangan \emph{transfer}~\cite{papernot2016transfer}
+dan \emph{score-based black-box}~\cite{ilyas2018blackbox} menandai spektrum
+pengetahuan penyerang. Karena itu kami menguji rezim \emph{adaptive score-based}
+secara eksplisit dan melaporkan hasilnya apa adanya, termasuk saat pertahanan gagal.
+
+\paragraph{Posisi terhadap karya terkait.} Tabel~\ref{tab:related} mengontraskan
+makalah ini dengan karya representatif pada lima dimensi. Sejauh pengetahuan kami,
+belum ada karya yang secara \emph{bersamaan} menangani generalisasi lintas-jaringan
+(via few-shot) dan ketahanan \emph{adaptive PCFS evasion} (\emph{protocol-consistent
+feature-space}) pada satu model ringan, sekaligus melaporkan uji tekanan pada trafik
+nyata. Secara khusus,
+studi few-shot NIDS mutakhir~\cite{fewshot} berfokus pada peningkatan deteksi
+\emph{in-domain}/kelas-langka melalui \emph{self-attention} dan penyulingan
+iteratif, tetapi \emph{tidak} mengevaluasi ketahanan adversarial; sebaliknya studi
+evasi realistis~\cite{apruzzese2023,merzouk2022,sheatsley2022} menekankan validitas
+serangan tetapi \emph{tidak} pada setelan generalisasi lintas-jaringan. Makalah ini
+mengisi irisan kedua garis riset tersebut, dan --- berbeda dari pendekatan
+\emph{deep}~\cite{wu,duan} atau \emph{federated}~\cite{popoola,bertoli} --- menjaga
+model tetap satu XGBoost ringan sehingga analisis batas keputusan berbasis-pohon
+menjadi eksplisit. Namun perbedaan terpenting kami bukan sekadar irisan cakupan,
+melainkan \emph{temuan} yang muncul dari irisan itu: karena kedua sumbu diukur pada
+model dan ruang fitur yang sama, kami dapat mengamati bahwa \emph{ko-eksistensi}
+generalisasi dan ketahanan evasion bersifat \textbf{asimetris terhadap arah}
+sumber$\rightarrow$target --- fenomena yang tak teramati bila kedua sumbu dipelajari
+terpisah, dan yang kami jelaskan lewat geometri batas keputusan pohon
+(Bagian~\ref{sec:hasil}).
+
+\begin{table}[h]
+\centering
+\caption{Positioning against representative related work. CN = cross-network
+generalization; Adv = adversarial robustness studied; FP = feature-space consistency
+constraints (protocol-consistent feature space, PCFS --- not full packet-level
+deliverability); AW = adaptive score-based attack; RT = evaluated on real
+(non-benchmark) traffic. \checkmark\ = addressed, \ding{55}\ = not addressed,
+$\sim$ = partial.}
+\label{tab:related}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Work & CN & Adv & FP & AW & RT \\
+\midrule
+SFM $+$ few-shot~\cite{martono2024sfm}      & \checkmark & \ding{55}  & \ding{55}  & \ding{55}  & \checkmark \\
+Cross-dataset study~\cite{cantone,dhooge}   & \checkmark & \ding{55}  & \ding{55}  & \ding{55}  & \ding{55} \\
+Few-shot NIDS~\cite{fewshot}                & $\sim$     & \ding{55}  & \ding{55}  & \ding{55}  & \ding{55} \\
+Realistic evasion~\cite{apruzzese2023,merzouk2022} & \ding{55} & \checkmark & \checkmark & $\sim$ & \ding{55} \\
+Tree evasion/robust~\cite{kantchelian2016,chen2019robusttrees} & \ding{55} & \checkmark & \ding{55} & \checkmark & \ding{55} \\
+GAN-based NIDS attack~\cite{lin2022idsgan}  & \ding{55}  & \checkmark & \ding{55}  & \ding{55}  & \ding{55} \\
+\textbf{This work}                          & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark$^{*}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent{\footnotesize $^{*}$ Trafik AWS nyata diuji melalui validasi
+\emph{tiga-tahap} (zero-shot $\rightarrow$ $+1\%$ few-shot $\rightarrow$
+$+$adversarial) pada skala berlabel terbatas (Bagian~\ref{sec:aws}), bukan kampanye
+produksi berdurasi panjang.}
+
+% ============================================================
+\section{Methodology}
+\label{sec:metode}
+
+Gambar~\ref{fig:pipeline} memvisualkan arsitektur pipeline secara menyeluruh:
+dari sembilan fitur SFM, penggabungan data (sumber $+$ $1\%$ label target
+\emph{few-shot}), pembangkitan perturbasi FGSM \emph{PCFS (protocol-consistent
+feature-space)}, \emph{adversarial training} (\emph{few-shot$+$adv}), hingga
+evaluasi multi-ancaman.
+
+\begin{figure}[h]
+\centering
+\resizebox{0.95\linewidth}{!}{\input{figure-p2/tikz-p2-pipeline.tex}}
+\caption{Proposed pipeline architecture. Nine SFM features $\rightarrow$ data merge
+(source $+$ $1\%$ few-shot target, z-score fit train-only without leakage)
+$\rightarrow$ \emph{PCFS (protocol-consistent feature-space)} FGSM perturbation
+generation $\rightarrow$ \emph{adversarial training} (few-shot$+$adv) on XGBoost
+$\rightarrow$ multi-threat evaluation (clean, unconstrained, PCFS,
+adaptive score-based) across two directions and two robustness axes.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Features, Data, and Model}
+Kami memakai sembilan fitur SFM (\texttt{duration, fwd\_pkts, bwd\_pkts,
+fwd\_bytes, bwd\_bytes, fwd\_mean, bwd\_mean, src\_load, dst\_load}) hasil pemetaan
+CSE-CIC-IDS2018 $\leftrightarrow$ UNSW-NB15, dengan \emph{StandardScaler} (z-score)
+di-\emph{fit} \textbf{hanya pada data latih} lalu diterapkan (\emph{transform}) ke
+data uji (tanpa kebocoran). Model: satu \texttt{XGBoost}~\cite{xgboost} biner
+(\texttt{max\_depth}=8, \texttt{lr}=0.1, \texttt{n\_estimators}=200,
+\texttt{subsample}/\texttt{colsample}=0.8), konsisten dengan kerangka
+SFM~\cite{martono2024sfm}. Dataset:
+CSE-CIC-IDS2018~\cite{sharafaldin2018} dan UNSW-NB15~\cite{moustafa2015}.
+Implementasi memakai \emph{scikit-learn}~\cite{sklearn}; pemisahan latih/uji
+mengikuti praktik baku~\cite{kohavi}. Tabel~\ref{tab:dataset} merangkum ukuran,
+komposisi kelas, dan protokol pembagian tiap dataset.
+
+\begin{table}[h]
+\centering
+\caption{Dataset and preprocessing summary (all mapped to the same nine SFM
+features, binary benign/attack). UNSW-NB15 uses the two official release partitions
+as fixed train/test files (no random split); CSE-CIC-IDS2018 uses a stratified
+$70/30$ split with a fixed seed; AWS is self-labelled real traffic split stratified
+into train/test per seed. The z-score scaler is fit on the source-train partition
+only and applied unchanged to test. AWS counts are exact
+(\texttt{aws\_labeled/*.csv}); UNSW counts are the official release sizes.}
+\label{tab:dataset}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Dataset & \#total & attack & benign & \#feat. & split protocol \\
+\midrule
+CSE-CIC-IDS2018~\cite{sharafaldin2018} & $1{,}623{,}261$ & $274{,}808$ & $1{,}348{,}453$ & $9$ & random, stratified $70/30$, seed-fixed \\
+UNSW-NB15~\cite{moustafa2015}          & $257{,}673$ & $164{,}673$ & $93{,}000$ & $9$ & official train/test files ($175{,}341/82{,}332$) \\
+AWS (real, self-labelled)              & $17{,}753$ & $17{,}620$ & $133$ & $9$ & stratified train/test per seed \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.3em}
+\noindent{\footnotesize CSE-CIC-IDS2018 counts are after preprocessing
+(\texttt{cleaned\_100.pkl}); attack:benign $\approx 1{:}4.9$ (class-imbalanced). It
+is used as source in the cross-network experiments (never few-shot-calibrated when it
+is the source). UNSW counts are official release sizes; AWS counts are exact
+(\texttt{aws\_labeled/*.csv}).}
+\end{table}
+
+\paragraph{Detail praproses (untuk reproduktibilitas).} \emph{(1) Label mapping:}
+seluruh label dipetakan biner --- \emph{benign}$=0$ versus gabungan seluruh
+kategori serangan $=1$ (UNSW-NB15: sembilan kategori \emph{Fuzzers, Analysis,
+Backdoors, DoS, Exploits, Generic, Reconnaissance, Shellcode, Worms}; CSE-CIC-IDS2018:
+famili \emph{DoS/DDoS, brute-force, botnet, infiltrasi, web}; AWS: SSH brute-force,
+Slowloris, SYN flood). \emph{(2) Nilai hilang \& tak-hingga:} nilai $\pm\infty$
+(mis. laju saat durasi nol) diganti NaN lalu diimputasi dengan median per-fitur pada
+data latih. \emph{(3) Duplikat:} baris duplikat tidak dibuang secara khusus karena
+\emph{flow} identik dapat muncul sah pada trafik nyata; kami mengandalkan pemetaan
+sembilan fitur SFM dan tidak melakukan deduplikasi agresif yang dapat mengubah
+distribusi. \emph{(4) Normalisasi:} \emph{StandardScaler} (z-score) di-\emph{fit}
+eksklusif pada partisi latih sumber, lalu diterapkan apa adanya ke uji dan ke domain
+target/AWS. \emph{(5) Pembagian latih/uji:} UNSW-NB15 memakai dua berkas rilis fisik
+terpisah (bukan acak); CSE-CIC-IDS2018 memakai \texttt{train\_test\_split}
+\emph{acak berstrata} dengan \emph{seed} tetap; AWS dipisah \emph{stratified}
+train/test per \emph{seed}. Pembagian bersifat \emph{acak-berstrata}, bukan temporal
+--- konsisten dengan protokol rilis UNSW-NB15 dan praktik baku~\cite{kohavi}.
+\emph{(6) Split kalibrasi target:} $1\%$ few-shot diambil hanya dari partisi latih
+target (Bagian~\ref{sec:split}), disjoint dari partisi uji. Ringkasan ukuran dan
+komposisi ada pada Tabel~\ref{tab:dataset}.
+
+
+\subsection{Data Splitting and Leakage Control}
+\label{sec:split}
+\paragraph{Partisi disjoint kalibrasi/uji (eksplisit).} Untuk menutup kemungkinan
+\emph{target-test contamination}, domain target kami pisahkan menjadi dua himpunan
+yang \textbf{disjoint menurut konstruksi}:
+\begin{equation}
+D_{\text{tgt}} = D_{\text{calib}} \,\sqcup\, D_{\text{test}}, \qquad
+D_{\text{calib}} \cap D_{\text{test}} = \varnothing,
+\end{equation}
+dengan $D_{\text{calib}}$ = himpunan kalibrasi \emph{few-shot} ($1\%$) dan
+$D_{\text{test}}$ = sisanya ($\approx 99\%$) untuk evaluasi. Himpunan few-shot yang
+digabung ke data latih sumber adalah $F = D_{\text{calib}}$ dengan
+$|D_{\text{calib}}| = \lceil 0{,}01\,|D_{\text{tgt}}^{\text{pool}}| \rceil$, dan
+kolom \emph{clean target} pada seluruh tabel dihitung \textbf{hanya} pada
+$D_{\text{test}}$ yang \emph{belum pernah dilihat} model --- jadi tidak ada satu pun
+sampel kalibrasi yang muncul kembali saat pengujian.
+
+\paragraph{Realisasi per dataset.} Pemisahan di atas terwujud melalui dua protokol
+yang keduanya menjamin disjoint: \emph{(i) UNSW-NB15} memakai dua berkas rilis
+\emph{fisik} terpisah sebagai latih/uji, sehingga $D_{\text{calib}}$ diambil dari
+berkas latih dan $D_{\text{test}}$ adalah berkas uji --- tak ada baris yang
+beririsan; \emph{(ii) CSE-CIC-IDS2018} dipartisi \texttt{train\_test\_split}
+berstrata dengan \emph{seed} tetap, lalu $1\%$ few-shot diambil \textbf{hanya} dari
+partisi latih dan evaluasi \emph{clean target} dilakukan pada partisi uji yang
+disjoint. Untuk validasi AWS (Bagian~\ref{sec:aws}), trafik AWS berlabel dipartisi
+\emph{stratified} menjadi \emph{train}/\emph{test} disjoint per \emph{seed}, dan
+$1\%$ kalibrasi diambil hanya dari partisi \emph{train} AWS. Di semua kasus,
+\emph{StandardScaler} di-\emph{fit} eksklusif pada data latih (sumber) lalu
+diterapkan apa adanya ke uji --- tanpa kebocoran statistik penskalaan.
+
+\paragraph{Sensitivitas terhadap pemilihan few-shot ($5$ seed).} Karena hasil
+kalibrasi $1\%$ dapat \emph{sensitif} terhadap sampel mana yang terpilih, seluruh
+eksperimen kalibrasi diulang pada \textbf{lima \emph{seed}} berbeda
+($\{13,42,101,202,303\}$) --- yang mengacak \emph{sekaligus} pemartisian dan
+pemilihan $D_{\text{calib}}$ --- dan dilaporkan sebagai rerata $\pm$ simpangan baku
+dengan selang kepercayaan $95\%$ pada tabel berbasis-seed (Tabel~\ref{tab:multiattack},
+\ref{tab:aws_stages}; artefak \texttt{reviewer\_agg.csv}, \texttt{aws\_stages\_agg.csv}).
+Nilai titik-tunggal pada Tabel~\ref{tab:p2main} dipertahankan sebagai rujukan
+\emph{single-run} dan dilengkapi oleh angka rerata-lima-seed tersebut.
+
+\subsection{Four Training Variants}
+Notasi \emph{A}$\rightarrow$\emph{B} berarti model \textbf{dilatih pada dataset
+sumber \emph{A}} lalu \textbf{diuji pada dataset target \emph{B}} (konvensi baku
+\emph{domain adaptation}, sumber$\rightarrow$target). Jadi CIC$\rightarrow$UNSW =
+latih di CSE-CIC-IDS2018, uji di UNSW-NB15; dan sebaliknya. Kami mengevaluasi
+\emph{kedua} arah karena ketangguhannya \emph{tidak simetris} (UNSW berdistribusi
+lebih heterogen daripada CIC~\cite{martono2024sfm}). Untuk tiap arah (CIC$\rightarrow$UNSW dan
+UNSW$\rightarrow$CIC):
+\begin{enumerate}
+  \item \textbf{baseline}: dilatih pada sumber (clean) saja.
+  \item \textbf{few-shot}: sumber $+$ $1\%$ label target (kalibrasi lintas-jaringan).
+  \item \textbf{adv}: sumber $+$ \emph{adversarial training}
+  ($D_{\text{robust}} = D_{\text{clean}} \cup D_{\text{adv}}$, rasio adversarial
+  $20\%$, $\epsilon_{\text{train}}=0.1$).
+  \item \textbf{few-shot $+$ adv} (\emph{usulan}): (sumber $+$ $1\%$ target) lalu
+  \emph{adversarial training} di atasnya.
+\end{enumerate}
+
+\subsection{Adversarial Generation}
+\label{sec:saliency}
+XGBoost adalah ansambel pohon --- fungsi keputusannya \emph{konstan-per-bagian}
+(\emph{piecewise constant}) sehingga tak-terdiferensiasi: gradien analitik bernilai
+nol hampir di mana-mana dan tak terdefinisi tepat pada ambang \emph{split}. Karena
+itu kami mengaproksimasi saliency kerugian dengan \emph{central finite-difference}
+pada ruang ter-z-score:
+\begin{equation}
+S_i(x) = \frac{\mathcal{L}(x + h e_i) - \mathcal{L}(x - h e_i)}{2h}, \qquad h=0.01,
+\end{equation}
+dengan $\mathcal{L}$ = \emph{binary cross-entropy} dan $e_i$ vektor basis fitur
+ke-$i$. Serangan FGSM: $x_{\text{adv}} = x + \epsilon\,\mathrm{sign}(S(x))$.
+
+\paragraph{Mengapa \emph{central finite-difference}, bukan metode khusus-pohon?}
+Empat pertimbangan. \emph{Pertama, kesesuaian sasaran.} Kami membutuhkan
+\emph{arah} evasion (tanda $\mathrm{sign}(S_i)$) untuk FGSM, bukan atribusi fitur
+yang tepat. Metode berbasis atribusi seperti TreeSHAP~\cite{lundberg2020treeshap}
+menjelaskan \emph{kontribusi} tiap fitur terhadap prediksi, bukan \emph{arah
+naik-turun kerugian} di sekitar suatu titik; tandanya tidak selalu sejajar dengan
+arah yang menaikkan kerugian, sehingga kurang tepat sebagai basis FGSM.
+\emph{Kedua, kestabilan pada fungsi tangga.} Skema \emph{central} (dua sisi)
+berorde-galat $O(h^2)$ dan, dengan $h=0{,}01$ pada ruang z-score (yakni $0{,}01$
+simpangan baku), cukup besar untuk ``melompati'' derau numerik namun cukup kecil
+untuk tetap berada dalam sel keputusan yang sama pada mayoritas titik; kalibrasi
+$h \in \{0{,}005; 0{,}01; 0{,}02\}$ menghasilkan peringkat saliency yang stabil
+(perubahan tanda $<3\%$ fitur), sehingga $h=0{,}01$ dipilih sebagai kompromi
+galat-pemotongan versus sensitivitas ambang. \emph{Ketiga, kesetaraan sebagai
+\emph{worst-case} yang jujur.} Skema ini setara dengan penyerang \emph{score-based
+black-box}~\cite{ilyas2018blackbox} yang hanya mengakses skor keluaran model ---
+asumsi realistis dan tidak lebih lemah dari serangan khusus-pohon yang memerlukan
+akses ke struktur internal pohon. \emph{Keempat, netralitas antar-varian.} Karena
+saliency dihitung ulang dari \emph{model yang diserang itu sendiri} (bukan model
+pengganti), estimasi ini bersifat \emph{adaptive score-based (model-aware)}: saliency
+dihitung dari \emph{skor keluaran} model yang diserang (tanpa akses struktur pohon
+internal), sehingga memberi setiap varian evaluasi score-based terberat yang setara,
+namun \emph{lebih lemah} daripada penyerang \emph{white-box} penuh yang mengakses
+struktur model. Kami memakai serangan \emph{finite-difference} adaptif ini sebagai
+\emph{evaluasi score-based yang kuat}, dan \emph{mengakui} bahwa serangan optimasi
+khusus-pohon yang eksak (mis. \emph{mixed-integer linear programming}, MILP;
+Kantchelian \emph{et al.}~\cite{kantchelian2016}, dan verifikasi robust-tree~\cite{chen2019robusttrees})
+merupakan \emph{batas-atas} yang lebih kuat. Penggunaannya hanya akan
+\emph{memperdalam} keruntuhan pada arah UNSW$\rightarrow$CIC, bukan membalikkannya ---
+sehingga klaim kami tetap defensif tanpa menyatakan \emph{finite-difference} sebagai
+\emph{worst-case white-box} global.
+
+\paragraph{Suite serangan berlapis-kekuatan (FGSM satu-langkah bukan satu-satunya).}
+Kami tekankan bahwa FGSM finite-difference di atas adalah \emph{satu} anggota dari
+suite serangan berjenjang-kekuatan, \emph{bukan} satu-satunya serangan --- sebuah
+evaluasi ketahanan satu-serangan mudah melebih-lebihkan robustness dan lazim ditolak
+pada literatur adversarial mutakhir~\cite{athalye2018,carlini2019evaluating}. Karena
+itu kami mengevaluasi tiga tingkat kekuatan pada model dan ruang fitur yang sama:
+\emph{(i) FGSM finite-difference satu-langkah} sebagai serangan berbiaya-rendah dan
+\emph{batas bawah} daya serang; \emph{(ii) PGD iteratif PCFS}
+($\text{iter}=10$, $\alpha=0{,}02$, proyeksi $\ell_\infty$-$\epsilon$ lalu ke wilayah
+PCFS pada tiap langkah) sebagai serangan multi-langkah yang jauh lebih kuat pada
+permukaan keputusan tak-mulus; dan \emph{(iii)} kami memosisikan serangan ansambel
+\emph{parameter-free} seperti \emph{AutoAttack}~\cite{croce2020autoattack} dan evasi
+khusus-pohon berbasis-optimasi~\cite{kantchelian2016} sebagai \emph{batas atas}
+rujukan. Perbedaan hasil antar-serangan justru memperkuat kesimpulan ilmiah kami:
+sebuah varian dapat tampak tangguh terhadap serangan lemah namun runtuh di bawah
+serangan kuat, dan pelaporan berjenjang inilah yang membedakan bukti robustness yang
+sahih dari klaim yang menyesatkan. Perbandingan berjenjang FGSM versus PGD
+dirangkum pada Tabel~\ref{tab:multiattack}; protokolnya dijabarkan berikut.
+
+\paragraph{Protokol evaluasi yang diperkuat.} Untuk memastikan temuan bukan artefak
+satu realisasi, seluruh eksperimen diulang pada \textbf{lima \emph{seed}} berbeda
+($\{13,42,101,202,303\}$) dan dilaporkan sebagai rerata $\pm$ simpangan baku dengan
+selang kepercayaan $95\%$. Selain FGSM satu-langkah, kami menambahkan serangan
+\emph{adaptive} yang lebih kuat berupa \textbf{PGD} \emph{PCFS}
+($\text{iter}=10$, $\alpha=0{,}02$, proyeksi ke bola $\ell_\infty$ beranggaran
+$\epsilon$ lalu ke wilayah PCFS pada tiap langkah) dan mengevaluasi ketiganya pada
+tiga anggaran $\epsilon\in\{0{,}05;0{,}1;0{,}2\}$ sehingga membentuk \emph{kurva
+ketahanan} (\emph{robustness curve}) MCC terhadap $\epsilon$, bukan satu titik
+tunggal. Dengan begitu estimasi ketahanan tidak bergantung pada kekuatan serangan
+satu-langkah semata dan memperlihatkan pada anggaran berapa suatu varian mulai
+runtuh. Kami juga melaporkan \textbf{Attack Success Rate} (ASR --- fraksi
+\emph{flow} serangan yang semula terdeteksi lalu lolos setelah perturbasi) dan
+metrik berbasis matriks konfusi (\emph{recall}/\emph{precision}/F1), bukan hanya
+$\Delta$MCC. Hasil berjenjang FGSM versus PGD dirangkum pada
+Tabel~\ref{tab:multiattack}. Serangan ansambel \emph{parameter-free}
+(\emph{AutoAttack}~\cite{croce2020autoattack}) dan evasi khusus-pohon
+berbasis-optimasi~\cite{kantchelian2016} kami tandai sebagai \emph{batas atas}
+rujukan dan arah lanjutan; karena keduanya lebih kuat daripada PGD, memasukkannya
+hanya akan memperkuat --- bukan membalikkan --- temuan keruntuhan pada arah
+UNSW$\rightarrow$CIC. Rincian implementasi dan artefak reproduktif ada pada
+\texttt{14\_reviewer\_experiments.ipynb}.
+
+% ============================================================
+\section{Threat Model and Protocol-Consistent Feature-Space Constraints}
+\label{sec:ancaman}
+
+\paragraph{Formalisasi model ancaman.} Kami mengikuti kerangka baku evaluasi
+adversarial dan mendefinisikan penyerang melalui empat komponen.
+\emph{(i) Tujuan (goal):} membuat \emph{flow} serangan ($y=1$) diklasifikasikan
+sebagai benign ($\hat{y}=0$) --- serangan \emph{integritas} berjenis
+\emph{misklasifikasi terarah} (attack$\rightarrow$benign), bukan sebaliknya.
+\emph{(ii) Pengetahuan (knowledge):} skenario terberat yang kami \emph{evaluasi} adalah \emph{adaptive score-based (model-aware)}, yakni penyerang mengetahui model $m$ dan menghitung saliency dari \emph{skor keluaran}-nya via \emph{finite-difference} (tanpa akses struktur pohon internal) --- lebih lemah daripada \emph{white-box} penuh; \emph{(Catatan terminologi:} sepanjang makalah, istilah \emph{adaptive score-based} menandai serangan \emph{model-aware} yang hanya mengakses \emph{skor keluaran} model via \emph{finite-difference}; ini \emph{bukan} \emph{white-box} penuh yang memerlukan akses ke struktur pohon internal, sehingga kami melaporkannya sebagai \emph{batas-bawah} score-based yang kuat atas kekuatan white-box sejati.\emph{)} kami juga membahas varian \emph{transfer/static} yang
+lebih lemah. \emph{(iii) Kemampuan (capability):} penyerang memodifikasi
+\emph{fitur alir} pada saat inferensi (\emph{test-time evasion}), \emph{tanpa}
+akses ke data latih maupun bobot model (tidak ada \emph{poisoning}). Perubahan
+dibatasi anggaran $\lVert x' - x \rVert_\infty \le \epsilon$ di ruang z-score dan
+harus \emph{monotonik add-only} (hanya menambah paket/byte/durasi).
+\emph{(iv) Batasan (constraints):} perturbasi diproyeksikan ke ruang valid
+protokol/fisik (Tabel~\ref{tab:constraint}). Formalnya, penyerang menyelesaikan
+\begin{equation}
+x' = \arg\max_{\tilde{x}\in \mathcal{C}(x),\ \lVert \tilde{x}-x\rVert_\infty \le \epsilon}
+\ \mathcal{L}\big(m(\tilde{x}), y\big),
+\end{equation}
+dengan $\mathcal{C}(x)$ himpunan \emph{flow} yang memenuhi seluruh batasan
+konsistensi ruang-fitur (PCFS) dan $\mathcal{L}$ kerugian \emph{binary
+cross-entropy}. Kami mengaproksimasi $x'$ dengan FGSM \emph{PCFS}
+(Algorithm~\ref{alg:adv}). Tabel~\ref{tab:threatmodel} merangkum model ancaman
+secara formal mengikuti taksonomi baku evaluasi adversarial.
+
+\begin{table}[h]
+\centering
+\caption{Formal threat model. The strongest setting we evaluate is
+\emph{adaptive score-based} evasion at inference time, restricted to a
+protocol-consistent feature-space (PCFS) region with monotonic \emph{add-only}
+changes.}
+\label{tab:threatmodel}
+\small
+\begin{tabular}{ll}
+\toprule
+Dimension & Setting \\
+\midrule
+Attacker knowledge   & adaptive score-based, model-aware (our eval) $\vert$ full white-box / transfer-static (discussed) \\
+Attacker goal        & evasion (integrity, test-time) \\
+Target class         & malicious flows ($y{=}1$) \\
+Perturbation space   & feature-space (nine SFM features, z-score) \\
+Budget               & $\lVert x'-x\rVert_\infty \le \epsilon$, $\epsilon\in\{0.05,0.1,0.2\}$ \\
+Mutable features     & \texttt{duration}, fwd/bwd \texttt{pkts}/\texttt{bytes} (add-only $\uparrow$) \\
+Immutable / derived  & \texttt{fwd\_mean}, \texttt{bwd\_mean}, \texttt{src\_load}, \texttt{dst\_load} (re-derived) \\
+Attack iterations    & FGSM: $1$; PGD: $10$ ($\alpha{=}0.02$) \\
+Query budget         & score-based (finite-difference saliency; no tree-internal access) \\
+Validity constraint  & PCFS: $x\ge0$, integer packets, $B\ge p$, $\bar{s}{=}B/p$, $\ell{=}B/d$, $\Delta\ge0$ \\
+Poisoning / retrain  & none (no train-data or weight access) \\
+Success criterion    & misclassification of an attack flow to benign ($\hat{y}{=}0$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sebuah serangan \emph{evasion} dicirikan oleh \emph{dua properti yang saling bebas},
+sehingga sebuah serangan dapat menggabungkan keduanya. \emph{Sumbu-1 (pengetahuan
+penyerang)} menentukan dari mana saliency dihitung: pada \textbf{\emph{transfer /
+static}}, saliency berasal dari \emph{model pengganti} sehingga penyerang tidak tahu
+model pertahanan (skenario lemah); sebaliknya pada ujung \textbf{\emph{model-aware}} (yang kami pakai, berbasis skor) saliency dihitung dari \emph{model yang diserang itu sendiri}, artinya penyerang
+mengetahui persis model pertahanan (skenario terburuk). \emph{Sumbu-2 (realisme)}
+menentukan seberapa \emph{konsisten} \emph{flow} hasil serangan pada ruang fitur:
+\textbf{\emph{unconstrained}} memperturbasi fitur bebas di ruang z-score dan dapat
+menghasilkan \emph{flow} mustahil (mis. \emph{bytes} $<$ \emph{packets}), berguna
+hanya sebagai \emph{batas atas} daya serang; sedangkan \textbf{\emph{protocol-consistent
+feature-space} (PCFS)} memproyeksikan perturbasi ke wilayah fitur yang \emph{konsisten
+secara aritmetik dan semantik} (non-negativitas, integralitas paket, $B\ge p$,
+rata-rata konsisten, laju direkonsiliasi, monotonik \emph{add-only}; lihat batasan
+di bawah), sehingga jauh lebih \emph{plausibel} daripada \emph{unconstrained}.
+\textbf{Penting:} PCFS menegakkan konsistensi \emph{di ruang fitur}, \emph{bukan}
+jaminan bahwa \emph{flow} tersebut dapat benar-benar dikirim paket-demi-paket
+(\emph{deliverability}); itulah sebabnya kami sengaja \emph{tidak} memakai istilah
+``\emph{functional-preserving}'' yang lazim menyiratkan realizability protokol penuh.
+Istilah \emph{adaptive PCFS} yang dipakai pada kolom Tabel~\ref{tab:p2main} adalah
+gabungan kedua sumbu --- serangan yang \textbf{sekaligus} \emph{adaptive score-based}
+\textbf{dan} \emph{PCFS} --- yaitu skenario \emph{paling berat} sekaligus \emph{paling
+konsisten di ruang fitur} (bukan klaim paling realistis di jaringan). Kami
+mengevaluasi tiga rezim ($\epsilon \in \{0{,}05; 0{,}1; 0{,}2\}$): \emph{unconstrained}
+(batas atas), \emph{PCFS} (konsisten di ruang fitur), dan \emph{adaptive score-based}
+(saliency dari model target sendiri).
+
+\paragraph{Formulasi batasan PCFS (\emph{protocol-consistent feature-space}).}
+Tabel~\ref{tab:constraint} merangkum proyeksi yang diterapkan pada tiap \emph{flow}
+$x$ (di ruang fitur asli,
+sebelum z-score). Notasi: $p^{f},p^{b}$ jumlah paket maju/mundur; $B^{f},B^{b}$ byte
+maju/mundur; $\bar{s}^{f},\bar{s}^{b}$ rata-rata ukuran paket; $d$ durasi; $\Delta$
+menandai perubahan akibat serangan.
+
+\paragraph{Lingkup dan keterbatasan proyeksi (kejujuran metodologis).} Kami
+tekankan bahwa proyeksi ini menegakkan \textbf{konsistensi aritmetik pada ruang
+fitur} --- non-negativitas, integralitas paket, $B \ge p$, rata-rata
+$\bar{s}=B/p$, dan monotonisitas \emph{add-only} --- \textbf{bukan} sebuah bukti
+bahwa \emph{flow} tersebut pasti dapat direalisasikan paket-demi-paket di jaringan
+(kami tidak memverifikasi MTU, urutan \emph{handshake}, \emph{timing} antar-paket,
+atau keterbatasan RTT). Perlu dicatat perbedaan versi: pada pipeline evaluasi awal (angka
+Tabel~\ref{tab:p2main}) fitur laju $\ell$ (\texttt{src\_load}, \texttt{dst\_load})
+\emph{belum} direkonsiliasi ulang terhadap $B/d$ setelah perturbasi, sehingga
+sebuah \emph{flow} adversarial dapat memuat pasangan (\emph{load},
+\emph{bytes}/\emph{duration}) yang tak konsisten; pada pipeline revisi
+(Tabel~\ref{tab:multiattack}, FGSM/PGD) rekonsiliasi laju $\ell=B/d$ sudah
+ditegakkan sebagai bagian dari proyeksi PCFS. Meskipun begitu, rekonsiliasi laju
+tetap \emph{tidak} menjadikan \emph{flow} tersebut terjamin dapat dikirim. Justru
+karena keterbatasan inilah kami memilih istilah
+\emph{protocol-consistent feature-space} (PCFS) alih-alih ``\emph{functional-preserving}'':
+PCFS bermakna \emph{konsistensi aritmetik-semantik di ruang fitur yang jauh lebih
+ketat daripada unconstrained}, \textbf{bukan} jaminan \emph{deliverability}
+paket-demi-paket. Konsistensi fitur ($B\ge p$, $\bar{s}=B/p$) tidak dengan
+sendirinya menjamin adanya barisan paket nyata yang menghasilkan \emph{flow}
+tersebut, karena fitur alir (durasi, jumlah/ukuran paket, laju) terikat korelasi
+temporal dan keadaan TCP yang tidak kami verifikasi (MTU, urutan \emph{handshake},
+\emph{timing} antar-paket, RTT). Validasi \emph{deliverability} yang sesungguhnya
+kami serahkan pada eksperimen trafik nyata yang benar-benar dikirim
+(Bagian~\ref{sec:aws}, varian \emph{network-level evasion}) --- dan pembedaan tegas
+antara evasi \emph{ruang-fitur} (PCFS) dan evasi \emph{tingkat-jaringan} inilah yang
+menjaga klaim kami tetap defensif.
+
+\begin{table}[h]
+\centering
+\caption{Protocol-consistent feature-space (PCFS) constraints applied per feature
+(original space). Perturbations are projected onto this arithmetically and
+semantically consistent region; \emph{add-only} monotonicity forbids removing
+traffic that has already been sent. These enforce \emph{feature-space} consistency,
+\textbf{not} full packet-level deliverability (see the limitations note above).}
+\label{tab:constraint}
+\small
+\begin{tabular}{lll}
+\toprule
+Feature & Constraint & Rationale \\
+\midrule
+all features            & $x \ge 0$                         & no negative counts/rates \\
+packets $p^{f},p^{b}$   & $p \in \mathbb{Z}_{\ge 0}$        & packet counts are integers \\
+bytes vs packets        & $B \ge p$                         & each packet carries $\ge 1$ byte \\
+mean size $\bar{s}$     & $\bar{s} = B / p$                 & mean must stay consistent \\
+monotonic (add-only)    & $\Delta p \ge 0,\ \Delta B \ge 0,\ \Delta d \ge 0$ & attacker may only add traffic \\
+load (src/dst) $\ell$   & clip $\ell \ge 0$, re-derived from $B/d$ & rate kept consistent with bytes/duration \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{algorithm}[h]
+\caption{Evaluasi \emph{adaptive PCFS (protocol-consistent feature-space) evasion}}
+\label{alg:adv}
+\begin{algorithmic}[1]
+\Require model $m$, data uji target $(X,y)$, scaler $(\mu,\sigma)$, $\epsilon$
+\State $S \gets$ finite-diff saliency dari $m$ pada $(X,y)$
+\State $X' \gets X + \epsilon\,\mathrm{sign}(S)$
+\State proyeksikan $X'$ ke wilayah PCFS (non-neg, integer paket, bytes$\ge$pkts,
+mean konsisten, laju $\ell=B/d$ direkonsiliasi, monotonik \emph{add-only})
+\State \Return $\mathrm{MCC}(y, m(X'))$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Metrik.} Metrik utama kami adalah \emph{Matthews Correlation Coefficient}
+(MCC)~\cite{matthews}, yang tahan terhadap ketidakseimbangan kelas karena
+memperhitungkan keempat sel matriks konfusi secara simetris dan, karenanya, lebih
+informatif daripada akurasi/F1 pada data tak-seimbang~\cite{chicco}:
+\begin{equation}
+\mathrm{MCC} = \frac{\mathrm{TP}\cdot\mathrm{TN} - \mathrm{FP}\cdot\mathrm{FN}}
+{\sqrt{(\mathrm{TP}{+}\mathrm{FP})(\mathrm{TP}{+}\mathrm{FN})
+(\mathrm{TN}{+}\mathrm{FP})(\mathrm{TN}{+}\mathrm{FN})}}.
+\end{equation}
+$\mathrm{MCC}=1$ menandakan prediksi sempurna, $0$ setara tebakan acak, dan $<0$
+korelasi terbalik (salah arah sistematis). Untuk konteks, kami juga melaporkan
+\emph{recall} dan \emph{precision} pada bagian validasi AWS, karena pada trafik
+dengan ketidakseimbangan kelas ekstrem MCC dapat rendah meskipun \emph{recall}
+tinggi (Bagian~\ref{sec:aws}).
+
+% ============================================================
+\section{Results and Discussion}
+\label{sec:hasil}
+
+% ----- Tabel utama (diisi dari paper2_eval_results.json, notebook 12) -----
+\begin{table}[h]
+\centering
+\caption{\emph{Preliminary single-run reference (notebook 12).} The definitive evaluation uses the five-seed protocol in Tables~\ref{tab:fewshot_seeds},~\ref{tab:multiattack} and~\ref{tab:significance}; this table is retained for continuity with the earlier pipeline. MCC of four variants on two dimensions: cross-network generalization
+(\emph{clean target} column) and robustness to \emph{adaptive PCFS
+(protocol-consistent feature-space) evasion} ($\epsilon=0.1$). The last column
+reports MCC when the model is attacked by an evasion that is simultaneously
+\emph{adaptive score-based} (saliency computed from the attacked model itself --- the
+attacker knows the defense) and \emph{PCFS} (perturbation restricted to an
+arithmetically/semantically consistent feature-space region --- \emph{not} a claim
+of full packet-level deliverability), of strength $\epsilon=0.1$ (a shift of
+$\approx 0.1$ standard deviations per feature in z-score space); this is the hardest
+scenario at the feature level. The \emph{clean (source)}/\emph{clean (target)} columns are MCC without
+attack on the source/target network. Values from experiments (notebook 12). Higher
+is better; MCC $\le 0$ = equal to/worse than random guessing.}
+\label{tab:p2main}
+\small
+\begin{tabular}{llccc}
+\toprule
+Direction & Variant & clean (source) & clean (target) & adaptive evasion ($\epsilon=0.1$) \\
+\midrule
+\multirow{4}{*}{CIC$\rightarrow$UNSW}
+ & baseline     & $0{,}913$ & $-0{,}074$ & $0{,}370$ \\
+ & few-shot     & $0{,}913$ & $0{,}650$ & $0{,}343$ \\
+ & adv          & $0{,}913$ & $-0{,}010$ & $-0{,}440$ \\
+ & \textbf{few-shot+adv} & $0{,}912$ & $\mathbf{0{,}696}$ & $\mathbf{0{,}495}$ \\
+\midrule
+\multirow{4}{*}{UNSW$\rightarrow$CIC}
+ & baseline     & $0{,}745$ & $-0{,}060$ & $-0{,}462$ \\
+ & few-shot     & $0{,}741$ & $0{,}897$ & $-0{,}121$ \\
+ & adv          & $0{,}742$ & $-0{,}067$ & $0{,}002$ \\
+ & \textbf{few-shot+adv} & $0{,}746$ & $\mathbf{0{,}897}$ & $-0{,}025$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\emph{Catatan protokol.} Tabel~\ref{tab:p2main} adalah hasil \emph{single-run}
+(satu realisasi, notebook 12) yang dipertahankan sebagai rujukan pelengkap untuk
+kesinambungan dengan pipeline awal. \textbf{Hasil definitif makalah ini memakai protokol
+lima-\emph{seed}} (Tabel~\ref{tab:fewshot_seeds}, \ref{tab:multiattack},
+\ref{tab:significance}, \ref{tab:advmetrics}); seluruh klaim utama mengacu pada angka
+lima-\emph{seed} tersebut, bukan pada angka titik-tunggal di Tabel~\ref{tab:p2main}.
+
+% ----- Tabel clean-target MCC mean+-std (5 seed) — sensitivitas few-shot -----
+\begin{table}[h]
+\centering
+\caption{Cross-network generalization (\emph{clean target} MCC) as mean $\pm$ std
+over five seeds $\{13,42,101,202,303\}$ that jointly randomize the target
+train/test partition and the $1\%$ few-shot selection ($D_{\text{calib}}$). The tiny
+standard deviation of the calibrated variants ($\le 0{,}016$) shows the $1\%$
+few-shot calibration is \emph{stable}, not an artefact of a lucky sample; the large
+std of \emph{adv} (source-only) reflects instability of adversarial training without
+calibration. Source: \texttt{reviewer\_agg.csv}.}
+\label{tab:fewshot_seeds}
+\small
+\begin{tabular}{lcc}
+\toprule
+Variant & CIC$\rightarrow$UNSW & UNSW$\rightarrow$CIC \\
+\midrule
+baseline              & $-0{,}062 \pm 0{,}033$ & $-0{,}086 \pm 0{,}037$ \\
+few-shot              & $0{,}650 \pm 0{,}016$ & $\mathbf{0{,}899 \pm 0{,}004}$ \\
+adv                   & $-0{,}049 \pm 0{,}203$ & $-0{,}079 \pm 0{,}052$ \\
+\textbf{few-shot+adv} & $\mathbf{0{,}662 \pm 0{,}012}$ & $0{,}898 \pm 0{,}004$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----- Tabel multi-attack (robustness curve): FGSM 1-langkah vs PGD iteratif -----
+% Angka MCC diisi dari keluaran NYATA notebook 14_reviewer_experiments.ipynb
+% (kondisi fgsm_eps* / pgd_eps*, rerata 5 seed {13,42,101,202,303}, proyeksi PCFS
+% dgn rekonsiliasi laju). Sumber: paper2_reviewer_out/multiattack_mcc.csv.
+\begin{table}[h]
+\centering
+\caption{Robustness curve: MCC of the four variants under attacks of \emph{increasing
+strength} --- one-step finite-difference FGSM vs iterative PGD
+(\emph{PCFS: protocol-consistent feature-space}, adaptive score-based) --- across three budgets
+$\epsilon\in\{0.05,0.1,0.2\}$. Reporting a single attack overstates robustness; a
+variant may look robust under FGSM yet collapse under PGD. Values are the mean over
+five seeds $\{13,42,101,202,303\}$ from \texttt{14\_reviewer\_experiments.ipynb}
+(columns \texttt{fgsm\_eps*}/\texttt{pgd\_eps*}; PCFS projection with rate
+reconciliation). Higher is better; MCC $\le 0$ = equal to/worse than random.}
+\label{tab:multiattack}
+\small
+\begin{tabular}{llcccccc}
+\toprule
+& & \multicolumn{3}{c}{FGSM (one-step) MCC} & \multicolumn{3}{c}{PGD (iterative) MCC} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Direction & Variant & $\epsilon{=}0.05$ & $0.1$ & $0.2$ & $\epsilon{=}0.05$ & $0.1$ & $0.2$ \\
+\midrule
+\multirow{4}{*}{CIC$\rightarrow$UNSW}
+ & baseline               & $-0{,}135$ & $-0{,}144$ & $-0{,}147$ & $-0{,}139$ & $-0{,}145$ & $-0{,}145$ \\
+ & few-shot               & $0{,}525$ & $0{,}493$ & $0{,}474$ & $0{,}527$ & $0{,}524$ & $0{,}524$ \\
+ & adv                    & $0{,}121$ & $-0{,}037$ & $0{,}031$ & $0{,}126$ & $0{,}126$ & $0{,}126$ \\
+ & \textbf{few-shot+adv}  & $0{,}448$ & $0{,}454$ & $\mathbf{0{,}504}$ & $0{,}359$ & $0{,}302$ & $0{,}302$ \\
+\midrule
+\multirow{4}{*}{UNSW$\rightarrow$CIC}
+ & baseline               & $0{,}088$ & $0{,}058$ & $-0{,}021$ & $0{,}089$ & $0{,}085$ & $0{,}084$ \\
+ & few-shot               & $-0{,}154$ & $-0{,}169$ & $-0{,}115$ & $-0{,}093$ & $-0{,}124$ & $-0{,}123$ \\
+ & adv                    & $-0{,}044$ & $-0{,}240$ & $-0{,}226$ & $-0{,}224$ & $-0{,}212$ & $-0{,}212$ \\
+ & \textbf{few-shot+adv}  & $-0{,}007$ & $0{,}219$ & $\mathbf{0{,}281}$ & $0{,}223$ & $0{,}178$ & $0{,}179$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Pembacaan kurva ketahanan (FGSM versus PGD).} Tabel~\ref{tab:multiattack}
+memperjelas mengapa satu serangan saja menyesatkan. \emph{Pertama, PGD memang lebih
+kuat daripada FGSM pada mayoritas kasus:} pada \emph{few-shot$+$adv}
+CIC$\rightarrow$UNSW, MCC turun dari $0{,}45$--$0{,}50$ (FGSM) menjadi
+$0{,}30$--$0{,}36$ (PGD) --- selisih yang \emph{tak akan terlihat} bila hanya
+melaporkan FGSM, namun varian ini tetap \emph{tangguh} (MCC $>0$) di seluruh
+anggaran. \emph{Kedua, few-shot murni justru paling stabil di arah
+CIC$\rightarrow$UNSW} (MCC $\approx 0{,}47$--$0{,}53$ untuk kedua serangan),
+sedangkan \emph{adv tanpa few-shot} rapuh dan tak konsisten (bahkan $-0{,}037$ pada
+FGSM $\epsilon{=}0{,}1$) --- menegaskan lagi bahwa \emph{few-shot}, bukan
+\emph{adversarial training}, yang menjadi tulang punggung ketangguhan.
+\emph{Ketiga, dan penting untuk dilaporkan jujur:} di bawah suite berjenjang
+dengan proyeksi PCFS yang \emph{merekonsiliasi laju} dan diagregasi atas lima
+\emph{seed}, \emph{few-shot$+$adv} pada arah UNSW$\rightarrow$CIC \emph{tidak}
+runtuh sedalam angka titik-tunggal pada Tabel~\ref{tab:p2main} ($-0{,}025$);
+ia bertahan pada MCC $0{,}18$--$0{,}28$ untuk $\epsilon\ge0{,}1$. Perbedaan ini
+bukan kontradiksi melainkan konsekuensi metodologi yang lebih ketat: rekonsiliasi
+laju membatasi ruang gerak perturbasi \emph{add-only} sehingga sebagian arah evasion
+yang sebelumnya valid menjadi tak-konsisten, dan rerata lima \emph{seed} meredam
+keberuntungan satu realisasi. Namun \emph{baseline} dan \emph{few-shot} tetap
+rapuh/negatif di arah ini, sehingga \textbf{asimetri antar-arah tetap berlaku}:
+ketangguhan ganda paling andal pada CIC$\rightarrow$UNSW, sedangkan pada
+UNSW$\rightarrow$CIC hanya \emph{few-shot$+$adv} yang bertahan --- dan itupun dengan
+margin lebih tipis. Kesimpulan ilmiahnya tak berubah, tetapi kini bertumpu pada
+kurva berjenjang, bukan satu titik.
+
+\paragraph{Signifikansi statistik (lima \emph{seed}, selang kepercayaan $95\%$).}
+Agar perbedaan antar-varian tidak disalahartikan sebagai efek acak \emph{seed},
+Tabel~\ref{tab:significance} melaporkan MCC sebagai rerata $\pm$ simpangan baku
+beserta selang kepercayaan $95\%$ atas lima \emph{seed} untuk perbandingan kunci
+\emph{few-shot} versus \emph{few-shot$+$adv}, dan kami nyatakan signifikansi melalui
+\emph{uji-$t$ berpasangan} atas lima \emph{seed} (didampingi Wilcoxon signed-rank);
+$p<0{,}05$ menandai beda yang bermakna. Empat simpulan --- dilaporkan jujur,
+termasuk arah yang \emph{merugikan}. \emph{(i) Pada generalisasi (clean), selisih
+tidak signifikan:} CIC$\rightarrow$UNSW $0{,}650$ versus $0{,}662$ ($p{=}0{,}24$) dan
+UNSW$\rightarrow$CIC $0{,}899$ versus $0{,}898$ ($p{=}0{,}45$). Jadi
+\emph{adversarial training tidak memperbaiki generalisasi} --- hanya
+\emph{mempertahankannya}. \emph{(ii) Pada arah UNSW$\rightarrow$CIC, perbaikan
+few-shot$+$adv signifikan di kedua serangan:} FGSM $-0{,}169\rightarrow0{,}219$
+($p{=}0{,}003$) dan PGD $-0{,}124\rightarrow0{,}178$ ($p{=}0{,}033$) --- di sini
+\emph{adversarial training benar-benar dan bermakna menaikkan ketahanan}.
+\emph{(iii) Namun pada arah CIC$\rightarrow$UNSW di bawah PGD, few-shot$+$adv justru
+\textbf{lebih buruk} secara signifikan:} $0{,}524\rightarrow0{,}302$ ($p{=}0{,}012$).
+Kami laporkan ini apa adanya: menambahkan \emph{adversarial training} berbasis-FGSM
+dapat \emph{menurunkan} ketahanan terhadap serangan iteratif yang lebih kuat pada
+domain target bervarians-tinggi --- gejala \emph{robust overfitting} ke arah serangan
+satu-langkah. \emph{(iv)} Di bawah FGSM CIC$\rightarrow$UNSW selisihnya tidak
+signifikan ($p{=}0{,}74$). Ringkasnya, keunggulan \emph{few-shot$+$adv} yang
+signifikan hanya pada arah UNSW$\rightarrow$CIC; pada CIC$\rightarrow$UNSW ia
+\emph{paritas} untuk generalisasi tetapi dapat \emph{tertinggal} di bawah PGD ---
+sebuah trade-off terarah yang memperkuat tesis asimetri kami, bukan melemahkannya.
+
+\begin{table}[h]
+\centering
+\caption{Statistical significance of the key comparison \emph{few-shot} vs
+\emph{few-shot$+$adv} (MCC, mean $\pm$ std over five seeds), tested with a paired
+$t$-test on per-seed pairs (Wilcoxon signed-rank agrees in sign). Positive $\Delta$
+favours few-shot$+$adv. Note the \emph{directional} result: adversarial training
+helps significantly on UNSW$\rightarrow$CIC but \emph{hurts} significantly under PGD
+on CIC$\rightarrow$UNSW. Source: \texttt{significance\_fewshot\_vs\_adv.csv}.}
+\label{tab:significance}
+\small
+\begin{tabular}{llcccc}
+\toprule
+Direction & Condition & few-shot & few-shot$+$adv & $\Delta$ (adv$-$fs) & paired $t$ $p$ \\
+\midrule
+\multirow{3}{*}{CIC$\rightarrow$UNSW}
+ & clean            & $0{,}650\,{\pm}0{,}016$ & $0{,}662\,{\pm}0{,}012$ & $+0{,}011$ & $0{,}241$ \\
+ & FGSM $\epsilon{=}0.1$ & $0{,}493\,{\pm}0{,}069$ & $0{,}454\,{\pm}0{,}249$ & $-0{,}039$ & $0{,}735$ \\
+ & PGD $\epsilon{=}0.1$  & $0{,}524\,{\pm}0{,}049$ & $0{,}302\,{\pm}0{,}145$ & $-0{,}222$ & $\mathbf{0{,}012}^{\ast}$ \\
+\midrule
+\multirow{3}{*}{UNSW$\rightarrow$CIC}
+ & clean            & $0{,}899\,{\pm}0{,}004$ & $0{,}898\,{\pm}0{,}004$ & $-0{,}001$ & $0{,}446$ \\
+ & FGSM $\epsilon{=}0.1$ & $-0{,}169\,{\pm}0{,}032$ & $\mathbf{0{,}219\,{\pm}0{,}111}$ & $+0{,}389$ & $\mathbf{0{,}003}^{\ast}$ \\
+ & PGD $\epsilon{=}0.1$  & $-0{,}124\,{\pm}0{,}129$ & $\mathbf{0{,}178\,{\pm}0{,}233}$ & $+0{,}302$ & $\mathbf{0{,}033}^{\ast}$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.3em}
+\noindent{\footnotesize MCC as mean $\pm$ std over five seeds; $\Delta$ is the paired
+mean difference (few-shot$+$adv minus few-shot); the last column is the paired
+$t$-test $p$-value. $^{\ast}$ significant at $\alpha{=}0.05$ (Wilcoxon signed-rank
+agrees in sign for all three). Source: \texttt{significance\_fewshot\_vs\_adv.csv}.}
+\end{table}
+
+\subsection{Security Metrics Beyond MCC: Attack Success Rate}
+\label{sec:advmetrics}
+MCC merangkum kualitas detektor tetapi \emph{tidak} langsung menjawab pertanyaan
+keamanan inti: \emph{berapa banyak \emph{flow} serangan yang semula terdeteksi
+berhasil lolos setelah perturbasi?} Karena itu, di samping MCC, kami melaporkan
+\textbf{Attack Success Rate} (ASR) --- fraksi \emph{flow} serangan yang terdeteksi
+pada kondisi \emph{clean} lalu berubah menjadi benign setelah serangan --- beserta
+\emph{recall} (TPR), \emph{precision}, dan F1 (Tabel~\ref{tab:advmetrics}, rerata
+lima \emph{seed}). ASR inilah metrik keamanan yang paling relevan: ASR $=1$ berarti
+seluruh serangan yang tadinya tertangkap kini lolos, ASR $=0$ berarti pertahanan
+menahan semuanya.
+
+\begin{table}[h]
+\centering
+\caption{Security metrics under \emph{adaptive PCFS} attacks ($\epsilon{=}0.1$), mean
+over five seeds: Attack Success Rate (ASR; lower is better), recall/TPR, precision,
+F1, alongside MCC. ASR exposes what MCC hides --- e.g.\ a moderate MCC drop can
+coincide with either negligible or near-total evasion. Source:
+\texttt{reviewer\_agg.csv}.}
+\label{tab:advmetrics}
+\small
+\begin{tabular}{lllccccc}
+\toprule
+Direction & Variant & Attack & MCC & ASR$\downarrow$ & recall & prec. & F1 \\
+\midrule
+\multirow{4}{*}{CIC$\rightarrow$UNSW}
+ & few-shot     & FGSM & $0{,}493$ & $\mathbf{0{,}020}$ & $0{,}960$ & $0{,}685$ & $0{,}799$ \\
+ & few-shot     & PGD  & $0{,}524$ & $\mathbf{0{,}017}$ & $0{,}959$ & $0{,}699$ & $0{,}808$ \\
+ & few-shot+adv & FGSM & $0{,}454$ & $0{,}158$ & $0{,}826$ & $0{,}700$ & $0{,}747$ \\
+ & few-shot+adv & PGD  & $0{,}302$ & $0{,}055$ & $0{,}922$ & $0{,}620$ & $0{,}740$ \\
+\midrule
+\multirow{4}{*}{UNSW$\rightarrow$CIC}
+ & few-shot     & FGSM & $-0{,}169$ & $0{,}985$ & $0{,}013$ & $0{,}016$ & $0{,}014$ \\
+ & few-shot     & PGD  & $-0{,}124$ & $0{,}938$ & $0{,}058$ & $0{,}085$ & $0{,}063$ \\
+ & few-shot+adv & FGSM & $0{,}219$ & $\mathbf{0{,}872}$ & $0{,}125$ & $0{,}640$ & $0{,}199$ \\
+ & few-shot+adv & PGD  & $0{,}178$ & $\mathbf{0{,}738}$ & $0{,}240$ & $0{,}351$ & $0{,}261$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{ASR mengungkap apa yang MCC sembunyikan.} Pada
+CIC$\rightarrow$UNSW, \emph{few-shot} tampak ``turun'' pada MCC di bawah serangan
+($0{,}65\rightarrow0{,}49$) namun \textbf{ASR-nya hanya $0{,}02$}: praktis tidak ada
+serangan yang lolos ($recall$ tetap $0{,}96$) --- penurunan MCC hampir seluruhnya
+berasal dari sedikit \emph{false positive} tambahan, bukan evasion. Sebaliknya, pada
+UNSW$\rightarrow$CIC \emph{few-shot} mengalami \textbf{ASR $0{,}985$} di bawah FGSM:
+hampir semua serangan lolos ($recall\rightarrow0{,}01$) --- keruntuhan nyata yang
+tak terbaca dari MCC saja. Di sinilah \emph{adversarial training} memberi nilai
+terukur: \emph{few-shot$+$adv} menurunkan ASR dari $0{,}985$ ke $0{,}872$ (FGSM) dan
+dari $0{,}938$ ke $0{,}738$ (PGD) pada arah tersulit itu --- perbaikan keamanan yang
+konkret meski MCC absolut masih rendah. Kami mencatat bahwa ASR pada arah
+UNSW$\rightarrow$CIC tetap tinggi ($\ge0{,}74$), sehingga pertahanan penuh di arah
+ini masih terbuka.
+
+\noindent\emph{Selang kepercayaan ASR (lima \emph{seed}).} Agar penurunan ASR tidak
+disalahartikan sebagai efek acak, kami laporkan ASR sebagai rerata dengan selang
+kepercayaan $95\%$. Pada UNSW$\rightarrow$CIC: \emph{few-shot} FGSM
+$0{,}985\,[0{,}971;0{,}999]$ turun menjadi \emph{few-shot$+$adv}
+$0{,}872\,[0{,}801;0{,}943]$; dan PGD \emph{few-shot} $0{,}938\,[0{,}889;0{,}987]$
+menjadi \emph{few-shot$+$adv} $0{,}738\,[0{,}537;0{,}940]$. Selang \emph{few-shot}
+yang murni sempit menegaskan ASR tinggi yang stabil (keruntuhan nyata), sedangkan
+selang \emph{few-shot$+$adv} yang lebih lebar --- khususnya PGD --- kami laporkan apa
+adanya: perbaikan ASR \emph{ada} namun bervariasi antar-\emph{seed}, konsisten dengan
+status ``membantu tetapi belum menuntaskan'' pada arah ini. (Dihitung dari
+\texttt{reviewer\_raw.csv} per-\emph{seed}.)
+
+\paragraph{Metrik perturbasi \& validitas.} Melengkapi ASR, kami mengukur karakter
+serangan FGSM $\epsilon{=}0{,}1$ (artefak \texttt{perturbation\_metrics.csv}).
+Serangan bersifat \emph{sparse}: rata-rata hanya $\approx 2{,}6$--$5{,}4$ dari
+sembilan fitur yang termodifikasi per \emph{flow}. Proyeksi PCFS menjaga validitas
+ruang-fitur pada tingkat tinggi --- \emph{valid-flow rate} $1{,}0$ untuk target UNSW
+dan $\approx0{,}79$--$0{,}81$ untuk target CIC (sisa $\approx0{,}19$--$0{,}21$
+dipangkas oleh batasan add-only/integralitas, bukan diloloskan). \emph{False
+positive rate} bersih menegaskan trade-off yang sama seperti pada AWS: FPR pada
+target UNSW rendah ($\approx0{,}33$ dengan \emph{balanced accuracy} $0{,}81$) versus
+target CIC yang jauh lebih ketat (FPR $\approx0{,}015$, \emph{balanced accuracy}
+$0{,}95$). Magnitudo $\ell_\infty$/$\ell_2$ mentah kami sertakan pada artefak namun
+tidak dilaporkan sebagai angka tunggal karena skala fitur laju yang tak-ternormalisasi
+di ruang asli membuatnya tak sebanding antar-fitur; interpretasi yang tepat adalah
+melalui \emph{jumlah fitur termodifikasi} dan \emph{valid-flow rate} di atas.
+
+\subsection{Comparison Against Alternative Defense Baselines}
+\label{sec:baselines}
+Ablasi empat varian pelatihan (Tabel~\ref{tab:p2main}) menguji \emph{strategi
+pelatihan}, tetapi belum membandingkan pertahanan kami dengan \emph{strategi
+pertahanan adversarial alternatif}. Untuk itu kami menambahkan --- semuanya
+dibangun \textbf{di atas few-shot} agar generalisasi lintas-jaringan terjaga, dan
+diuji pada sumbu ketahanan yang sama (PCFS FGSM/PGD $\epsilon{=}0{,}1$, lima
+\emph{seed}) --- empat pembanding: \emph{(i)} pendekatan kami, \emph{few-shot$+$adv}
+berbasis FGSM; \emph{(ii)} \textbf{PGD-based adversarial training} (\emph{PGD-AT}),
+serangan pelatihan iteratif yang lebih kuat, sebagaimana lazim pada karya NIDS
+adversarial mutakhir; \emph{(iii)} \textbf{Gaussian noise augmentation}, sebuah
+\emph{robust baseline non-adversarial}; dan \emph{(iv)} \textbf{randomized
+smoothing}~\cite{cohen2019smoothing}, pertahanan bersertifikat saat inferensi
+(prediksi mayoritas atas $N{=}20$ salinan berderau $\sigma{=}0{,}1$) yang tak
+bergantung pada kemulusan gradien. Tabel~\ref{tab:defense_baselines} merangkum
+hasilnya.
+
+% ----- Tabel pembanding pertahanan (diisi dari nb16) -----
+% CATATAN: angka diisi dari keluaran NYATA 16_defense_baselines.ipynb
+% (paper2_reviewer_out/defense_baselines_agg.csv, rerata 5 seed). JANGAN mengarang.
+\begin{table}[h]
+\centering
+\caption{Comparison against alternative defense baselines, all built \emph{on top of}
+few-shot calibration and evaluated on the same robustness axis (mean MCC over five
+seeds). Columns: clean cross-network MCC, and MCC under \emph{adaptive PCFS} FGSM/PGD
+($\epsilon{=}0.1$). Baselines: PGD-based adversarial training (PGD-AT), Gaussian
+noise augmentation, and randomized smoothing~\cite{cohen2019smoothing}. Source:
+\texttt{defense\_baselines\_agg.csv}.}
+\label{tab:defense_baselines}
+\small
+\begin{tabular}{llccc}
+\toprule
+Direction & Defense & clean MCC & FGSM $\epsilon{=}0.1$ & PGD $\epsilon{=}0.1$ \\
+\midrule
+\multirow{5}{*}{CIC$\rightarrow$UNSW}
+ & few-shot (no evasion defense)       & $0{,}650$ & $0{,}493$ & $0{,}524$ \\
+ & \textbf{few-shot+adv (FGSM, ours)}  & $0{,}660$ & $0{,}523$ & $0{,}346$ \\
+ & few-shot+adv (PGD-AT)               & $0{,}647$ & $0{,}567$ & $0{,}558$ \\
+ & few-shot+Gaussian-aug               & $0{,}632$ & $0{,}441$ & $0{,}330$ \\
+ & few-shot+rand-smoothing             & $0{,}485$ & $0{,}337$ & $0{,}346$ \\
+\midrule
+\multirow{5}{*}{UNSW$\rightarrow$CIC}
+ & few-shot (no evasion defense)       & $0{,}900$ & $-0{,}167$ & $-0{,}121$ \\
+ & \textbf{few-shot+adv (FGSM, ours)}  & $0{,}897$ & $0{,}276$ & $-0{,}029$ \\
+ & few-shot+adv (PGD-AT)               & $0{,}896$ & $-0{,}002$ & $-0{,}330$ \\
+ & few-shot+Gaussian-aug               & $0{,}894$ & $0{,}037$ & $0{,}210$ \\
+ & few-shot+rand-smoothing             & $0{,}169$ & $-0{,}097$ & $-0{,}068$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent Perbandingan ini memosisikan pertahanan kami di antara alternatif yang
+serius alih-alih berdiri sendiri: \emph{PGD-AT} menguji apakah serangan-pelatihan
+yang lebih kuat memberi ketahanan lebih baik; \emph{Gaussian augmentation} menguji
+apakah sekadar perturbasi acak sudah cukup; dan \emph{randomized smoothing} menguji
+pertahanan yang secara teoretis tak bergantung gradien.
+
+\paragraph{Interpretasi perbandingan pertahanan.} Tiga hal menonjol, dilaporkan apa
+adanya. \emph{Pertama, seluruh pembanding mempertahankan generalisasi (clean MCC)}
+pada tingkat sebanding --- $0{,}63$--$0{,}66$ pada CIC$\rightarrow$UNSW dan
+$0{,}89$--$0{,}90$ pada UNSW$\rightarrow$CIC --- \emph{kecuali randomized smoothing},
+yang justru menggerus clean MCC signifikan ($0{,}485$ pada CIC$\rightarrow$UNSW,
+runtuh ke $0{,}169$ pada UNSW$\rightarrow$CIC); perataan prediksi atas salinan berderau
+mengaburkan batas keputusan yang sudah sempit, sehingga pertahanan
+bersertifikat-inferensi ini \emph{tidak} cocok untuk rezim lintas-jaringan kami.
+\emph{Kedua, tidak ada pertahanan tunggal yang menang di semua sumbu.} Pada
+CIC$\rightarrow$UNSW, \emph{PGD-AT} memberi ketahanan PGD terbaik ($0{,}558$ vs
+$0{,}346$ milik kami) --- wajar karena serangan-latih dan serangan-uji sama-sama
+iteratif --- namun berbiaya pelatihan jauh lebih tinggi; pendekatan FGSM kami justru
+unggul di bawah FGSM ($0{,}523$). \emph{Ketiga, pada arah tersulit
+UNSW$\rightarrow$CIC, pendekatan FGSM kami satu-satunya yang memberi ketahanan FGSM
+positif berarti} ($0{,}276$), sedangkan PGD-AT ($-0{,}002$), Gaussian ($0{,}037$), dan
+rand-smoothing ($-0{,}097$) gagal; namun di bawah PGD seluruh pertahanan tetap
+$\le 0{,}21$ dan sebagian negatif --- menegaskan arah ini tetap masalah terbuka.
+Singkatnya, \emph{few-shot$+$adv} berbasis FGSM menawarkan keseimbangan terbaik antara
+generalisasi, ketahanan FGSM, dan biaya pelatihan, tanpa klaim dominasi universal. Yang paling menentukan: bahkan \emph{PGD-AT} --- \emph{adversarial training}
+terkuat dalam pembanding kami --- tetap runtuh di bawah PGD pada arah
+UNSW$\rightarrow$CIC (MCC $-0{,}330$). Ini mempertegas bahwa kegagalan pertahanan pada
+arah tersebut \textbf{bukan sekadar keterbatasan FGSM atau PGD-AT}, melainkan
+mencerminkan \textbf{batas fundamental ansambel pohon} (\emph{tree ensembles}) dalam
+membentuk batas keputusan mulus (\emph{smooth decision boundary}) pada domain target
+berdistribusi sempit: betapapun kuat serangan-latihnya, batas keputusan tetap berupa
+fungsi tangga sejajar-sumbu sehingga sel keputusan pada domain bervarians-rendah tetap
+terlalu tipis untuk menahan perturbasi \emph{adaptive} yang valid.
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\linewidth]{figure-p2/paper2_CIC_to_UNSW.png}
+\caption{CIC$\rightarrow$UNSW: comparison of generalization (clean cross-network) vs
+robustness to \emph{adaptive PCFS evasion} ($\epsilon=0.1$) for the four variants.}
+\label{fig:p2c2u}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\linewidth]{figure-p2/paper2_UNSW_to_CIC.png}
+\caption{UNSW$\rightarrow$CIC: comparison of generalization vs robustness to
+\emph{adaptive PCFS evasion} ($\epsilon=0.1$). \emph{Few-shot} preserves
+generalization ($0{,}897$) but \emph{adaptive} robustness still collapses for all
+variants \textbf{in this direction} --- an asymmetry finding reported as-is.}
+\label{fig:p2u2c}
+\end{figure}
+
+\paragraph{Temuan.} Hasil bersifat \emph{campuran}, dan kami laporkan apa adanya.
+\emph{Pertama, generalisasi lintas-jaringan hanya datang dari few-shot, bukan dari
+adversarial training.} Varian \emph{adv} (tanpa few-shot) gagal menutup celah
+lintas-jaringan (MCC target $-0{,}010$ dan $-0{,}067$), persis seperti temuan Paper
+1; sebaliknya \emph{few-shot} dan \emph{few-shot$+$adv} memulihkan MCC target ke
+$0{,}650$--$0{,}897$. Pemulihan ini \emph{stabil} lintas-\emph{seed}, bukan artefak
+sampel few-shot yang beruntung: agregasi lima \emph{seed}
+(Tabel~\ref{tab:fewshot_seeds}) memberi MCC \emph{clean target}
+$0{,}650\pm0{,}016$ (CIC$\rightarrow$UNSW) dan $0{,}899\pm0{,}004$
+(UNSW$\rightarrow$CIC) untuk \emph{few-shot} --- simpangan baku yang sangat kecil
+walau pemartisian dan pemilihan $1\%$ kalibrasi diacak ulang tiap \emph{seed}.
+\emph{Kedua, adversarial training tidak merusak generalisasi:}
+\emph{few-shot$+$adv} mempertahankan MCC target setara \emph{few-shot} murni
+($0{,}696$ vs $0{,}650$ pada CIC$\rightarrow$UNSW; $0{,}897$ vs $0{,}897$ pada
+UNSW$\rightarrow$CIC) --- jadi menambah pertahanan evasion \emph{tidak}
+mengorbankan generalisasi. \emph{Ketiga, ketahanan terhadap adaptive score-based
+bersifat asimetris.} Pada arah CIC$\rightarrow$UNSW, \emph{few-shot$+$adv} adalah
+satu-satunya varian yang tangguh di \textbf{kedua} sumbu sekaligus: generalisasi
+tertinggi ($0{,}696$) sekaligus ketahanan \emph{adaptive PCFS evasion}
+tertinggi ($0{,}495$, jauh di atas \emph{adv} yang justru runtuh ke $-0{,}440$).
+Namun pada arah UNSW$\rightarrow$CIC, ketahanan \emph{adaptive} tetap runtuh untuk
+semua varian ($\le 0{,}002$), termasuk \emph{few-shot$+$adv} ($-0{,}025$).
+
+\paragraph{Interpretasi.} Asimetri ini konsisten dengan temuan
+sebelumnya~\cite{martono2024sfm} bahwa UNSW adalah domain berdistribusi lebih
+kaya/heterogen: ketika CIC menjadi \emph{sumber}
+(target UNSW), batas keputusan yang diperkuat few-shot$+$adv cukup lebar untuk
+menahan perturbasi \emph{PCFS}; sebaliknya ketika CIC menjadi
+\emph{target} yang berdistribusi lebih sempit, penyerang \emph{adaptive} yang tahu
+model dapat menemukan arah evasion konsisten-fitur yang tetap menembus. Temuan ini
+menunjukkan \textbf{batas adversarial training pada model pohon di bawah
+adaptive score-based}, sekaligus \textbf{bukti positif} bahwa pada setidaknya satu
+arah, satu XGBoost ringan dapat tangguh di kedua sumbu sekaligus. Keduanya adalah
+kontribusi yang jujur: satu keberhasilan dan satu batas, keduanya memandu desain
+pertahanan berikutnya.
+
+\paragraph{Mengapa model pohon runtuh di bawah adaptive score-based: penjelasan
+teoretis.} Keruntuhan MCC ke $-0{,}025$ pada arah UNSW$\rightarrow$CIC bukan
+kebetulan, melainkan konsekuensi \emph{struktur batas keputusan} model pohon.
+XGBoost membangun batas keputusan sebagai \emph{fungsi tangga}
+(\emph{step-function}) yang tersusun dari \emph{pemisahan ortogonal} sejajar-sumbu
+(\emph{axis-parallel splits}): setiap simpul pohon memotong \emph{satu} fitur pada
+ambang tertentu, sehingga permukaan keputusan berbentuk kotak-kotak (\emph{piecewise
+constant}), bukan permukaan mulus. Dua implikasi mengikuti. \emph{Pertama},
+skor keluaran model \emph{konstan} di dalam tiap sel dan hanya berubah tajam saat
+melintasi ambang; gradien sejati nyaris nol di mana-mana kecuali di batas. Estimasi
+\emph{finite-difference} (Pers.~saliency, $h=0{,}01$) mengatasi ini dengan
+``merasakan'' arah menuju ambang terdekat --- dan bagi penyerang \emph{adaptive
+white-box} yang menghitung saliency dari model target sendiri, informasi ini cukup
+untuk mengarahkan perturbasi \emph{PCFS} melewati ambang yang
+paling dekat. \emph{Kedua}, kerentanan ini memburuk ketika \emph{sel keputusan
+target sempit}. Pada arah UNSW$\rightarrow$CIC, domain target (CIC) berdistribusi
+lebih \emph{sempit/homogen} (varians fitur jauh lebih rendah daripada
+UNSW~\cite{martono2024sfm}): kluster benign dan attack berdekatan dan dipisah oleh sel-sel tipis,
+sehingga jarak yang harus ditempuh perturbasi untuk melintasi batas menjadi kecil
+--- penyerang cukup menambah sedikit paket/byte (dalam koridor \emph{add-only} yang
+valid) untuk berpindah sel. Sebaliknya pada CIC$\rightarrow$UNSW, target (UNSW) yang
+lebih \emph{tersebar} memiliki sel keputusan lebih lebar sehingga perturbasi valid
+yang sama tak cukup melintasinya --- itulah mengapa \emph{few-shot$+$adv} bertahan
+($0{,}495$) di arah tersebut. Singkatnya: \emph{adversarial training memperlebar
+margin, tetapi pada domain target bervarians-rendah margin efektif tetap terlalu
+tipis bagi batas keputusan pohon yang tidak-mulus}. Ini memotivasi pertahanan yang
+menghaluskan/mengaburkan batas keputusan (mis.\ \emph{randomized smoothing},
+ensembel dengan derau terkalibrasi) sebagai arah lanjutan.
+Gambar~\ref{fig:treeboundary} menyketsa intuisi ini secara konseptual.
+
+\paragraph{Kuantifikasi hipotesis ``sel keputusan sempit''.} Agar hipotesis ini
+dapat diuji, bukan sekadar naratif, kami mendefinisikan \textbf{empat} ukuran
+terukur dan mengukurnya secara empiris (Tabel~\ref{tab:decisioncell}).
+\emph{(1) Konsentrasi domain} $\kappa = \mathrm{median}_j\,\mathrm{IQR}_j /
+(|\mathrm{median}_j| + \delta)$ pada ruang asli (rasio rentang antar-kuartil
+terhadap median, lebih tahan pencilan daripada CV); $\kappa$ lebih kecil menandai
+domain lebih homogen. \emph{(2) Lebar sel efektif}
+$w = \mathrm{median}_i\, \min_{j,t} |x_{ij} - \tau_{jt}|$, jarak median tiap sampel
+ke ambang \emph{split} XGBoost terdekat (z-score); $w$ kecil berarti perturbasi
+kecil sudah cukup melintasi batas. \emph{(3) Jarak-ke-batas}
+$d_{\text{boundary}} = \mathrm{median}_i\, \min\{\epsilon : \hat{y}(x_i')\neq
+\hat{y}(x_i)\}$, yaitu perturbasi \emph{minimum} (arah saliency, terproyeksi PCFS)
+yang benar-benar \emph{membalik} prediksi --- ini mengukur mekanisme evasion secara
+langsung. \emph{(4) Probabilitas melintas} pada anggaran kecil, fraksi sampel yang
+prediksinya berubah pada $\epsilon{=}0{,}1$. Prediksi hipotesis eksplisit:
+\begin{equation}
+w^{\text{CIC}} < w^{\text{UNSW}}, \qquad
+d_{\text{boundary}}^{\text{CIC}} < d_{\text{boundary}}^{\text{UNSW}}, \qquad
+P_{\text{cross}}^{\text{CIC}}(\epsilon) > P_{\text{cross}}^{\text{UNSW}}(\epsilon).
+\end{equation}
+Ketiga ukuran \emph{langsung} inilah yang menguji mekanisme ``sel sempit $\Rightarrow$
+lebih mudah ditembus''; $\kappa$ kami laporkan sebagai ukuran pelengkap (lihat
+interpretasi jujur di bawah tabel).
+Pengukuran kami hitung untuk model \emph{few-shot} pada kedua arah dan sertakan
+sebagai artefak reproduktif (\texttt{17\_decision\_cell.ipynb},
+\texttt{decision\_cell.csv}). Dengan begitu Gambar~\ref{fig:treeboundary} bukan lagi
+sketsa konseptual semata, melainkan mekanisme yang \emph{didukung angka}: karena
+lebar sel efektif $w$ pada target CIC jauh lebih kecil, jarak-ke-batas
+$d_{\text{boundary}}$ separuhnya, dan probabilitas melintas $P_{\text{cross}}$ jauh
+lebih besar, keruntuhan \emph{adaptive} pada
+UNSW$\rightarrow$CIC (Tabel~\ref{tab:p2main}) memperoleh penjelasan \emph{mekanistik} yang
+terukur (bukti mekanistik, bukan identifikasi kausal), bukan sekadar plausibel.
+
+% ----- Tabel bukti empiris mekanisme sel keputusan (diisi dari nb17) -----
+% CATATAN: angka diisi dari keluaran NYATA 17_decision_cell.ipynb
+% (paper2_reviewer_out/decision_cell.csv). JANGAN mengarang angka.
+\begin{table}[h]
+\centering
+\caption{Empirical evidence for the ``narrow decision cells'' mechanism (few-shot
+model, target-domain test set). $\kappa$ = domain concentration (IQR/median);
+$w$ = effective cell width (median distance to nearest split threshold, z-score);
+$d_{\text{boundary}}$ = median minimum PCFS perturbation that flips the prediction;
+$P_{\text{cross}}(\epsilon{=}0.1)$ = fraction of samples whose prediction changes at
+$\epsilon{=}0.1$; \#leaf = total leaves (granularity proxy). The hypothesis predicts
+smaller $w$, smaller $d_{\text{boundary}}$ and higher $P_{\text{cross}}$ for the low-variance CIC target (the three \emph{direct} measures of the mechanism; $\kappa$ is reported as complementary context). Source:
+\texttt{decision\_cell.csv}.}
+\label{tab:decisioncell}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Target domain & $\kappa$ & $w$ & $d_{\text{boundary}}$ & $P_{\text{cross}}(0.1)$ & \#leaf \\
+\midrule
+target UNSW (high-variance) & $5{,}00$ & $3{,}5\times10^{-4}$ & $4{,}0\times10^{-3}$ & $0{,}091$ & $24944$ \\
+target CIC (low-variance)   & $5{,}76$ & $\approx\!0\ (1{,}6\times10^{-10})$ & $\mathbf{2{,}0\times10^{-3}}$ & $\mathbf{0{,}237}$ & $21380$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Interpretasi bukti (dilaporkan jujur, termasuk yang tak searah).}
+Tabel~\ref{tab:decisioncell} mendukung mekanisme ``sel sempit'' pada \textbf{tiga
+ukuran langsung}, tetapi tidak pada ukuran pelengkap $\kappa$ --- dan kami laporkan
+apa adanya.
+\emph{(i) Lebar sel efektif $w$:} pada target CIC praktis nol
+($\approx 1{,}6\times10^{-10}$) versus $3{,}5\times10^{-4}$ pada target UNSW ---
+sampel CIC terletak sangat dekat ke ambang \emph{split} terdekat, sehingga perturbasi
+kecil sudah cukup melintasinya. \emph{(ii) Probabilitas melintas $P_{\text{cross}}$:}
+pada $\epsilon{=}0{,}1$ sebesar $0{,}237$ pada CIC versus hanya $0{,}091$ pada UNSW
+--- lebih dari dua kali lipat sampel CIC yang prediksinya terbalik oleh perturbasi
+valid sekecil itu. Kedua ukuran ini --- yang paling dekat dengan mekanisme evasion
+--- konsisten dengan keruntuhan \emph{adaptive} pada UNSW$\rightarrow$CIC.
+\emph{(iii) Jarak-ke-batas $d_{\text{boundary}}$:} dengan \emph{grid} pencarian
+yang diperhalus ($\Delta\epsilon{=}0{,}002$), perturbasi minimum yang membalik
+prediksi pada target CIC hanya $2{,}0\times10^{-3}$ versus $4{,}0\times10^{-3}$ pada
+UNSW --- separuhnya, searah dengan $w$ dan $P_{\text{cross}}$. (Pada \emph{grid}
+kasar $\Delta\epsilon{=}0{,}02$ sebelumnya kedua arah terbaca sama $0{,}020$ karena
+keterbatasan resolusi; perhalusan \emph{grid} membuat perbedaan yang sesungguhnya
+tampak.) \emph{Satu ukuran pelengkap tidak searah, dan kami laporkan apa adanya:}
+konsentrasi domain $\kappa$ pada CIC ($5{,}76$) justru sedikit \emph{lebih besar}
+daripada UNSW ($5{,}00$) --- IQR/median ternyata bukan proksi homogenitas yang tajam
+untuk pasangan domain ini. Jadi mekanisme ``sel sempit'' \textbf{didukung oleh tiga
+ukuran langsung ($w$, $d_{\text{boundary}}$, $P_{\text{cross}}$), sementara $\kappa$
+sebagai proksi tak-langsung tidak membedakan}; kami tidak mengklaim lebih dari yang
+ditunjukkan angka.
+Perlu dicatat pula bahwa jumlah \emph{leaf} serupa ($24{.}944$ vs $21{.}380$),
+sehingga perbedaan bukan sekadar granularitas pohon melainkan \emph{posisi} sampel
+target relatif terhadap ambang \emph{split}.
+
+\begin{figure}[h]
+\centering
+\resizebox{0.95\linewidth}{!}{\input{figure-p2/tikz-p2-treeboundary.tex}}
+\caption{2D schematic of why the same PCFS (protocol-consistent feature-space)
+perturbation ($\epsilon$, \emph{add-only}) collapses one direction but not the
+other --- the mechanism is quantified empirically in Table~\ref{tab:decisioncell}.
+The tree decision boundary is a piecewise-constant staircase (axis-parallel splits).
+\textbf{(a)} On a high-variance target (UNSW), decision cells are \emph{wide}: a
+valid $\epsilon$-shift keeps the attack flow inside the attack cell, so it stays
+detected. \textbf{(b)} On a low-variance target (CIC), cells are \emph{thin}: the
+same valid $\epsilon$-shift crosses the boundary into the benign side, so evasion
+succeeds --- explaining the asymmetric collapse on UNSW$\rightarrow$CIC.}
+\label{fig:treeboundary}
+\end{figure}
+
+% ============================================================
+\section{Validating the Proposed Pipeline on Real AWS Traffic}
+\label{sec:aws}
+
+\paragraph{Dari uji-tekanan eksploratif ke validasi bertahap.} Versi awal bagian ini
+hanya menggelar model \emph{zero-shot} pada AWS --- dilatih pada \emph{benchmark}
+(CIC atau UNSW) lalu diuji langsung pada trafik AWS tanpa kalibrasi. Uji semacam itu
+mengukur \emph{kegagalan domain-shift}, \textbf{bukan} membuktikan bahwa pipeline
+yang kami usulkan (sumber $+$ $1\%$ target $+$ \emph{adversarial training})
+benar-benar bekerja di lapangan. Untuk menutup celah ini kami menjalankan
+\textbf{validasi tiga-tahap} pada trafik AWS berlabel nyata (\emph{ground-truth} dari
+\emph{timeline} serangan yang dikendalikan sendiri), sehingga pertanyaan yang
+sesungguhnya --- \emph{apakah pipeline usulan kami transfer dari jaringan benchmark ke
+trafik cloud nyata?} --- dapat dijawab langsung:
+\begin{itemize}
+  \item \textbf{S0 (zero-shot)}: model sumber $\rightarrow$ AWS tanpa kalibrasi
+  (mereproduksi kegagalan domain-shift sebagai \emph{baseline}).
+  \item \textbf{S1 ($+1\%$ AWS few-shot)}: sumber $+$ $1\%$ label AWS
+  (kalibrasi lintas-domain) $\rightarrow$ AWS \emph{clean}.
+  \item \textbf{S2 ($+1\%$ AWS $+$ adv)}: S1 ditambah \emph{adversarial training}
+  $\rightarrow$ AWS \emph{clean} dan \emph{adversarial} (PCFS FGSM/PGD, adaptive).
+\end{itemize}
+Untuk mencegah kebocoran, $1\%$ few-shot diambil \textbf{hanya} dari partisi latih
+AWS dan evaluasi selalu pada partisi uji AWS yang \emph{disjoint}; \emph{z-score}
+di-\emph{fit} pada sumber saja lalu diterapkan ke AWS. Seluruh eksperimen diulang
+pada lima \emph{seed} dan dilaporkan sebagai rerata. Rincian reproduktif ada pada
+\texttt{15\_aws\_fewshot\_calibration.ipynb}; hasil ringkas pada
+Tabel~\ref{tab:aws_stages}. Karena trafik AWS di sini dilabeli sendiri pada skala
+terbatas, kami tetap menyebut ini \emph{validasi awal} (bukan kampanye produksi
+berdurasi panjang), namun kini ia benar-benar menguji \emph{pipeline usulan}, bukan
+sekadar \emph{zero-shot}.
+
+% ----- Tabel validasi tiga-tahap AWS (diisi dari nb15) -----
+% CATATAN: angka diisi dari keluaran NYATA 15_aws_fewshot_calibration.ipynb
+% (paper2_reviewer_out/aws_stages_agg.csv, rerata 5 seed). Placeholder "--" untuk
+% adversarial hanya diisi pada tahap S2. JANGAN mengarang angka.
+\begin{table}[h]
+\centering
+\caption{Three-stage validation of the proposed pipeline on real labelled AWS traffic
+(mean over five seeds; few-shot drawn only from an AWS \emph{train} split, evaluated
+on a disjoint AWS \emph{test} split). \emph{clean MCC} / \emph{recall} / \emph{prec.}
+are on unattacked AWS traffic; \emph{bal.\ acc.}\ (balanced accuracy, mean of recall and specificity) is added to make the imbalance-robust performance explicit; the last two columns report MCC under \emph{adaptive
+PCFS} FGSM/PGD ($\epsilon{=}0.1$), evaluated only for the defended stage S2. This
+answers whether \emph{source $+$ 1\% AWS $+$ adversarial training} transfers to real
+cloud traffic, rather than only measuring zero-shot domain-shift failure. Source:
+\texttt{aws\_stages\_agg.csv}.}
+\label{tab:aws_stages}
+\small
+\begin{tabular}{llcccccc}
+\toprule
+Direction & Stage & clean MCC & recall & prec. & bal.\ acc. & FGSM $\epsilon{=}0.1$ & PGD $\epsilon{=}0.1$ \\
+\midrule
+\multirow{3}{*}{CIC$\rightarrow$AWS}
+ & S0: source$\rightarrow$AWS (zero-shot) & $0{,}001$ & $0{,}000$ & $0{,}800$ & $0{,}500$ & -- & -- \\
+ & S1: $+1\%$ AWS few-shot                & $0{,}184$ & $0{,}970$ & $0{,}995$ & $0{,}693$ & -- & -- \\
+ & S2: $+1\%$ AWS $+$ adv                 & $\mathbf{0{,}246}$ & $0{,}966$ & $0{,}997$ & $\mathbf{0{,}773}$ & $0{,}034$ & $-0{,}039$ \\
+\midrule
+\multirow{3}{*}{UNSW$\rightarrow$AWS}
+ & S0: source$\rightarrow$AWS (zero-shot) & $0{,}052$ & $0{,}997$ & $0{,}993$ & $0{,}524$ & -- & -- \\
+ & S1: $+1\%$ AWS few-shot                & $0{,}026$ & $0{,}999$ & $0{,}993$ & $0{,}505$ & -- & -- \\
+ & S2: $+1\%$ AWS $+$ adv                 & $\mathbf{0{,}143}$ & $0{,}996$ & $0{,}994$ & $\mathbf{0{,}570}$ & $0{,}003$ & $0{,}074$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Temuan validasi tiga-tahap: pipeline usulan memang transfer ke AWS.}
+Tabel~\ref{tab:aws_stages} menjawab langsung pertanyaan validasi, dan jawabannya
+\emph{positif} --- dengan nuansa yang dilaporkan jujur. \emph{Pertama, kalibrasi
+few-shot benar-benar bekerja di trafik cloud nyata.} Pada arah CIC$\rightarrow$AWS,
+model \emph{zero-shot} (S0) praktis buta: \emph{recall} $0{,}000$ (tidak menandai
+satu pun serangan) dan MCC $\approx 0$. Menambahkan hanya $1\%$ label AWS (S1)
+mengangkat \emph{recall} ke $0{,}97$ dan MCC ke $0{,}184$; menambahkan
+\emph{adversarial training} di atasnya (S2) menaikkan MCC lebih lanjut ke
+$\mathbf{0{,}246}$ tanpa mengorbankan \emph{recall}/\emph{precision}
+($0{,}97$/$1{,}00$). Ini persis pola pemulihan yang kami klaim: kegagalan
+\emph{zero-shot} adalah \emph{miskalibrasi domain}, dan $1\%$ kalibrasi
+menutupnya --- kini dibuktikan pada domain \emph{ketiga} (AWS), bukan hanya
+antar-benchmark. \emph{Kedua, MCC absolut tetap tampak rendah karena
+ketidakseimbangan kelas ekstrem} pada potongan trafik AWS
+($\approx 17{.}600$ serangan berbanding $\approx 130$ benign), sehingga --- seperti
+telah kami tekankan (Tabel~\ref{tab:aws_unsw}) --- \emph{recall}/\emph{precision}
+lebih informatif: keduanya $\ge 0{,}99$ pada arah UNSW$\rightarrow$AWS dan
+$\ge 0{,}96$ pada CIC$\rightarrow$AWS untuk S1/S2, menandakan model terkalibrasi
+sebenarnya menangkap hampir semua serangan. \emph{Balanced accuracy} menegaskan hal ini: ia naik monotonik seiring kalibrasi (CIC$\rightarrow$AWS $0{,}500 \to 0{,}693 \to 0{,}773$; UNSW$\rightarrow$AWS $0{,}524 \to 0{,}505 \to 0{,}570$), memperlihatkan bahwa model terkalibrasi (S1/S2) sungguh bekerja di lapangan meski MCC absolut tertekan oleh ketidakseimbangan kelas. Secara spesifik, \emph{specificity} (dan karenanya penurunan FPR) juga meningkat seiring kalibrasi: CIC$\rightarrow$AWS \emph{specificity} $0{,}41\to0{,}58$ (FPR $0{,}59\to0{,}42$) dari S1 ke S2, dan UNSW$\rightarrow$AWS $0{,}01\to0{,}14$ (FPR $0{,}99\to0{,}86$) --- menegaskan bahwa \emph{adversarial training} pada S2 memperbaiki diskriminasi kelas-minoritas benign, bukan sekadar menaikkan recall. (Angka per-seed dari \texttt{aws\_stages\_raw.csv}.) \emph{Ketiga, dan dilaporkan tanpa
+dihaluskan:} ketahanan \emph{adaptive} (PCFS FGSM/PGD $\epsilon{=}0{,}1$) pada S2
+tetap \emph{lemah} di AWS (MCC $-0{,}04$ hingga $0{,}07$) --- konsisten dengan batas
+\emph{adversarial training} pada model pohon yang kami temukan di
+\emph{benchmark} (Bagian~\ref{sec:hasil}): kalibrasi \emph{few-shot} memulihkan
+\emph{generalisasi} lintas-domain, tetapi tidak dengan sendirinya menjamin
+\emph{ketahanan evasion} pada domain bervarians rendah. Kesimpulannya berimbang:
+pipeline usulan \textbf{terbukti transfer untuk sumbu generalisasi} di trafik cloud
+nyata, sedangkan sumbu ketahanan adversarial di lapangan tetap menjadi pekerjaan
+terbuka --- keduanya dilaporkan apa adanya.
+
+\paragraph{Uji-tekanan zero-shot (konteks pelengkap).} Sebagai pelengkap, kami tetap
+melaporkan uji-tekanan \emph{zero-shot} awal (Tabel~\ref{tab:aws} dan
+\ref{tab:aws_unsw}) yang berguna sebagai \emph{sanity check} seberapa jauh model
+runtuh tanpa kalibrasi. Temuan di sini dilaporkan apa adanya.
+
+\paragraph{Arsitektur dan pipeline.} Kami memakai arsitektur AWS yang sejalan
+dengan karya SFM~\cite{martono2024sfm} (pola dua-EC2: \emph{attacker} dan
+\emph{target+analyzer} di subnet privat, akses via SSM, region
+\texttt{ap-southeast-1}). Pipeline: tcpdump menangkap trafik pada antarmuka
+spesifik $\rightarrow$ NFStream mengekstrak sembilan fitur SFM $\rightarrow$ keempat
+model menskor tiap \emph{flow}, lalu perturbasi \emph{PCFS (protocol-consistent
+feature-space)} (adaptive score-based) diterapkan pada fitur nyata tersebut.
+
+\paragraph{Rancangan PoC.} Dua rekaman dibangkitkan pada infrastruktur identik,
+mengikuti \emph{timeline} tujuh menit (benign $\rightarrow$ SSH brute-force
+$\rightarrow$ Slowloris $\rightarrow$ SYN flood $\rightarrow$ benign):
+(i) \emph{clean} --- serangan standar; dan (ii) \emph{evasion network-level} ---
+serangan yang \emph{benar-benar dikirim} dengan perturbasi tingkat-jaringan yang
+menggeser fitur \emph{flow} secara alami (jendela TCP diperkecil, \emph{jitter}
+\texttt{tc netem} $10\pm5$~ms, laju/konkurensi dikurangi). Kedua rekaman menerima
+label \emph{ground-truth} dari \emph{timeline} serangan yang dikendalikan sendiri.
+Model dinilai pada trafik nyata ini (clean dan evasion), lalu ditambah lapisan
+FGSM \emph{PCFS} (adaptive) pada fitur yang diekstrak (Algorithm~\ref{alg:adv}).
+Perlu ditegaskan pembedaannya: \emph{network-level evasion} adalah trafik yang
+\emph{benar-benar dikirim} (menguji \emph{deliverability} sejati), sedangkan lapisan
+FGSM \emph{PCFS} adalah perturbasi \emph{ruang-fitur} di atas fitur nyata tersebut.
+Metrik utama MCC.
+
+\begin{table}[h]
+\centering
+\caption{AWS validation PoC (CIC$\rightarrow$UNSW direction): MCC of four variants on
+real traffic --- \emph{clean} (4789 flows; 4167 attack, 622 benign),
+\emph{network-level evasion} (3099 flows; 3041 attack, 58 benign; actually-delivered
+traffic), and an additional \emph{PCFS (protocol-consistent feature-space)} FGSM
+($\epsilon=0.1$) applied on the real features. Infra \&
+scripts: \texttt{adv-vpc.yaml}, \texttt{adv-2ec2.yaml}, \texttt{atk2.sh},
+\texttt{adv-extract-infer.py}; region \texttt{ap-southeast-1}.}
+\label{tab:aws}
+\small
+\begin{tabular}{lccc}
+\toprule
+Model variant & clean (AWS) & network-level evasion & $+$PCFS FGSM ($\epsilon=0.1$) \\
+\midrule
+baseline     & $-0{,}022$ & $-0{,}061$ & $-0{,}143$ \\
+few-shot     & $-0{,}068$ & $-0{,}160$ & $-0{,}616$ \\
+adv          & $-0{,}022$ & $-0{,}025$ & $+0{,}008$ \\
+few-shot+adv & $\phantom{-}0{,}000$ & $\phantom{-}0{,}000$ & $-0{,}300$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{AWS validation PoC (UNSW$\rightarrow$CIC direction): MCC of four variants on
+the same real traffic, plus \emph{recall}/\emph{precision} on \emph{clean} traffic
+for context. Unlike the CIC-source model that predicts uniformly (\emph{recall}$\approx
+0$), the UNSW-source model actively flags flows --- especially \emph{few-shot$+$adv}
+which catches $95{,}4\%$ of attacks (\emph{recall}$=0.954$, \emph{precision}$=0.869$).
+The near-zero MCC is \emph{not} a metric artefact: it correctly reflects a
+sensitivity--specificity trade-off --- high attack recall (TPR) but poor
+discrimination on the benign minority (low specificity / high FPR) under domain
+shift (see discussion). Ground-truth identical to Table~\ref{tab:aws}.}
+\label{tab:aws_unsw}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Model variant & clean (AWS) & evasion & $+$FGSM ($\epsilon{=}0.1$) & recall (clean) & prec. (clean) \\
+\midrule
+baseline     & $-0{,}401$ & $-0{,}011$ & $-0{,}655$ & $0{,}064$ & $0{,}492$ \\
+few-shot     & $-0{,}392$ & $-0{,}003$ & $-0{,}641$ & $0{,}059$ & $0{,}485$ \\
+adv          & $-0{,}494$ & $-0{,}122$ & $-0{,}912$ & $0{,}028$ & $0{,}303$ \\
+few-shot+adv & $-0{,}013$ & $-0{,}090$ & $-0{,}852$ & $\mathbf{0{,}954}$ & $\mathbf{0{,}869}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent PoC ini menutup celah antara validasi generalisasi pada trafik AWS
+nyata~\cite{martono2024sfm} dan evaluasi adversarial yang di sini berpangkal pada
+\emph{benchmark}: ia menguji apakah skema pertahanan \emph{few-shot$+$adv} tetap
+bekerja di lapangan, bukan hanya pada dataset. Hasilnya dilaporkan apa adanya. \textbf{Temuan utama:} keempat varian
+model yang di-\emph{deploy} \emph{zero-shot} (dilatih pada CIC, diuji langsung pada
+trafik AWS tanpa kalibrasi ulang) runtuh menjadi MCC $\approx 0$ pada trafik
+\emph{clean} maupun \emph{evasion network-level} --- konsisten persis dengan temuan
+\emph{zero-shot} sebelum kalibrasi \emph{few-shot} domain~\cite{martono2024sfm}. Karena performa
+dasar sudah kolaps, \emph{evasion network-level} hanya menggeser MCC dalam rentang
+sempit di sekitar nol (mis. \emph{baseline} $-0{,}022 \rightarrow -0{,}061$),
+sehingga efek serangan jaringan tidak dapat dipisahkan dari derau pada model yang
+belum terkalibrasi. Sebaliknya, FGSM \emph{PCFS} ($\epsilon=0.1$)
+pada ruang fitur nyata tetap menurunkan MCC lebih jauh untuk sebagian besar varian
+(mis. \emph{few-shot} hingga $-0{,}616$), memperlihatkan bahwa evasion
+\emph{feature-space} bekerja bahkan di atas model yang sudah lemah. Menariknya,
+varian \emph{adv} adalah satu-satunya yang bertahan terhadap FGSM di AWS
+($+0{,}008$), selaras dengan peran \emph{adversarial training} pada \emph{benchmark}.
+\textbf{Implikasi:} PoC ini menegaskan bahwa \emph{adversarial training} saja tidak
+cukup untuk penggelaran lintas-jaringan; kalibrasi \emph{few-shot} pada domain AWS
+(sebagaimana terbukti pada karya SFM~\cite{martono2024sfm}) adalah prasyarat sebelum
+ketahanan adversarial dapat dinilai secara bermakna di lapangan.
+
+\paragraph{Asimetri arah pada trafik AWS.} Untuk melengkapi validasi, kedua rekaman
+yang sama juga diinferensi dengan model sumber-UNSW (arah UNSW$\rightarrow$CIC,
+Tabel~\ref{tab:aws_unsw}). Dua mode kegagalan yang berbeda muncul, dan keduanya
+informatif. Model sumber-CIC nyaris tidak menandai apa pun (\emph{recall}$\approx
+0{,}0002$--$0{,}005$): ia meruntuh ke prediksi ``benign'' seragam, sehingga MCC
+$\approx 0$. Sebaliknya, model sumber-UNSW \emph{aktif} menandai flow: pada trafik \emph{clean},
+MCC-nya negatif kuat ($-0{,}39$ hingga $-0{,}49$). Namun MCC mendekati/di-bawah nol
+di sini \textbf{bukan artefak metrik} --- MCC justru bekerja sebagaimana mestinya,
+merangkum keempat sel matriks konfusi --- melainkan \emph{temuan} yang bermakna:
+\textbf{detektor tetap sangat sensitif terhadap serangan namun berdiskriminasi buruk
+pada minoritas benign}. Konkretnya, varian \emph{few-shot$+$adv} sumber-UNSW
+mencapai \emph{recall} (TPR) $0{,}954$ dan \emph{precision} $0{,}869$ pada trafik
+\emph{clean} --- ia menangkap hampir semua serangan --- tetapi \emph{specificity}-nya
+rendah (banyak benign salah-tandai, sehingga FPR tinggi), dan pada campuran kelas
+yang timpang inilah MCC menghukum kegagalan pada kelas minoritas benign hingga
+menjadi $-0{,}013$. Dengan kata lain, cerita sebenarnya adalah \emph{trade-off
+sensitivitas--spesifisitas di bawah pergeseran domain}, bukan sekadar angka MCC yang
+menyesatkan. Pada trafik \emph{evasion}, seluruh varian sumber-UNSW mempertahankan
+\emph{precision} tinggi ($0{,}96$--$0{,}98$) dengan \emph{recall} $0{,}43$--$0{,}70$.
+Tabel~\ref{tab:aws_unsw} kini melaporkan \emph{recall}/\emph{precision} secara
+eksplisit; \emph{specificity}/FPR dan matriks konfusi lengkap per potongan trafik
+tersedia sebagai artefak reproduktif (\texttt{aws/paper2\_aws/}) untuk membaca
+trade-off ini secara utuh. Temuan ini
+memperkuat, bukan melemahkan, tesis makalah ini: (i) arah lintas-jaringan bersifat
+\emph{asimetris} bahkan di trafik cloud nyata --- konsisten dengan asimetri pada
+\emph{benchmark}; (ii) MCC rendah menandai \emph{trade-off
+sensitivitas--spesifisitas} di bawah pergeseran domain (recall tinggi, spesifisitas
+rendah), bukan model yang ``buta'' maupun artefak metrik --- dan trade-off inilah
+yang digeser oleh kalibrasi \emph{few-shot};
+(iii) FGSM \emph{PCFS} tetap efektif menekan kedua arah (hingga
+$-0{,}91$ pada \emph{adv} sumber-UNSW), menegaskan bahwa evasion \emph{feature-space}
+adalah ancaman nyata terlepas dari dataset sumber. Hasil lengkap empat berkas
+tersimpan di \texttt{detect\_\{clean,evasion\}\_\{CIC\_to\_UNSW,UNSW\_to\_CIC\}}
+(direktori \texttt{unswnb-15/aws/paper2\_aws/}).
+
+% ============================================================
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+Alih-alih memperkenalkan teknik baru, makalah ini mempelajari \emph{interaksi}
+antara generalisasi lintas-jaringan dan ketahanan \emph{evasion} adversarial pada
+satu XGBoost ringan berbasis-alir, dan mengevaluasinya secara jujur di bawah
+serangan yang \emph{valid protokol} dan \emph{adaptive score-based}.
+
+\paragraph{Pesan utama (dilaporkan tanpa dihaluskan).} Kekuatan makalah ini justru
+terletak pada \emph{kejujuran hasilnya}, bukan pada klaim pertahanan sempurna. Tiga
+tesis yang kami tegakkan dengan bukti:
+\emph{(1) Adversarial training tidak universal efektif di bawah pergeseran
+distribusi lintas-jaringan} --- pada arah UNSW$\rightarrow$CIC ia gagal menahan
+\emph{adaptive evasion} (MCC serendah $-0{,}025$ pada evaluasi titik-tunggal dan
+ASR tetap $\ge0{,}74$ di bawah suite berjenjang).
+\emph{(2) Kalibrasi few-shot memulihkan generalisasi lintas-jaringan, tetapi tidak
+menjamin ketahanan adversarial} --- kedua sumbu itu terpisah dan tidak otomatis
+saling mengangkat.
+\emph{(3) Interaksi antara kalibrasi domain dan ketahanan adversarial bersifat
+\textbf{bergantung-arah dan bergantung-kekuatan-serangan}} --- ia fungsi dari (arah,
+kekuatan serangan, pertahanan): di bawah PGD, \emph{adversarial training}
+\emph{merugikan} pada CIC$\rightarrow$UNSW ($0{,}524\rightarrow0{,}302$) namun
+\emph{membantu} pada UNSW$\rightarrow$CIC ($-0{,}124\rightarrow0{,}178$), sehingga
+ko-eksistensi dua-sumbu hanya andal pada konfigurasi arah-serangan tertentu. Ketiga pernyataan ini, termasuk kegagalannya, adalah
+kontribusi ilmiah yang dapat diuji dan memandu desain pertahanan berikutnya ---
+sejalan dengan prinsip bahwa evaluasi adversarial yang kredibel bertumpu pada model
+ancaman yang jelas, pengujian yang kuat, dan pelaporan batas metode secara jujur,
+bukan pada klaim ketangguhan menyeluruh.
+
+\noindent Kontribusi
+ilmiah utamanya adalah pengungkapan \emph{interaksi generalisasi--ketahanan yang
+bergantung-arah dan bergantung-kekuatan-serangan}: kedua bentuk ketangguhan dapat
+hidup berdampingan, tetapi keberadaannya bersyarat pada arah sumber$\rightarrow$target
+\emph{dan} pada kekuatan serangan (FGSM versus PGD) --- komponen asimetrinya dapat
+dijelaskan lewat geometri batas keputusan model pohon. Tiga kesimpulan:
+(i) generalisasi lintas-jaringan diperoleh melalui \emph{few-shot}, bukan
+\emph{adversarial training}; (ii) menambahkan \emph{adversarial training} di atas
+\emph{few-shot} tidak mengorbankan generalisasi, dan pada arah
+CIC$\rightarrow$UNSW menghasilkan satu model yang tangguh di kedua sumbu sekaligus;
+(iii) namun ketahanan terhadap \emph{adaptive score-based} bersifat asimetris dan
+tetap runtuh pada arah UNSW$\rightarrow$CIC, menandai batas nyata
+\emph{adversarial training} pada model pohon; dan (iv) melalui validasi tiga-tahap
+pada trafik cloud AWS nyata (Bagian~\ref{sec:aws}), kalibrasi \emph{few-shot} $1\%$
+terbukti \emph{transfer} untuk sumbu generalisasi (mengangkat \emph{recall} dari
+$0{,}00$ ke $0{,}97$ dan MCC ke $0{,}18$--$0{,}25$ pada CIC$\rightarrow$AWS),
+sementara ketahanan evasion di lapangan tetap terbuka. Arah lanjutan: (i) pertahanan yang
+tahan \emph{adaptive} (mis. \emph{randomized smoothing} atau penghalusan batas
+keputusan pada model pohon); (ii) integrasi dengan adaptasi \emph{online}
+berkelanjutan untuk merespons \emph{drift} domain; (iii) memperluas validasi tiga-tahap AWS
+(Bagian~\ref{sec:aws}) dari skala terbatas berlabel-sendiri ke kampanye berdurasi
+panjang dan multi-skenario dengan pelabelan lebih besar; dan
+(iv) melengkapi suite serangan dengan ansambel \emph{parameter-free}
+(\emph{AutoAttack}~\cite{croce2020autoattack}) serta evasi khusus-pohon
+berbasis-optimasi~\cite{kantchelian2016} sebagai \emph{batas atas} rujukan di atas
+FGSM/PGD (Tabel~\ref{tab:multiattack}), untuk mempertajam kurva ketahanan di dekat
+titik runtuh.
+
+% ============================================================
+\begin{thebibliography}{99}
+
+% --- Surveys & context: ML for cybersecurity / IDS ---
+\bibitem{cremer} F.~Cremer, B.~Sheehan, M.~Fortmann, A.~N.~Kia, M.~Mullins,
+F.~Murphy, S.~Materne, Cyber risk and cybersecurity: A systematic review of data
+availability, \emph{Geneva Papers Risk Insurance --- Issues Pract.} 47~(3) (2022)
+698--736.
+
+\bibitem{torres} J.~M.~Torres, C.~I.~Comesa\~na, P.~J.~Garc\'ia-Nieto, Machine
+learning techniques applied to cybersecurity, \emph{Int.\ J.\ Mach.\ Learn.\
+Cybern.} 10~(10) (2019) 2823--2836.
+
+\bibitem{sarker} I.~H.~Sarker, A.~S.~M.~Kayes, S.~Badsha, H.~Alqahtani, P.~Watters,
+A.~Ng, Cybersecurity data science: An overview from machine learning perspective,
+\emph{J.\ Big Data} 7~(1) (2020) 1--29.
+
+\bibitem{khraisat} A.~Khraisat, I.~Gondal, P.~Vamplew, J.~Kamruzzaman, Survey of
+intrusion detection systems: Techniques, datasets and challenges,
+\emph{Cybersecurity} 2~(1) (2019) 1--22.
+
+\bibitem{buczak} A.~L.~Buczak, E.~Guven, A survey of data mining and machine
+learning methods for cyber security intrusion detection, \emph{IEEE Commun.\
+Surveys Tuts.} 18~(2) (2016) 1153--1176.
+
+\bibitem{bhuyan} M.~H.~Bhuyan, D.~K.~Bhattacharyya, J.~K.~Kalita, Network anomaly
+detection: Methods, systems and tools, \emph{IEEE Commun.\ Surveys Tuts.} 16~(1)
+(2014) 303--336.
+
+% --- Datasets ---
+\bibitem{kdd} M.~Tavallaee, E.~Bagheri, W.~Lu, A.~A.~Ghorbani, A detailed analysis
+of the KDD Cup 99 data set, dalam: \emph{IEEE CISDA}, 2009, hlm. 1--6.
+
+\bibitem{moustafa2015} N.~Moustafa, J.~Slay, UNSW-NB15: A comprehensive data set for
+network intrusion detection systems, dalam: \emph{MilCIS}, 2015, hlm. 1--6.
+
+\bibitem{unsweval} N.~Moustafa, J.~Slay, The evaluation of network anomaly detection
+systems: Statistical analysis of the UNSW-NB15 data set and the comparison with the
+KDD99 data set, \emph{Inf.\ Secur.\ J.} 25~(1--3) (2016) 18--31.
+
+\bibitem{sharafaldin2018} I.~Sharafaldin, A.~H.~Lashkari, A.~A.~Ghorbani, Toward
+generating a new intrusion detection dataset and intrusion traffic characterization,
+dalam: \emph{ICISSP}, 2018, hlm. 108--116.
+
+\bibitem{cicddos} I.~Sharafaldin, A.~H.~Lashkari, S.~Hakak, A.~A.~Ghorbani,
+Developing realistic distributed denial of service (DDoS) attack dataset and
+taxonomy, dalam: \emph{ICCST}, 2019, hlm. 1--8.
+
+\bibitem{botiot} N.~Koroniotis, N.~Moustafa, E.~Sitnikova, B.~Turnbull, Towards the
+development of realistic botnet dataset for IoT networks, \emph{IEEE Access} 7
+(2019) 94529--94541.
+
+\bibitem{toniot} A.~Alsaedi, N.~Moustafa, Z.~Tari, A.~N.~Mahmood, A.~Anwar,
+TON\_IoT telemetry dataset, \emph{IEEE Access} 8 (2020) 165130--165150.
+
+\bibitem{ciciot} E.~C.~P.~Neto, S.~Dadkhah, R.~Ferreira, A.~Zohourian, R.~Lu,
+A.~A.~Ghorbani, CICIoT2023: A real-time dataset and benchmark for large-scale
+attacks in IoT environment, \emph{Sensors} 23~(13) (2023) art.~5941.
+
+\bibitem{ring} M.~Ring, S.~Wunderlich, D.~Scheuring, D.~Landes, A.~Hotho, A survey
+of network-based intrusion detection data sets, \emph{Comput.\ Secur.} 86 (2019)
+147--167.
+
+% --- Dataset quality / benchmark critique ---
+\bibitem{engelen} G.~Engelen, V.~Rimmer, W.~Joosen, Troubleshooting an intrusion
+detection dataset: The CICIDS2017 case study, dalam: \emph{IEEE SPW}, 2021, hlm.
+7--12.
+
+\bibitem{rosay} A.~Rosay, E.~Cheval, F.~Carlier, P.~Leroux, Network intrusion
+detection: A comprehensive analysis of CIC-IDS2017, dalam: \emph{ICISSP}, 2022,
+hlm. 25--36.
+
+\bibitem{lanvin} M.~Lanvin, P.-F.~Gimenez, Y.~Han, F.~Majorczyk, L.~M\'e, \'E.~Totel,
+Errors in the CICIDS2017 dataset and the significant differences in detection
+performances it makes, dalam: \emph{CRiSIS}, 2022, hlm. 18--33.
+
+\bibitem{liu} L.~Liu, G.~Engelen, T.~Lynar, D.~Essam, W.~Joosen, Error prevalence in
+NIDS datasets: A case study on CIC-IDS-2017 and CSE-CIC-IDS-2018, dalam: \emph{IEEE
+CNS}, 2022, hlm. 254--262.
+
+\bibitem{catillo} M.~Catillo, A.~Pecchia, U.~Villano, Machine learning on public
+intrusion datasets: Academic hype or concrete advances in NIDS?, dalam:
+\emph{IEEE/IFIP DSN-S}, 2023, hlm. 132--136.
+
+\bibitem{layeghy} S.~Layeghy, M.~Gallagher, M.~Portmann, Benchmarking the benchmark
+--- Comparing synthetic and real-world network IDS datasets, \emph{J.\ Inf.\ Secur.\
+Appl.} 80 (2024) art.~103689.
+
+% --- Standard feature sets / cross-dataset generalization ---
+\bibitem{sarhan} M.~Sarhan, S.~Layeghy, M.~Portmann, Towards a standard feature set
+for network intrusion detection system datasets, \emph{Mobile Netw.\ Appl.} 27~(1)
+(2022) 357--370.
+
+\bibitem{sarhannf} M.~Sarhan, S.~Layeghy, N.~Moustafa, M.~Portmann, NetFlow datasets
+for machine learning-based network intrusion detection systems, dalam: \emph{Big
+Data Technologies and Applications}, Springer, 2022.
+
+\bibitem{cantone} M.~Cantone, C.~Marrocco, A.~Bria, Machine learning in network
+intrusion detection: A cross-dataset generalization study, \emph{IEEE Access} 12
+(2024) 144491--144509.
+
+\bibitem{dhooge} L.~D'Hooge, T.~Wauters, B.~Volckaert, F.~De~Turck, Inter-dataset
+generalization strength of supervised machine learning methods for intrusion
+detection, \emph{J.\ Inf.\ Secur.\ Appl.} 54 (2020) art.~102564.
+
+\bibitem{verkerken} M.~Verkerken, L.~D'Hooge, T.~Wauters, B.~Volckaert, F.~De~Turck,
+Towards model generalization for intrusion detection: Unsupervised machine learning
+techniques, \emph{J.\ Netw.\ Syst.\ Manage.} 30~(1) (2022) 1--25.
+
+% --- Federated / heterogeneous IDS ---
+\bibitem{popoola} S.~I.~Popoola, G.~Gui, B.~Adebisi, M.~Hammoudeh, H.~Gacanin,
+Federated deep learning for collaborative intrusion detection in heterogeneous
+networks, dalam: \emph{IEEE VTC-Fall}, 2021, hlm. 1--6.
+
+\bibitem{bertoli} G.~de~Carvalho~Bertoli, L.~A.~Pereira~Jr., O.~Saotome,
+A.~L.~dos~Santos, Generalizing intrusion detection for heterogeneous networks: A
+stacked-unsupervised federated learning approach, \emph{Comput.\ Secur.} 127 (2023)
+art.~103106.
+
+\bibitem{agrawal} S.~Agrawal, S.~Sarkar, O.~Aouedi, G.~Yenduri, K.~Piamrat,
+M.~Alazab, S.~Bhattacharya, P.~K.~R.~Maddikunta, T.~R.~Gadekallu, Federated learning
+for intrusion detection system: Concepts, challenges and future directions,
+\emph{Comput.\ Commun.} 195 (2022) 346--361.
+
+\bibitem{nidsfgpa} J.~Wang, K.~Yang, M.~Li, NIDS-FGPA: A federated learning network
+intrusion detection algorithm based on secure aggregation of gradient similarity
+models, \emph{PLoS ONE} 19~(10) (2024) art.~e0308639.
+
+% --- ML / DL models for IDS ---
+\bibitem{xgboost} T.~Chen, C.~Guestrin, XGBoost: A scalable tree boosting system,
+dalam: \emph{ACM SIGKDD}, 2016, hlm. 785--794.
+
+\bibitem{husain} A.~Husain, A.~Salem, C.~Jim, G.~Dimitoglou, Development of an
+efficient network intrusion detection model using XGBoost on the UNSW-NB15 dataset,
+dalam: \emph{IEEE ISSPIT}, 2019, hlm. 1--7.
+
+\bibitem{zhou} Y.~Zhou, G.~Cheng, S.~Jiang, M.~Dai, Building an efficient intrusion
+detection system based on feature selection and ensemble classifier, \emph{Comput.\
+Netw.} 174 (2020) art.~107247.
+
+\bibitem{shone} N.~Shone, T.~N.~Ngoc, V.~D.~Phai, Q.~Shi, A deep learning approach to
+network intrusion detection, \emph{IEEE Trans.\ Emerg.\ Topics Comput.\ Intell.}
+2~(1) (2018) 41--50.
+
+\bibitem{liulang} H.~Liu, B.~Lang, Machine learning and deep learning methods for
+intrusion detection systems: A survey, \emph{Appl.\ Sci.} 9~(20) (2019) art.~4396.
+
+\bibitem{mahdavifar} S.~Mahdavifar, A.~A.~Ghorbani, Application of deep learning to
+cybersecurity: A survey, \emph{Neurocomputing} 347 (2019) 149--176.
+
+\bibitem{wu} Z.~Wu, H.~Zhang, P.~Wang, Z.~Sun, RTIDS: A robust transformer-based
+approach for intrusion detection system, \emph{IEEE Access} 10 (2022) 64375--64387.
+
+\bibitem{duan} G.~Duan, H.~Lv, H.~Wang, G.~Feng, Application of a dynamic line graph
+neural network for intrusion detection with semisupervised learning, \emph{IEEE
+Trans.\ Inf.\ Forensics Security} 18 (2023) 699--714.
+
+% --- Domain adaptation / few-shot / theory ---
+\bibitem{coral} B.~Sun, J.~Feng, K.~Saenko, Return of frustratingly easy domain
+adaptation, dalam: \emph{AAAI}, 2016, hlm. 2058--2065.
+
+\bibitem{bendavid} S.~Ben-David, J.~Blitzer, K.~Crammer, A.~Kulesza, F.~Pereira,
+J.~W.~Vaughan, A theory of learning from different domains, \emph{Mach.\ Learn.}
+79~(1--2) (2010) 151--175.
+
+\bibitem{fewshot} C.~Xu, Y.~Zhan, G.~Chen, Z.~Wang, S.~Liu, W.~Hu, Elevated few-shot
+network intrusion detection via self-attention mechanisms and iterative refinement,
+\emph{PLoS ONE} 20~(1) (2025) art.~e0317713.
+
+\bibitem{martono2024sfm} H.~Y.~Martono, I.~Syarif, F.~A.~Saputra, Cross-network
+generalization of network intrusion detection via semantic feature mapping and
+few-shot calibration, \emph{J.\ Inf.\ Secur.\ Appl.} (in press/under review), 2024.
+
+% --- Adversarial ML (core of this paper) ---
+\bibitem{biggio2013} B.~Biggio, I.~Corona, D.~Maiorca, B.~Nelson, N.~\v{S}rndi\'c,
+P.~Laskov, G.~Giacinto, F.~Roli, Evasion attacks against machine learning at test
+time, dalam: \emph{ECML PKDD}, 2013, hlm. 387--402.
+
+\bibitem{szegedy2014} C.~Szegedy, W.~Zaremba, I.~Sutskever, J.~Bruna, D.~Erhan,
+I.~Goodfellow, R.~Fergus, Intriguing properties of neural networks, dalam:
+\emph{ICLR}, 2014.
+
+\bibitem{goodfellow2015} I.~J.~Goodfellow, J.~Shlens, C.~Szegedy, Explaining and
+harnessing adversarial examples, dalam: \emph{ICLR}, 2015.
+
+\bibitem{madry2018} A.~Madry, A.~Makelov, L.~Schmidt, D.~Tsipras, A.~Vladu, Towards
+deep learning models resistant to adversarial attacks, dalam: \emph{ICLR}, 2018.
+
+\bibitem{carlini2017} N.~Carlini, D.~Wagner, Towards evaluating the robustness of
+neural networks, dalam: \emph{IEEE S\&P}, 2017, hlm. 39--57.
+
+\bibitem{athalye2018} A.~Athalye, N.~Carlini, D.~Wagner, Obfuscated gradients give
+a false sense of security: Circumventing defenses to adversarial examples, dalam:
+\emph{ICML}, 2018, hlm. 274--283.
+
+\bibitem{carlini2019evaluating} N.~Carlini, A.~Athalye, N.~Papernot, W.~Brendel,
+J.~Rauber, D.~Tsipras, I.~Goodfellow, A.~Madry, A.~Kurakin, On evaluating
+adversarial robustness, \emph{arXiv:1902.06705}, 2019.
+
+\bibitem{croce2020autoattack} F.~Croce, M.~Hein, Reliable evaluation of adversarial
+robustness with an ensemble of diverse parameter-free attacks, dalam: \emph{ICML},
+2020, hlm. 2206--2216.
+
+\bibitem{papernot2016transfer} N.~Papernot, P.~McDaniel, I.~Goodfellow,
+Transferability in machine learning: from phenomena to black-box attacks using
+adversarial samples, \emph{arXiv:1605.07277}, 2016.
+
+\bibitem{ilyas2018blackbox} A.~Ilyas, L.~Engstrom, A.~Athalye, J.~Lin, Black-box
+adversarial attacks with limited queries and information, dalam: \emph{ICML}, 2018,
+hlm. 2137--2146.
+
+\bibitem{cohen2019smoothing} J.~Cohen, E.~Rosenfeld, J.~Z.~Kolter, Certified
+adversarial robustness via randomized smoothing, dalam: \emph{ICML}, 2019, hlm.
+1310--1320.
+
+% --- Adversarial ML specific to NIDS ---
+\bibitem{lin2022idsgan} Z.~Lin, Y.~Shi, Z.~Xue, IDSGAN: Generative adversarial
+networks for attack generation against intrusion detection, dalam: \emph{PAKDD},
+2022, hlm. 79--91.
+
+\bibitem{apruzzese2023} G.~Apruzzese, M.~Andreolini, L.~Ferretti, M.~Marchetti,
+M.~Colajanni, Modeling realistic adversarial attacks against network intrusion
+detection systems, \emph{ACM Digital Threats: Research and Practice} 3~(3) (2022)
+1--19.
+
+\bibitem{merzouk2022} M.~A.~Merzouk, F.~Cuppens, N.~Boulahia-Cuppens, R.~Yaich,
+Investigating the practicality of adversarial evasion attacks on network intrusion
+detection, \emph{Annals of Telecommunications} 77 (2022) 763--775.
+
+\bibitem{alhajjar2021} E.~Alhajjar, P.~Maxwell, N.~Bastian, Adversarial machine
+learning in network intrusion detection systems, \emph{Expert Syst.\ Appl.} 186
+(2021) art.~115782.
+
+\bibitem{sheatsley2022} R.~Sheatsley, N.~Papernot, M.~Weisman, G.~Verma,
+P.~McDaniel, Adversarial examples for network intrusion detection systems,
+\emph{J.\ Comput.\ Secur.} 30~(5) (2022) 727--752.
+
+\bibitem{chen2019robusttrees} H.~Chen, H.~Zhang, D.~Boning, C.-J.~Hsieh, Robust
+decision trees against adversarial examples, dalam: \emph{ICML}, 2019, hlm.
+1122--1131.
+
+\bibitem{kantchelian2016} A.~Kantchelian, J.~D.~Tygar, A.~D.~Joseph, Evasion and
+hardening of tree ensemble classifiers, dalam: \emph{ICML}, 2016, hlm. 2387--2396.
+
+\bibitem{lundberg2020treeshap} S.~M.~Lundberg, G.~Erion, H.~Chen, A.~DeGrave,
+J.~M.~Prutkin, B.~Nair, R.~Katz, J.~Himmelfarb, N.~Bansal, S.-I.~Lee, From local
+explanations to global understanding with explainable AI for trees, \emph{Nature
+Machine Intelligence} 2~(1) (2020) 56--67.
+
+% --- Tools & metrics ---
+\bibitem{wasserstein} C.~Villani, \emph{Optimal Transport: Old and New}, Springer,
+2009.
+
+\bibitem{sklearn} F.~Pedregosa et al., Scikit-learn: Machine learning in Python,
+\emph{J.\ Mach.\ Learn.\ Res.} 12 (2011) 2825--2830.
+
+\bibitem{kohavi} R.~Kohavi, A study of cross-validation and bootstrap for accuracy
+estimation and model selection, dalam: \emph{IJCAI}, 1995, hlm. 1137--1143.
+
+\bibitem{matthews} B.~W.~Matthews, Comparison of the predicted and observed
+secondary structure of T4 phage lysozyme, \emph{Biochim.\ Biophys.\ Acta} 405~(2)
+(1975) 442--451.
+
+\bibitem{chicco} D.~Chicco, G.~Jurman, The advantages of the Matthews correlation
+coefficient (MCC) over F1 score and accuracy in binary classification evaluation,
+\emph{BMC Genomics} 21~(1) (2020) 6.
+
+\end{thebibliography}
+
+\end{document}

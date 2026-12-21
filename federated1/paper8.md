@@ -1,5 +1,9 @@
 # Worst-Client-Aware and Personalized Federated Learning for Heterogeneous Network Intrusion Detection
 
+**Judul bahasa Indonesia**
+
+Pembelajaran Federatif Terpersonalisasi yang Memperhatikan Kinerja Klien Terlemah untuk Deteksi Intrusi pada Jaringan Heterogen
+
 **Penulis:** Hero Yudo Martono, Iwan Syarif, Ferry Astika Saputra (Politeknik Elektronika Negeri Surabaya).
 
 ---

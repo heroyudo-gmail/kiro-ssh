@@ -1,5 +1,9 @@
 # Paper 7 — Supplementary Material (Appendix A & B)
 
+**Judul bahasa Indonesia**
+
+Paper 7 — Materi Pendukung (Lampiran A dan B)
+
 > Dipisahkan dari paper7.md agar naskah utama mengikuti struktur artikel jurnal.
 
 ## Appendix A. Two-Client Experiments (Supporting)

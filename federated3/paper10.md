@@ -1,6 +1,8 @@
 # Keandalan Prediksi dan Konsistensi Penjelasan Model Deteksi Intrusi dalam Pembelajaran Federatif Berkelanjutan
 
-*Trust and Explanation Consistency in Federated Continual Network Intrusion Detection under Distribution Shift*
+**Judul bahasa Inggris**
+
+Trust and Explanation Consistency in Federated Continual Network Intrusion Detection under Distribution Shift
 
 Politeknik Elektronika Negeri Surabaya (PENS), Surabaya, Indonesia
 

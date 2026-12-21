@@ -122,7 +122,7 @@ Setelah menjelaskan rancangan eksperimen, saya akan meninjau penelitian terdahul
 
 *Jika ditanya tentang Paper 8, WCA-FedAvg menentukan bobot agregasi berdasarkan MCC validasi dan ukuran data lokal. Pada metode personalisasi seperti FedPer-Cal, sebagian parameter tetap spesifik untuk tiap klien.*
 
-*Jika ditanya tentang jumlah mesin, jelaskan bahwa konfigurasi bergantung pada eksperimen. Paper 3 menggunakan dua instans EC2 karena fungsi target dan analisis digabung pada satu mesin.*
+*Jika ditanya tentang jumlah mesin, jelaskan bahwa konfigurasi bergantung pada eksperimen. Naskah IJ-AI untuk Paper 3 menjelaskan tiga instans EC2 dengan peran terpisah sebagai pengirim trafik uji, target, dan penganalisis.*
 
 ---
 
@@ -154,7 +154,7 @@ Nomor [16]–[30] merujuk pada publikasi di Lampiran B.
 
 | Research Theme | Research Gap | Proposed Approach |
 |---|---|---|
-| **T1. Intelligent Threat Detection**<br>*(RQ1)* | Evaluasi detektor umumnya mengasumsikan distribusi stasioner pada satu jaringan; belum memisahkan degradasi akibat ketidakselarasan fitur lintas-jaringan, kerentanan perturbasi adversarial terarah, serta pergeseran ambang keputusan saat trafik berubah sepanjang waktu. [1]–[5] | • **Paper 2:** Semantic Feature Mapping and Few-Shot Calibration for Cross-Network Intrusion Detection<br>• **Paper 3:** Adversarial Robustness of Cross-Network Intrusion Detection using Semantic Feature Mapping<br>• **Paper 4:** Beyond Drift Detection: Diagnosing Threshold Calibration and Model Adaptation Failures in Network Intrusion Detection under Limited Label Budgets |
+| **T1. Intelligent Threat Detection**<br>*(RQ1)* | Evaluasi detektor umumnya mengasumsikan distribusi stasioner pada satu jaringan; belum memisahkan degradasi akibat ketidakselarasan fitur lintas-jaringan, kerentanan perturbasi adversarial terarah, serta kegagalan adaptasi ketika jumlah label untuk memverifikasi pembaruan terbatas. [1]–[5] | • **Paper 2:** [Semantic Feature Mapping for Cross-Network Intrusion Detection: Validation on a Controlled Cloud Testbed](../unswnb-15/paper2.md)<br>• **Paper 3:** [Strengthening network intrusion detection resilience through feature reduction and adversarial training against evasion attacks](../unswnb-15/paper3.md)<br>• **Paper 4:** Diagnosing Model Adaptation Failures and Assessing Verification Feasibility in Network Intrusion Detection under Limited Label Budgets |
 | **T2. Explainable and Trustworthy AI**<br>*(RQ1)* | Penjelasan fitur pasca-pelatihan belum menguji stabilitas atribusi lintas kondisi jaringan, belum mendeteksi kegagalan prediksi berkeyakinan tinggi (*high-confidence failures*) pada cakupan selektif yang setara, serta belum mengukur konsistensi penjelasan pada model federatif berkelanjutan. [6]–[10] | • **Paper 5:** Condition-Aware Explainable AI for Cross-Dataset Network Intrusion Detection: Failure Diagnosis and Label-Efficient Adaptation<br>• **Paper 6:** Beyond Confidence Calibration: Evaluating High-Confidence Failures and Selective Prediction in Cross-Network Intrusion Detection<br>• **Paper 10:** Trust and Explanation Consistency in Federated Continual Network Intrusion Detection under Distribution Shift |
 | **T3. Collaborative and Adaptive Learning**<br>*(RQ2)* | Agregasi federatif standar berfokus pada kenaikan rata-rata global tanpa menjamin generalisasi lintas-dataset maupun perlindungan bagi klien *non-IID* terlemah (*worst-off client*), serta belum mengisolasi kompromi antara personalisasi dan retensi pengetahuan saat muncul serangan baru. [11]–[15] | • **Paper 7:** Cross-Dataset Federated Learning for Network Intrusion Detection: Evaluating Global and Local Models across Heterogeneous Clients<br>• **Paper 8:** Worst-Client-Aware and Personalized Federated Learning for Heterogeneous Network Intrusion Detection<br>• **Paper 9:** Federated Continual Learning for Network Intrusion Detection: Disentangling the Effects of Replay, Calibration, and Personalization |
 
@@ -183,7 +183,7 @@ Misalnya, ketika jadwal pencadangan berubah, pola trafik juga berubah. Detektor 
 <!-- Halaman 08 disembunyikan sementara. Pemetaan paper sudah ada di 07A dan 07B.
 ## 08. Mapping the 14 Papers to Research Themes
 
-![Paper 1 — T6, Cloud Backup with Multiple Compression Algorithms for Ransomware Mitigation. Paper 2 — T1, Semantic Feature Mapping and Few-Shot Calibration for Cross-Network Intrusion Detection. Paper 3 — T1, Adversarial Robustness of Cross-Network Intrusion Detection. Paper 4 — T1, Distribution Drift, Threshold Calibration, and Model Adaptation. Paper 5 — T2, Condition-Aware Explainable AI for Cross-Dataset Network Intrusion Detection. Paper 6 — T2, Confidence Calibration and Selective Prediction in Cross-Network Intrusion Detection. Paper 7 — T3, Cross-Dataset Federated Learning for Network Intrusion Detection. Paper 8 — T3, Worst-Client-Aware and Personalized Federated Learning. Paper 9 — T3, Federated Continual Learning for Network Intrusion Detection. Paper 10 — T2, Trust and Explanation Consistency in Federated Continual Intrusion Detection. Paper 11 — T4, Cost-Aware Incident Prioritization under Limited Review Capacity. Paper 12 — T4, Selective LLM Consultation under Asymmetric Error Costs. Paper 13 — T5, Limits of Autonomous Network Intrusion Response under Operational Risk. Paper 14 — T6, Collaboration Safety Boundaries in Federated Autonomous Cyber Defense](gambar/07_papers_by_theme.png)
+![Paper 1 — T6, Design of a cloud backup system based on multi-compression algorithms for ransomware attack mitigation. Paper 2 — T1, Semantic Feature Mapping for Cross-Network Intrusion Detection: Validation on a Controlled Cloud Testbed. Paper 3 — T1, Strengthening network intrusion detection resilience through feature reduction and adversarial training against evasion attacks. Paper 4 — T1, Diagnosing Model Adaptation Failures and Assessing Verification Feasibility in Network Intrusion Detection under Limited Label Budgets. Paper 5 — T2, Condition-Aware Explainable AI for Cross-Dataset Network Intrusion Detection. Paper 6 — T2, Confidence Calibration and Selective Prediction in Cross-Network Intrusion Detection. Paper 7 — T3, Cross-Dataset Federated Learning for Network Intrusion Detection. Paper 8 — T3, Worst-Client-Aware and Personalized Federated Learning. Paper 9 — T3, Federated Continual Learning for Network Intrusion Detection. Paper 10 — T2, Trust and Explanation Consistency in Federated Continual Intrusion Detection. Paper 11 — T4, Cost-Aware Incident Prioritization under Limited Review Capacity. Paper 12 — T4, Selective LLM Consultation under Asymmetric Error Costs. Paper 13 — T5, Limits of Autonomous Network Intrusion Response under Operational Risk. Paper 14 — T6, Collaboration Safety Boundaries in Federated Autonomous Cyber Defense](gambar/07_papers_by_theme.png)
 
 ### Catatan penyaji halaman 08
 
@@ -230,9 +230,9 @@ Selanjutnya, saya akan menjelaskan kontribusi ilmiah yang menghubungkan seluruh 
 
 | RQ | Proposed Novelty | Kontribusi ilmiah |
 |---|---|---|
-| **RQ1**<br>Bagaimana menjaga keandalan deteksi lintas jaringan saat trafik dan pola serangan berubah? | **Paper 2**<br>Semantic Feature Mapping and Few-Shot Calibration | Mengusulkan metode pemetaan fitur semantik dan kalibrasi dengan sedikit data berlabel untuk deteksi intrusi lintas jaringan. |
-|  | **Paper 3**<br>Adversarial Robustness across Networks | Menyajikan bukti empiris tentang hubungan antara generalisasi lintas jaringan dan ketahanan detektor terhadap pengelakan adversarial. |
-|  | **Paper 4**<br>Drift and Threshold Calibration Failures | Mengusulkan prosedur diagnosis untuk membedakan kegagalan ambang keputusan, pembalikan arah skor, dan penurunan kemampuan pemeringkatan. |
+| **RQ1**<br>Bagaimana menjaga keandalan deteksi lintas jaringan saat trafik dan pola serangan berubah? | **Paper 2**<br>Cross-Network Semantic Feature Mapping | Menyelaraskan fitur lintas jaringan dan memvalidasi detektor pada lingkungan uji AWS yang terkendali. |
+|  | **Paper 3**<br>Feature Reduction and Adversarial Training | Menguji ketahanan detektor XGBoost terhadap serangan pengelakan setelah reduksi dari 68 menjadi 10 fitur dan pelatihan adversarial. |
+|  | **Paper 4**<br>Diagnosing Model Adaptation Failures and Assessing Verification Feasibility in Network Intrusion Detection under Limited Label Budgets | Membedakan masalah pemeringkatan, orientasi skor, dan ambang keputusan dari kekurangan bukti verifikasi. Menghitung jumlah minimum label tambahan untuk menilai apakah sisa anggaran memungkinkan verifikasi pembaruan. |
 |  | **Paper 5**<br>Condition-Aware Explainable AI | Mengusulkan metode diagnosis berbasis perubahan atribusi TreeSHAP untuk menelusuri penyebab kegagalan deteksi lintas dataset. |
 |  | **Paper 6**<br>High-Confidence Failures and Selective Prediction | Menyajikan perbandingan tiga cara memilih kasus untuk ditinjau saat detektor sangat yakin bahwa trafik serangan adalah normal dan kuota tinjauan hanya 10%. |
 
@@ -244,7 +244,7 @@ Perkiraan durasi 30 detik.
 
 *Gunakan contoh lonjakan trafik pencadangan. Tunjuk Paper 4 dan Paper 6.*
 
-Saat trafik pencadangan melonjak, detektor bisa salah membedakan aktivitas normal dari serangan. Paper 4 membantu menilai apakah penyesuaian ambang saja cukup atau kemampuan model mengurutkan risiko juga menurun. Paper 6 membahas kesalahan yang sulit terlihat ketika model sangat yakin. Jika analis hanya sanggup memeriksa 10% kasus, kasus mana yang perlu didahulukan?
+Saat trafik pencadangan melonjak, detektor bisa salah membedakan aktivitas normal dari serangan. Paper 4 membantu menilai apakah ambang keputusan perlu disesuaikan atau kemampuan model mengurutkan risiko menurun. Sebelum meminta label tambahan, sistem memeriksa apakah sisa anggaran masih memungkinkan pengujian pembaruan. Paper 6 membahas kesalahan yang sulit terlihat ketika model sangat yakin. Jika analis hanya sanggup memeriksa 10% kasus, kasus mana yang perlu didahulukan?
 
 ---
 
@@ -299,8 +299,8 @@ Kembali ke contoh pencadangan, Paper 1 memeriksa apakah berkas dapat dipulihkan 
 |---:|---|---|---|
 |  | A Feature-Reduced SSH Brute-Force Detection Method Using XGBoost on AWS Infrastructure | IES, 2026 | **Published** |
 | 1 | Design of a cloud backup system based on multi-compression algorithms for ransomware attack mitigation | Institute of Advanced Engineering and Science (IAES)<br>**IJECE**<br>February 2027 | **Published** |
-| 2 | Semantic Feature Mapping and Few-Shot Calibration for Cross-Network Intrusion Detection | Institute of Advanced Engineering and Science (IAES)<br>**IJ-AI** | **Submitted** |
-| 3 | Adversarial Robustness of Cross-Network Intrusion Detection using Semantic Feature Mapping | Institut Teknologi Bandung (ITB)<br>**JICTRA** | **Submitted** |
+| 2 | [Semantic Feature Mapping for Cross-Network Intrusion Detection: Validation on a Controlled Cloud Testbed](../unswnb-15/paper2.md) | Institut Teknologi Bandung (ITB)<br>**JICTRA** | **Submitted** |
+| 3 | [Strengthening network intrusion detection resilience through feature reduction and adversarial training against evasion attacks](../unswnb-15/paper3.md) | Institute of Advanced Engineering and Science (IAES)<br>**IJ-AI** | **Submitted** |
 
 ### Catatan penyaji halaman 11
 
@@ -308,11 +308,13 @@ Kembali ke contoh pencadangan, Paper 1 memeriksa apakah berkas dapat dipulihkan 
 
 Perkiraan durasi 25 detik.
 
-Dari 14 paper yang saya rencanakan, tiga sudah saya ajukan ke jurnal. Paper 1 membahas pemulihan data setelah serangan ransomware dan sudah terbit di IJECE. Paper 2 membahas kemampuan detektor mengenali ancaman lintas jaringan, sedangkan Paper 3 menguji ketahanannya terhadap perubahan masukan adversarial. Keduanya sudah saya ajukan, masing-masing ke IJ-AI dan JICTRA.
+Dari 14 paper yang saya rencanakan, tiga sudah saya ajukan ke jurnal. Paper 1 membahas pemulihan data setelah serangan ransomware dan sudah terbit di IJECE. Paper 2 membahas pemetaan fitur lintas jaringan dan validasinya di AWS. Paper 3 menguji apakah reduksi fitur dan pelatihan adversarial dapat memperkuat ketahanan detektor terhadap serangan pengelakan. Keduanya sudah saya ajukan, masing-masing ke JICTRA dan IJ-AI.
+
+*Judul lengkap Paper 1 sampai 14 tercantum di bagian 07A dan 07B. Untuk target jurnal dan kuartil tiap paper, gunakan [daftar judul dan target publikasi di roadmap](roadmap_disertasi.md#daftar-judul-paper-disertasi). Nama singkat pada diagram dan tabel kontribusi merangkum fokus penelitian.*
 
 *Gunakan empat status untuk memperbarui tabel ini, yaitu Submitted, Revised, Accepted, dan Published. Tambahkan Paper 4 sampai 14 setelah masing-masing diajukan.*
 
-*Status Paper 1 mengikuti informasi terbaru penulis. Roadmap masih mencantumkan jadwal terbit Februari 2027. Sebelum sidang, cocokkan status dengan halaman artikel atau DOI. Jika baru ada surat penerimaan dan artikel belum terbit daring, gunakan Accepted.*
+*Status Paper 1 mengikuti informasi terbaru penulis. Edisi yang tercatat adalah Februari 2027. Sebelum sidang, cocokkan status dengan halaman artikel atau DOI. Jika baru ada surat penerimaan dan artikel belum terbit daring, gunakan Accepted.*
 
 *Laman jurnal untuk rujukan penyaji tersedia di [IJECE](https://ijece.iaescore.com/index.php/IJECE), [IJ-AI](https://ijai.iaescore.com/index.php/IJAI), dan [JICTRA](https://journals.itb.ac.id/index.php/jictra).*
 

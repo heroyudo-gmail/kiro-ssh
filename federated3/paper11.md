@@ -1,6 +1,8 @@
 # Penentuan Prioritas Insiden Jaringan Berdasarkan Korelasi Peringatan, Keandalan Sumber, dan Biaya Pemeriksaan
 
-*Cost-Aware Network Incident Prioritization under Limited Review Capacity: Alert Correlation and Dynamic Source Reliability*
+**Judul bahasa Inggris**
+
+Cost-Aware Network Incident Prioritization under Limited Review Capacity: Alert Correlation and Dynamic Source Reliability
 
 > **Status naskah** — Revisi material E20–E25. Bukti mencakup pemutaran ulang aliran, simulasi terkontrol, dan evaluasi temporal pada peringatan multisensor publik. Kepentingan aset diuji dalam simulasi.
 

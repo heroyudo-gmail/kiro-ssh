@@ -13,7 +13,7 @@
 > file ini + `aws/adv-runbook.md`. **Paper 1** (SFM + few-shot) di `documentation.md` +
 > `aws/runbook.md`. Sumber kebenaran detail tetap notebook (`notebooks/`) + `git log`.
 >
-> **Identitas:** file utama `unswnb-15/paper3.tex`; judul *Adversarial
+> **Identitas:** file utama `unswnb-15/paper3a.tex`; judul *Adversarial
 > Robustness of Cross-Network Intrusion Detection via Semantic Mapping and Few-Shot
 > XGBoost*; penulis Hero Yudo Martono, Iwan Syarif, Ferry Astika Saputra; isi Indonesia
 > (istilah/judul/caption/highlights Inggris); bibliografi `thebibliography` manual;
@@ -315,7 +315,7 @@ Belum pernah muncul dari reviewer: #2, #4, #15, #16.
 
 Reviewer menilai *core scientific story* sudah ada; rekomendasi **Major Revision**
 (bukan reject). Lima poin merah (wajib) + dua poin saran-data — SEMUA sudah
-dikerjakan di **kedua** naskah (ID `paper3.tex` + EN `paper2-english.tex`),
+dikerjakan di **kedua** naskah (ID `paper3a.tex` + EN `paper2-english.tex`),
 tanpa mengubah satu angka hasil pun.
 
 | Poin | Isi | Status |
@@ -330,7 +330,7 @@ tanpa mengubah satu angka hasil pun.
 | P6 (saran) | Tree-specific strong attack (MILP/AutoAttack) | ⏸️ **DITUNDA** (berat, butuh SageMaker + implementasi serangan baru; posisi sudah defensible stlh R1/R2 — hanya dikerjakan bila reviewer memaksa) |
 
 > **Catatan sinkronisasi EN↔ID.** Sejak putaran 2, **kedua naskah setara penuh**:
-> `paper3.tex` (ID, desimal koma) dan `paper2-english.tex` (EN, desimal
+> `paper3a.tex` (ID, desimal koma) dan `paper2-english.tex` (EN, desimal
 > titik, elsarticle authoryear, highlights di `highlights-p2.tex`). Setiap revisi
 > diterapkan ke keduanya. Angka identik; hanya format desimal & bahasa yang beda.
 

@@ -14,6 +14,10 @@ Komputasi: seluruh notebook dieksekusi di AWS SageMaker (lihat notebook_xai/ & a
 
 # Explainable AI untuk Network Intrusion Detection System: Diagnosis dan Pemulihan Kegagalan Generalisasi Lintas-Dataset pada Pipeline Bebas-Kebocoran
 
+**Judul bahasa Inggris**
+
+Explainable AI for Network Intrusion Detection Systems: Diagnosing and Recovering from Cross-Dataset Generalization Failures in a Leakage-Free Pipeline
+
 > Catatan draft: judul dapat diringkas. Alternatif:
 > "Mengurai Kegagalan Generalisasi NIDS Lintas-Dataset: Pipeline Bebas-Kebocoran,
 > Kalibrasi Ambang, dan Interpretasi SHAP yang Sadar-Kondisi".

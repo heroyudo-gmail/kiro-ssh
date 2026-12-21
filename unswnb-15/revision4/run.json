@@ -1,0 +1,20 @@
+{
+  "python": "3.14.0",
+  "numpy": "2.5.1",
+  "sklearn": "1.9.0",
+  "xgboost": "3.3.0",
+  "pandas": "3.0.3",
+  "seeds": [
+    13,
+    42,
+    101,
+    202,
+    303
+  ],
+  "seconds": 17.114094499964267,
+  "hashes": {
+    "p4_revision.py": "b5d85d0f77f169790434cdb48ad38da020745030e05bf70bbe069703f97e6aa4",
+    "p4_prepare.py": "4af5805baffbff89d1696aabdd28cd9a9c457cf5fae0ab1b1b713476531e760b",
+    "inputs.csv": "000a1aa1d3d77d66c99c338f670bb061783328c7d0dd531e2aac85500fe10d43"
+  }
+}

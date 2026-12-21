@@ -1,6 +1,8 @@
 # Quantifying Collaboration Safety Boundaries in Federated Autonomous Cyber Defense under Heterogeneous Operational Risks
 
-**Mengukur Batas Keamanan Kolaborasi dalam Pertahanan Siber Otonom Federatif dengan Risiko Operasional yang Heterogen**
+**Judul bahasa Indonesia**
+
+Mengukur Batas Keamanan Kolaborasi dalam Pertahanan Siber Otonom Federatif dengan Risiko Operasional yang Heterogen
 
 ## Abstract
 

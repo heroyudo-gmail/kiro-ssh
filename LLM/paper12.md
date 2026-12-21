@@ -1,6 +1,8 @@
 # Mengukur Dampak Konsultasi LLM Selektif terhadap Deteksi Intrusi Jaringan dengan Biaya Kesalahan Asimetris
 
-*Quantifying the Impact of Selective LLM Consultation on Network Intrusion Detection under Asymmetric Error Costs*
+**Judul bahasa Inggris**
+
+Quantifying the Impact of Selective LLM Consultation on Network Intrusion Detection under Asymmetric Error Costs
 
 ## Abstrak
 

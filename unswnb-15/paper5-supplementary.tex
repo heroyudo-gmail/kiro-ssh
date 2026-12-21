@@ -1,0 +1,1362 @@
+% Paper 5 | versi Indonesia | sumber isi: paper5-supplementary.md
+% Semua gambar dan data plot berada di berkas ini. Gunakan pdfLaTeX.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[indonesian]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,array,graphicx,placeins}
+\usepackage{tikz,pgfplots}
+\usetikzlibrary{arrows.meta,babel}
+\usepgfplotslibrary{colormaps}
+\pgfplotsset{compat=1.18}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\setlength{\emergencystretch}{2em}
+\definecolor{ink}{HTML}{162F47}
+\definecolor{navy}{HTML}{315B93}
+\definecolor{sea}{HTML}{006C64}
+\definecolor{rust}{HTML}{AD4617}
+\tikzset{
+ chart/.style={font=\sffamily\small,text=ink},
+ panel/.style={draw=navy,fill=navy!6,text width=6.95cm,minimum height=1.3cm,
+   align=center,inner sep=5pt,rounded corners=3pt,line width=.8pt},
+ dark/.style={panel,fill=ink,draw=ink,text=white},
+ positive/.style={panel,fill=sea!8,draw=sea},
+ links/.style={draw=ink,line width=.8pt,-{Stealth[length=2mm]}}}
+\pgfplotsset{plots/.style={scale only axis,axis line style={ink!65},grid=major,
+ grid style={ink!14},tick align=outside,tick label style={font=\sffamily\scriptsize},
+ label style={font=\sffamily\footnotesize},title style={font=\sffamily\small\bfseries},
+ scaled ticks=false,xticklabel style={/pgf/number format/1000 sep={}}}}
+\newsavebox{\paperTable}
+\newcommand{\fitTable}{\ifdim\wd\paperTable>\linewidth
+  \resizebox{\linewidth}{!}{\usebox{\paperTable}}\else\usebox{\paperTable}\fi}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\title{\textbf{Analisis Kesalahan Berbasis SHAP dan Adaptasi Hemat Label untuk Deteksi Intrusi Jaringan Lintas Dataset}\\[.45em]{\large\itshape SHAP-Based Error Analysis and Label-Efficient Adaptation for Cross-Dataset Network Intrusion Detection}}
+% Lengkapi nama penulis dan alamat korespondensi sebelum pengiriman.
+\author{\normalsize Politeknik Elektronika Negeri Surabaya (PENS), Surabaya, Indonesia}
+\date{}
+\begin{document}
+\renewcommand{\abstractname}{Abstrak}
+\renewcommand{\refname}{Daftar Pustaka}
+\renewcommand{\tablename}{Tabel}
+\renewcommand{\figurename}{Figure}
+\maketitle
+
+\noindent\textbf{Materi pendamping.} Versi lengkap dengan penomoran gambar dan tabel tersendiri. Gunakan naskah utama untuk merujuk hasil ringkas.
+
+
+\begin{abstract}
+
+Detektor intrusi jaringan dapat mengurutkan serangan di atas trafik normal tetapi tetap melewatkan hampir semua serangan pada ambang keputusan yang digunakan. Penelitian ini mengusulkan kerangka diagnosis berbasis SHAP yang menghubungkan kualitas pemeringkatan, pergeseran fitur, dan perubahan keputusan pada aliran yang sama setelah adaptasi. Kami mengevaluasi XGBoost dan Random Forest dalam dua arah transfer antara CIC-IDS2017 dan CSE-CIC-IDS2018 dengan hari pelatihan dan pengujian terpisah serta lima benih acak. Dua berkas CIC-DDoS2019 digunakan untuk pengujian eksternal tanpa adaptasi. Pada transfer dari 2017 ke 2018, XGBoost mencapai ROC-AUC 0,964 tetapi hanya mendeteksi 1,3\% serangan pada ambang 0,5. Penyesuaian ambang dengan 500 label target meningkatkan sensitivitas menjadi 82,5\% sekaligus memicu alarm palsu pada 79,5\% trafik normal. Pelatihan hanya dengan 500 label target menghasilkan ROC-AUC 0,060 pada 16 Februari, ketika satu keluarga serangan mendominasi panel uji. Pada arah sebaliknya, koefisien korelasi Matthews mencapai 0,623 untuk pelatihan hanya dengan data target dan 0,249 untuk gabungan tanpa pembobotan. Pemberian bobot total 75\% pada domain target menghasilkan 0,676. Perbandingan atribusi dengan latar yang sama memperlihatkan bahwa perubahan kontribusi fitur dapat berbeda besarnya menurut acuan penjelasan. Pelacakan aliran menunjukkan bahwa adaptasi dapat memulihkan sebagian deteksi sekaligus menghilangkan deteksi lain. Pemilihan fitur berdasarkan SHAP dan jarak Wasserstein tidak konsisten mengungguli pemilihan acak. Pengujian pada tiga hari tambahan memperlihatkan bahwa manfaat adaptasi bergantung pada hari evaluasi. Kerangka ini membantu menjelaskan kesalahan secara retrospektif dan membatasi kesimpulan tentang strategi yang dapat digunakan sebelum label uji tersedia.
+
+\end{abstract}
+\noindent \textbf{Kata kunci} --- deteksi intrusi, generalisasi lintas dataset, TreeSHAP, pergeseran distribusi, adaptasi dengan label terbatas.
+
+\FloatBarrier
+\section{Introduction}\label{sec:1}
+
+Sistem deteksi intrusi jaringan (NIDS) berbasis pembelajaran mesin mempelajari pola trafik dari dataset seperti CIC-IDS2017 \cite{r1} dan \href{https://www.unb.ca/cic/datasets/ids-2018.html}{CSE-CIC-IDS2018}. Survei Buczak dan Guven \cite{r2} memetakan penggunaan pembelajaran mesin dalam deteksi intrusi. Penelitian selanjutnya mengeksplorasi pembelajaran mendalam \cite{r3} dan arsitektur Transformer \cite{r4} untuk mengenali pola serangan. Namun, kinerja yang tinggi pada satu dataset belum menjamin keandalan model ketika diterapkan pada jaringan lain \cite{r5}, \cite{r6}. Perbedaan infrastruktur dan protokol dapat mengubah distribusi fitur yang digunakan model untuk mengenali serangan \cite{r7}. Kajian transfer pembelajaran pada jaringan kendali industri \cite{r8} juga menyoroti persoalan adaptasi model di lingkungan baru. Ketika label di jaringan tujuan terbatas, pengelola perlu menentukan apakah contoh yang tersedia sebaiknya digunakan untuk menyesuaikan ambang keputusan atau melatih ulang model.
+
+Pilihan tindakan bergantung pada jenis kesalahan yang muncul. Sebagai contoh, dua detektor dapat melewatkan banyak serangan pada ambang yang sama. Detektor pertama masih memberi skor lebih tinggi pada serangan daripada trafik normal, tetapi sebagian besar skor berada di bawah ambang. Pada detektor kedua, skor serangan dan trafik normal sulit dibedakan. Menurunkan ambang pada kedua detektor dapat menghasilkan jumlah alarm palsu yang berbeda meskipun keduanya mendeteksi lebih banyak serangan.
+
+Penelitian ini menelusuri perbedaan tersebut dengan menghubungkan perubahan distribusi fitur, kontribusi fitur terhadap skor model, dan keputusan pada setiap aliran. Kami kemudian menguji apakah informasi yang diperoleh dari analisis kesalahan dapat membantu pemilihan fitur dan bagaimana penggunaan label yang terbatas memengaruhi hasil adaptasi.
+
+\FloatBarrier
+\subsection{Pertanyaan penelitian}\label{sec:1.1}
+
+Ketika detektor diterapkan pada jaringan yang berbeda, model mungkin masih memberi skor risiko yang lebih tinggi pada serangan daripada pada trafik normal, tetapi skor tersebut belum tentu melampaui ambang keputusan. Karena itu, kami meneliti seberapa besar perubahan kemampuan model dalam mengurutkan risiko dan mengklasifikasikan setiap aliran sebagai trafik normal atau serangan setelah berpindah domain (RQ1). Untuk memahami pola kesalahan di jaringan tujuan, kami kemudian menelaah bagaimana distribusi fitur bergeser dan bagaimana kontribusi setiap fitur terhadap keputusan model berubah menurut nilai SHAP (RQ2).
+
+Temuan dari analisis tersebut memunculkan pertanyaan tentang cara memperbaiki deteksi. Kami menguji apakah pemilihan fitur berdasarkan nilai SHAP, baik secara tersendiri maupun bersama ukuran pergeseran distribusi, dapat meningkatkan koefisien korelasi Matthews (MCC) lintas domain (RQ3). Ketika jumlah label yang tersedia terbatas, kami juga menyelidiki dalam kondisi apa penyesuaian ambang atau pelatihan ulang membantu detektor dengan anggaran label yang sama. Pada serangan yang semula terlewat lalu kembali terdeteksi setelah adaptasi, kami menelusuri bagaimana kontribusi fitur terhadap keputusan model berubah (RQ4).
+
+\FloatBarrier
+\subsection{Kontribusi}\label{sec:1.2}
+
+Untuk menilai kemampuan detektor saat berpindah jaringan, kami memisahkan hari perekaman untuk pelatihan, adaptasi, dan pengujian sesuai dengan peran setiap dataset sebagai sumber atau tujuan. Kami memeriksa apakah ada vektor fitur yang sama pada kedua dataset dalam setiap arah transfer, lalu menguji model tanpa pembaruan pada sebagian data tahun 2019. Dalam evaluasi ini, kami menggunakan AUC untuk menilai kemampuan model mengurutkan risiko, sedangkan sensitivitas dan tingkat alarm palsu menunjukkan dampak ambang keputusan terhadap hasil deteksi.
+
+Kami mengusulkan kerangka diagnosis berdasarkan jenis kesalahan (EC-SHAP). Kami menghubungkan pergeseran distribusi fitur dengan atribusi SHAP untuk setiap kelas dan jenis kesalahan. Dengan mencocokkan ID aliran, kami dapat menelusuri perubahan keputusan pada aliran yang sama sebelum dan sesudah adaptasi. Untuk menguji apakah diagnosis SHAP dapat memandu pemilihan fitur, kami membandingkan beberapa himpunan dengan jumlah fitur yang sama dan menguji dampak penghapusan lima fitur teratas. Kami juga membandingkan empat cara menggunakan label dari jaringan tujuan dengan memperhitungkan kebutuhan label untuk penyesuaian ambang dan pelatihan dalam satu anggaran yang sama.
+
+\FloatBarrier
+\section{Related Work}\label{sec:2}
+
+\FloatBarrier
+\subsection{Generalisasi lintas dataset dan kualitas data}\label{sec:2.1}
+
+Studi lintas dataset \cite{r5}, \cite{r6} dan kajian generalisasi oleh Layeghy dan Portmann \cite{r7} menunjukkan pentingnya menguji detektor di luar jaringan tempat model dilatih. Penafsiran hasil pengujian tersebut bergantung pada kualitas data. Pada CIC-IDS2017, Engelen dkk. \cite{r9} dan Rosay dkk. \cite{r10} menelaah masalah pembentukan data, sedangkan Lanvin dkk. \cite{r11} menunjukkan bahwa kesalahan perekaman dan pelabelan dapat mengubah hasil evaluasi. Liu dkk. \cite{r12} memperluas pemeriksaan ini ke CSE-CIC-IDS2018. Temuan tersebut membatasi sejauh mana penurunan kinerja dapat dikaitkan dengan perubahan trafik saja.
+
+Catillo dkk. \cite{r13} mempertanyakan sejauh mana keberhasilan pada dataset publik mencerminkan kemajuan deteksi intrusi. Perbandingan trafik sintetis dengan trafik nyata \cite{r14} memperjelas perlunya menguji kondisi di luar data pengembangan. Dalam penelitian ini, kami memisahkan hari perekaman sebelum menghitung statistik prapemrosesan dan memeriksa irisan vektor fitur antarpanel. Kami juga menggunakan dua berkas CIC-DDoS2019 \cite{r15} sebagai pengujian eksternal. Cakupan dua berkas ini membatasi generalisasi hasil ke jenis serangan lain.
+
+\FloatBarrier
+\subsection{Penjelasan keputusan dan jenis kesalahan}\label{sec:2.2}
+
+SHAP \cite{r16} dan LIME \cite{r17} membantu menjelaskan prediksi individual. Dalam deteksi intrusi, Arreche dkk. \cite{r18} mengembangkan kerangka penjelasan model, sedangkan Gaspar dkk. \cite{r19} membandingkan penerapan LIME dan SHAP pada perceptron multilapis. Hu dkk. \cite{r20} menggunakan SHAP untuk menafsirkan prediksi XGBoost pada jaringan IoT. Tinjauan Mohale dan Obagbuwa \cite{r21} serta penerapan pada aliran data IoT oleh Alabbadi dan Bajaber \cite{r22} menempatkan interpretasi keputusan sebagai bagian dari evaluasi detektor.
+
+Penjelasan untuk satu prediksi dan ringkasan perilaku model menjawab pertanyaan yang berbeda \cite{r23}. TreeSHAP memungkinkan kontribusi fitur pada prediksi individual dirangkum untuk model berbasis pohon \cite{r24}. Namun, dua kontribusi yang sama besar dan berlawanan tanda akan tampak identik jika hanya nilai absolutnya yang dilaporkan. Karena itu, kami memisahkan alarm palsu dari serangan yang terlewat dan mempertahankan tanda kontribusi pada setiap kelompok. Mengikuti kehati-hatian dalam menafsirkan relevansi fitur \cite{r25}, kami menggunakan perubahan atribusi untuk menelusuri keputusan model tanpa menyimpulkan hubungan sebab akibat pada trafik.
+
+\FloatBarrier
+\subsection{Pergeseran distribusi dan pemilihan fitur}\label{sec:2.3}
+
+Penelitian tentang invariansi domain \cite{r26} dan penyeragaman fitur \cite{r27} membahas dua persoalan yang saling berkaitan. Kesamaan nama dan jumlah fitur memudahkan perbandingan antardataset, tetapi distribusi nilainya masih dapat berubah akibat komposisi serangan dan kondisi perekaman. Pendekatan Deep CORAL \cite{r28}, misalnya, berupaya menyelaraskan statistik orde kedua antardomain. Penelitian kami mengukur pergeseran setiap fitur untuk menguji apakah informasi tersebut berguna saat memilih fitur bagi detektor.
+
+Covert dkk. \cite{r29} menilai kontribusi global fitur berdasarkan kemampuannya mendukung prediksi. Hooker dkk. \cite{r30} mengevaluasi peringkat kepentingan dengan menghapus fitur dan melatih ulang model. Kedua gagasan ini memotivasi pengujian empiris atas peringkat SHAP. Kami membandingkan himpunan fitur berdimensi sama dengan pilihan acak, lalu menguji dampak penghapusan lima fitur teratas. Dengan cara ini, manfaat peringkat fitur dapat dinilai dari perubahan kinerja pada jaringan tujuan.
+
+\FloatBarrier
+\subsection{Model pembanding dan ketidakseimbangan kelas}\label{sec:2.4}
+
+Komposisi kelas dapat berubah ketika data latih diproses dengan teknik pengambilan sampel berlebih seperti SMOTE \cite{r31}. Kami mempertahankan komposisi kelas hasil pembentukan panel dan menggunakan implementasi scikit-learn \cite{r32} untuk Random Forest \cite{r33}. Sebagai pembanding berbasis penguatan bertahap, kami menggunakan XGBoost \cite{r34}. LightGBM \cite{r35} merupakan alternatif dalam keluarga model tersebut yang belum kami evaluasi.
+
+Husain dkk. \cite{r36} meneliti XGBoost pada UNSW-NB15. Dokumentasi dan analisis statistik dataset tersebut \cite{r37}, \cite{r38} penting untuk memahami perbedaan skema fitur dengan keluarga dataset CIC. Studi Verkerken dkk. \cite{r39} juga mengkaji generalisasi detektor dengan metode tanpa pengawasan. Ruang lingkup kami lebih khusus pada dua model terawasi yang diuji dalam dua arah transfer dengan skema fitur yang sama.
+
+\FloatBarrier
+\subsection{Ambang keputusan, adaptasi, dan celah penelitian}\label{sec:2.5}
+
+Koefisien korelasi Matthews (MCC) memperhitungkan keempat komponen matriks kebingungan \cite{r40}. Nilainya bergantung pada keputusan kelas, sehingga cara memilih ambang perlu diperhatikan saat menafsirkan hasil \cite{r41}. Jin dan Lee \cite{r42} mengkaji transfer ambang dan orientasi skor dalam evaluasi deteksi intrusi lintas dataset. Jeon dan Kim \cite{r43} membandingkan pilihan adaptasi dengan biaya label berbeda ketika urutan kedatangan data memengaruhi sampel yang tersedia.
+
+Persoalan yang kami kaji adalah bagaimana menghubungkan perubahan kontribusi fitur dengan perubahan keputusan ketika beberapa strategi adaptasi diberi anggaran label yang sama. Kami membandingkan penggunaan label untuk penyesuaian ambang, pelatihan ulang, atau kombinasi keduanya. Untuk perbandingan model awal dan model yang dilatih ulang dengan data gabungan, kami melacak aliran yang sama agar serangan yang kembali terdeteksi dan serangan yang justru terlewat dapat dihitung secara terpisah.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{Perbandingan fokus penelitian terdahulu dan penelitian ini.} Setiap baris merangkum pertanyaan yang relevan bagi rancangan eksperimen.}\label{tab:1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\footnotesize
+\begin{tabular}{@{}L{3.1cm}L{4.3cm}L{7.4cm}@{}}\toprule
+Studi & Fokus & Hubungan dengan penelitian ini \\\midrule
+Liu dkk. \cite{r12} & Kesalahan pada dua dataset CIC & Audit label dan pembentukan panel mendahului interpretasi kesalahan. \\
+\addlinespace[3pt]
+Arreche dkk. \cite{r18} & Kerangka penjelasan NIDS & Kami memisahkan kontribusi fitur menurut keputusan benar dan salah. \\
+\addlinespace[3pt]
+Jin dan Lee \cite{r42} & Generalisasi, ambang dan orientasi skor & Kami menelusuri perpindahan keputusan dengan ID aliran tetap. \\
+\addlinespace[3pt]
+Jeon dan Kim \cite{r43} & Waktu kedatangan contoh dan biaya pelatihan ulang & Kami mengontrol bobot domain pada jumlah label target yang sama. \\
+\addlinespace[3pt]
+Penelitian ini & Diagnosis retrospektif EC-SHAP & Pemeringkatan, perubahan atribusi dan deteksi yang hilang dinilai bersama. \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+\FloatBarrier
+\section{Proposed Method}\label{sec:3}
+
+Kerangka \emph{Error-Conditioned SHAP Diagnostic Framework} (EC-SHAP) menyusun lima tahap analisis. Pertama, kami membandingkan ROC-AUC dengan MCC, sensitivitas, tingkat alarm palsu dan distribusi skor untuk membedakan masalah pemeringkatan dari masalah ambang. Kedua, kami mengukur pergeseran distribusi fitur dengan Wasserstein dan KS serta perubahan distribusi atribusi bertanda. Ketiga, kami memisahkan TP, TN, FP dan FN agar kontribusi yang berlawanan tidak saling meniadakan. Keempat, kami mengevaluasi strategi adaptasi dengan anggaran label yang ditentukan sebelumnya. Kelima, kami mencocokkan ID aliran untuk mengukur deteksi yang pulih, hilang, tetap benar atau tetap terlewat.
+
+Urutan ini menjelaskan cara membaca bukti. Untuk setiap strategi transfer, pelatihan model dan penetapan ambang hanya menggunakan bagian data yang diizinkan. Kontrol tambahan dirancang setelah hasil utama diketahui dan bersifat eksploratif. Keluaran EC-SHAP berupa diagnosis retrospektif atas keputusan model. Kerangka ini tidak melatih pengklasifikasi baru atau memilih strategi secara otomatis dari kesalahan pada hari uji.
+
+Gambar~\ref{fig:1} memperlihatkan dua rangkaian eksperimen yang menggunakan data uji yang sama dalam setiap arah transfer. Rangkaian pertama membandingkan penggunaan label target, sedangkan rangkaian kedua menguji manfaat pemilihan fitur. Keduanya dievaluasi secara terpisah agar pengaruh tiap strategi dapat ditelusuri.
+
+% Figure 1
+\begin{figure}[!htbp]
+\centering\small\sffamily\hyphenpenalty=10000
+\begin{tikzpicture}[chart]
+\node[dark,text width=14.9cm] (a) at (0,0) {\textbf{Bidirectional transfer: CIC-IDS2017 $\leftrightarrow$ CSE-CIC-IDS2018}\\Separate early data from held-out days. Use 76 common predictors.};
+\node[panel] (b) at (-3.95,-2.25) {\textbf{Label allocation (B0--B5)}\\XGBoost and Random Forest\\Training and threshold adjustment};
+\node[positive] (c) at (3.95,-2.25) {\textbf{Feature selection (F0--F5)}\\XGBoost with feature rankings\\Equal-sized subsets and feature removal};
+\node[dark,text width=14.9cm] (d) at (0,-4.55) {\textbf{Evaluate on the same target test flows}\\Compare ROC-AUC with MCC, recall and false positive rate.};
+\node[panel] (e) at (-3.95,-6.65) {\textbf{Compare predictive performance}\\Across directions, budgets and feature sets};
+\node[positive] (f) at (3.95,-6.65) {\textbf{Explain matched predictions}\\TreeSHAP: B0 vs.\ B3 (500 target labels)};
+\foreach \u/\v in {b/e,c/f}{
+\draw[links] (a.south -| \u) -- (\u.north);
+\draw[links] (\u.south) -- (d.north -| \u);
+\draw[links] (d.south -| \v) -- (\v.north);}
+\node at (0,-7.95) {Test labels and test-set explanations are used only after prediction.};
+\end{tikzpicture}
+\par\normalfont\small\caption{The label allocation experiment compares B0--B5 using XGBoost and Random Forest. The feature selection experiment compares F0--F5 using XGBoost. Within each transfer direction, both experiments use the same target test flows. Only training data and permitted target inputs inform model selection.}\label{fig:1}
+\end{figure}
+
+\FloatBarrier
+\subsection{Diagnosis pemeringkatan dan keputusan pada ambang tertentu}\label{sec:3.1}
+
+Kami terlebih dahulu mengevaluasi model sumber tanpa adaptasi (B0). ROC-AUC mengukur kemampuan model mengurutkan skor serangan relatif terhadap trafik normal. Pada ambang keputusan yang digunakan, kami menghitung proporsi serangan yang terdeteksi dan proporsi trafik normal yang memicu alarm palsu. Perbandingan B0 dengan model yang hanya mengalami penyesuaian ambang (B1) menunjukkan seberapa jauh hasil deteksi dapat berubah ketika urutan skor dipertahankan.
+
+Misalkan $s_i$ adalah probabilitas serangan yang diprediksi model untuk aliran $i$, $y_i=1$ menandai serangan, dan $y_i=0$ menandai trafik normal. Dengan ambang $\tau$, aturan keputusan dan dua ukuran kinerjanya adalah
+
+\begin{equation}\label{eq:1}
+\widehat y_i(\tau)=\mathbf{1}\{s_i\geq\tau\},\qquad
+\mathrm{TPR}=\frac{TP}{TP+FN},\qquad
+\mathrm{FPR}=\frac{FP}{FP+TN}.
+\end{equation}
+
+Fungsi indikator $\mathbf{1}$ bernilai satu jika syaratnya terpenuhi dan nol jika tidak. $TP$ dan $FN$ menghitung serangan yang terdeteksi dan terlewat, sedangkan $FP$ dan $TN$ menghitung aliran normal yang memicu alarm dan yang dikenali dengan benar. TPR juga disebut \emph{recall}. Keempat hitungan tersebut bergantung pada $\tau$.
+
+Untuk mengukur pemeringkatan, kami membandingkan setiap skor serangan dengan setiap skor trafik normal. Jika $P$ dan $N$ masing-masing adalah himpunan indeks serangan dan trafik normal, maka
+
+\begin{equation}\label{eq:2}
+\mathrm{AUC}=
+\frac{\displaystyle\sum_{i\in P}\sum_{j\in N}
+\left(\mathbf{1}\{s_i>s_j\}+\tfrac12\mathbf{1}\{s_i=s_j\}\right)}
+{|P|\,|N|}.
+\end{equation}
+
+Pasangan dengan skor sama memperoleh setengah bobot. Persamaan~\eqref{eq:2} menjelaskan mengapa B0 dan B1 memiliki AUC yang sama meskipun TPR dan FPR pada persamaan~\eqref{eq:1} dapat berubah \cite{r41}. Untuk menilai keputusan biner dengan memperhitungkan kedua kelas, kami menggunakan koefisien korelasi Matthews \cite{r40}.
+
+\begin{equation}\label{eq:3}
+\mathrm{MCC}(\tau)=
+\frac{TP\cdot TN-FP\cdot FN}
+{\sqrt{(TP+FP)(TP+FN)(TN+FP)(TN+FN)}}.
+\end{equation}
+
+Jika penyebut pada persamaan~\eqref{eq:3} bernilai nol, implementasi menetapkan MCC sebesar nol untuk pelaporan. Pada tahap penyesuaian ambang, kandidat ambang yang menghasilkan prediksi konstan dikeluarkan sebelum optimasi.
+
+\FloatBarrier
+\subsection{Pergeseran distribusi dan atribusi fitur}\label{sec:3.2}
+
+Kami membandingkan perubahan nilai fitur dengan perubahan kontribusinya terhadap skor model. Jarak Wasserstein dan statistik Kolmogorov--Smirnov (KS) menggambarkan perbedaan distribusi setiap fitur antara sumber dan target. Secara terpisah, kami melatih pengklasifikasi untuk membedakan asal data. Kemampuan model ini mengenali asal suatu aliran memberikan ukuran keterpisahan kedua domain.
+
+Misalkan $\widehat F_{S,j}$ dan $\widehat F_{T,j}$ adalah fungsi distribusi kumulatif empiris fitur $j$ pada sampel awal sumber dan target. Kami menormalkan jarak Wasserstein orde satu dengan simpangan baku populasi fitur pada seluruh data latih sumber, $\sigma_{S,j}$. Pembagi $d_j$ bernilai $\sigma_{S,j}$ jika positif dan satu jika fitur tersebut konstan.
+
+\begin{equation}\label{eq:4}
+\begin{aligned}
+W_j &= \frac{1}{d_j}\int_{-\infty}^{\infty}
+\left|\widehat F_{S,j}(u)-\widehat F_{T,j}(u)\right|\,du,\\
+\mathrm{KS}_j &= \sup_u
+\left|\widehat F_{S,j}(u)-\widehat F_{T,j}(u)\right|.
+\end{aligned}
+\end{equation}
+
+$W_j$ mengukur luas antara kedua kurva distribusi setelah normalisasi, sedangkan $\mathrm{KS}_j$ mengukur selisih vertikal terbesar. Kedua ukuran dapat dihitung tanpa label serangan target.
+
+Untuk model XGBoost $m$, TreeSHAP menguraikan skor mentah $f_m(x_i)$ dalam satuan \emph{log-odds} menjadi nilai dasar $\phi_0^{(m)}$ dan kontribusi setiap fitur $\phi_j^{(m)}(x_i)$ \cite{r16,r24}. Probabilitas yang digunakan pada persamaan~\eqref{eq:1} diperoleh melalui fungsi logistik.
+
+\begin{equation}\label{eq:5}
+f_m(x_i)=\phi_0^{(m)}+\sum_{j=1}^{76}\phi_j^{(m)}(x_i),
+\qquad s_i^{(m)}=\frac{1}{1+\exp[-f_m(x_i)]}.
+\end{equation}
+
+Untuk kelompok aliran $G$ yang tidak kosong, kami membedakan kepentingan fitur $I_j^{(m)}(G)$ dari rata-rata kontribusi bertanda $A_j^{(m)}(G)$.
+
+\begin{equation}\label{eq:6}
+\begin{aligned}
+I_j^{(m)}(G)&=\frac{1}{|G|}\sum_{i\in G}\left|\phi_j^{(m)}(x_i)\right|,\\
+A_j^{(m)}(G)&=\frac{1}{|G|}\sum_{i\in G}\phi_j^{(m)}(x_i).
+\end{aligned}
+\end{equation}
+
+Nilai $I_j$ menunjukkan besarnya kontribusi tanpa memandang arah. Nilai $A_j$ yang positif menunjukkan bahwa fitur tersebut rata-rata menaikkan skor mentah serangan pada kelompok yang diperiksa. Kami menghitungnya secara terpisah untuk alarm palsu dan serangan yang terlewat agar kontribusi yang berlawanan arah tidak saling meniadakan.
+
+Untuk menilai pergeseran kontribusi fitur pada model B0 yang tetap, misalkan $\widehat H_{S,j}$ dan $\widehat H_{T,j}$ adalah fungsi distribusi kumulatif empiris dari atribusi bertanda pada sampel latih sumber dan uji target. Kolom \emph{W SHAP} dalam hasil penelitian dihitung sebagai
+
+\begin{equation}\label{eq:7}
+W^{\mathrm{SHAP}}_j=\int_{-\infty}^{\infty}
+\left|\widehat H_{S,j}(u)-\widehat H_{T,j}(u)\right|\,du.
+\end{equation}
+
+Jarak pada persamaan~\eqref{eq:7} tetap dalam satuan \emph{log-odds}. Sampel target pada persamaan~\eqref{eq:4} berasal dari data awal, sedangkan persamaan~\eqref{eq:7} memakai hari uji untuk analisis setelah prediksi. Hanya $W_j$ dari persamaan~\eqref{eq:4} yang digunakan dalam pemilihan fitur berbasis pergeseran.
+
+Gambar~\ref{fig:2} memperlihatkan cara menghitung perubahan keputusan untuk setiap aliran serangan. Dua model dapat mendeteksi jumlah serangan yang sama meskipun serangan yang berhasil dikenali berbeda. Pencocokan ID aliran memungkinkan kami menghitung deteksi yang pulih dan yang hilang secara terpisah.
+
+Pada himpunan serangan $P$ yang sama, tuliskan $b_i$ dan $c_i$ sebagai keputusan biner B0 dan B3 pada ambang 0,5. B3 dalam analisis ini menggunakan 500 label target. Jumlah deteksi yang pulih ($R$) dan hilang ($L$) memenuhi
+
+\begin{equation}\label{eq:8}
+R=\sum_{i\in P}(1-b_i)c_i,\qquad
+L=\sum_{i\in P}b_i(1-c_i),\qquad
+TP_{\mathrm{B3}}-TP_{\mathrm{B0}}=R-L.
+\end{equation}
+
+Jika $R=L$, jumlah serangan yang terdeteksi tetap sama. Jika keduanya positif, sebagian serangan yang terdeteksi oleh B0 digantikan oleh serangan lain yang baru terdeteksi oleh B3. Hitungan ini menggunakan seluruh serangan pada panel uji, sedangkan penjelasan TreeSHAP per kelompok menggunakan sampel yang dijelaskan pada Subbab~\ref{sec:4.3}.
+
+% Figure 2
+\begin{figure}[!htbp]
+\centering\small\sffamily\hyphenpenalty=10000
+\begin{tikzpicture}[chart]
+\node[dark,text width=14.9cm] at (0,0) {\textbf{Same attack flow ID, two XGBoost predictions}\\B0: source model \qquad B3: source data plus 500 labeled target flows};
+\node[font=\sffamily\bfseries\small] at (1.65,-1.16) {After adaptation (B3)};
+\node at (-5.97,-1.88) {\textbf{Before (B0)}};
+\node at (-1.32,-1.88) {\textbf{Missed (FN)}};
+\node at (4.7,-1.88) {\textbf{Detected (TP)}};
+\node at (-5.97,-2.97) {\textbf{Missed (FN)}};
+\node at (-5.97,-4.7) {\textbf{Detected (TP)}};
+\node[panel,text width=5.35cm] at (-1.32,-2.97) {\textbf{FN $\rightarrow$ FN}\\Still missed};
+\node[positive,text width=5.35cm] at (4.7,-2.97) {\textbf{FN $\rightarrow$ TP}\\Detection recovered};
+\node[panel,draw=rust,fill=rust!8,text width=5.35cm] at (-1.32,-4.7) {\textbf{TP $\rightarrow$ FN}\\Detection lost};
+\node[panel,text width=5.35cm] at (4.7,-4.7) {\textbf{TP $\rightarrow$ TP}\\Still detected};
+\node at (0,-5.95) {FN = false negative \qquad TP = true positive};
+\node at (0,-6.6) {For recovered attacks, compare signed TreeSHAP values on the same flows.};
+\end{tikzpicture}
+\par\normalfont\small\caption{Rows show the initial decision (B0) and columns show the decision after joint training (B3). The off-diagonal cells distinguish recovered detections from lost detections. Cell size does not represent frequency.}\label{fig:2}
+\end{figure}
+
+\FloatBarrier
+\subsection{Pengujian manfaat pemilihan fitur}\label{sec:3.3}
+
+Kami menguji apakah fitur yang berperan besar pada model sumber tetap bermanfaat ketika distribusinya bergeser. Kami membandingkan pemilihan berdasarkan kepentingan fitur, besarnya pergeseran, serta gabungan kedua peringkat tersebut. Setiap strategi dibandingkan dengan pemilihan acak pada jumlah fitur yang sama. Sebagai pengujian tambahan, kami menghapus lima fitur dengan peringkat SHAP tertinggi dan mengukur kembali kinerja model.
+
+Misalkan $g_j$ adalah \emph{gain} fitur $j$ pada XGBoost sumber dan $I_{S,j}$ adalah kepentingan absolut pada persamaan~\eqref{eq:6} untuk sampel latih sumber dengan model B0. Untuk strategi F4, kami menggunakan jumlah peringkat
+
+\begin{equation}\label{eq:9}
+r_j=\operatorname{rank}_{\downarrow}(I_{S,j})
+   +\operatorname{rank}_{\uparrow}(W_j).
+\end{equation}
+
+Pada urutan pertama, fitur dengan kepentingan terbesar mendapat peringkat satu. Pada urutan kedua, peringkat satu diberikan kepada fitur dengan pergeseran terkecil. Fitur dengan nilai yang sama pada satu urutan mendapat peringkat rata-rata. Kedua peringkat berbobot sama. Jika $\operatorname{TopMin}_k$ memilih indeks dari $k$ nilai terkecil, himpunan fitur untuk empat strategi deterministik adalah
+
+\begin{equation}\label{eq:10}
+\begin{aligned}
+\mathcal F_1(k)&=\operatorname{TopMin}_k(-g),&
+\mathcal F_2(k)&=\operatorname{TopMin}_k(-I_S),\\
+\mathcal F_3(k)&=\operatorname{TopMin}_k(W),&
+\mathcal F_4(k)&=\operatorname{TopMin}_k(r).
+\end{aligned}
+\end{equation}
+
+Kami menguji $k\in\{5,10,20\}$. F0 mempertahankan seluruh 76 fitur dan F5 mengambil $k$ fitur pertama dari permutasi acak untuk setiap benih. Kontrol penghapusan memakai komplemen $\mathcal F_2(5)$ sehingga tersisa 71 fitur. Seluruh model pada percobaan pemilihan fitur dilatih dengan data sumber dan dievaluasi pada ambang 0,5.
+
+\FloatBarrier
+\subsection{Adaptasi dengan anggaran label terbatas}\label{sec:3.4}
+
+Di antara model sumber tanpa label target (B0) dan model yang menggunakan seluruh data latih target (B5), kami membandingkan empat cara menggunakan anggaran label yang sama. B1 menggunakan seluruh label target untuk menyesuaikan ambang model sumber. B2 melatih model hanya dengan data target berlabel, sedangkan B3 menggabungkannya dengan data sumber. B4 membagi label target antara pelatihan gabungan dan penyesuaian ambang. Dengan membandingkan B2 dan B3, kami dapat menilai apakah penyertaan data sumber membantu deteksi ketika jumlah label target tetap.
+
+Untuk anggaran $n$ label target, misalkan $n_{\mathrm{latih}}$ dan $n_{\mathrm{kal}}$ menyatakan jumlah label target untuk pelatihan dan penyesuaian ambang. Kedua kelompok tidak beririsan dan memenuhi $n_{\mathrm{latih}}+n_{\mathrm{kal}}=n$. Alokasinya adalah
+
+\begin{equation}\label{eq:11}
+(n_{\mathrm{latih}},n_{\mathrm{kal}})=
+\begin{cases}
+(0,n), & \mathrm{B1},\\
+(n,0), & \mathrm{B2},\ \mathrm{B3},\\
+(\lfloor 4n/5\rfloor,n-\lfloor 4n/5\rfloor), & \mathrm{B4}.
+\end{cases}
+\end{equation}
+
+Pada B1 dan B4, misalkan $C$ adalah himpunan indeks penyesuaian ambang dan $U_C$ adalah himpunan skor unik pada $C$. Kami hanya mempertimbangkan ambang yang menghasilkan kedua kelas prediksi. Dari kandidat tersebut kami memilih ambang terbesar di antara semua ambang yang memaksimalkan MCC pada data penyesuaian ambang.
+
+\begin{equation}\label{eq:12}
+\begin{aligned}
+\mathcal T_C &= \left\{t\in U_C:
+0<\sum_{i\in C}\mathbf{1}\{s_i\ge t\}<|C|\right\},\\
+\tau^\star &= \max\left(\underset{t\in\mathcal T_C}{\arg\max}\;
+\mathrm{MCC}_{C}(t)\right).
+\end{aligned}
+\end{equation}
+
+Jika semua skor sama atau label penyesuaian ambang hanya mencakup satu kelas, kami menggunakan $\tau^\star=0{,}5$. Nilai ambang ditetapkan sebelum evaluasi pada hari uji. Dengan demikian, label uji tidak ikut menentukan ambang.
+
+\FloatBarrier
+\subsection{Pembobotan domain dan perubahan keputusan}\label{sec:3.5}
+
+Pada B3, sebanyak 500 dari 50.500 aliran latih berasal dari target. Untuk memisahkan pengaruh rasio sampel dari pengaruh penyertaan sumber, B6 menggunakan data dan prapemrosesan B3 dengan fungsi kerugian empiris berbobot
+
+\begin{equation}\label{eq:13}
+\mathcal{L}_{\lambda}=\frac{1-\lambda}{N_s}\sum_{i=1}^{N_s}\ell_i^s+
+\frac{\lambda}{N_t}\sum_{i=1}^{N_t}\ell_i^t .
+\end{equation}
+
+Di sini $N_s$ dan $N_t$ menyatakan jumlah aliran sumber dan target, sedangkan $\ell_i$ adalah kerugian klasifikasi per aliran. Bobot sampel dalam implementasi dikalikan $N_s+N_t$ agar jumlah bobot tetap sama dengan B3. Kami menetapkan $\lambda\in\{0{,}25;0{,}50;0{,}75\}$ sebelum menjalankan kontrol dan melaporkan semuanya. Bobot 0,50 memberikan massa yang sama bagi kedua domain.
+
+Untuk pasangan keputusan awal dan akhir, $N_{a\to b}$ menyatakan jumlah aliran yang beralih dari kategori $a$ ke $b$. Tingkat pemulihan (RR) dan kehilangan deteksi (DLR) menggunakan kelompok awal yang berbeda.
+
+\begin{equation}\label{eq:14}
+\mathrm{RR}=\frac{N_{\mathrm{FN}\to\mathrm{TP}}}{N_{\mathrm{FN,awal}}},\qquad
+\mathrm{DLR}=\frac{N_{\mathrm{TP}\to\mathrm{FN}}}{N_{\mathrm{TP,awal}}}.
+\end{equation}
+
+Jika penyebut nol, rasio tidak terdefinisi (NA). Untuk trafik normal, kami menghitung FP yang menjadi TN dan TN yang menjadi FP. Pada aliran yang sama, selisih margin mentah dua model dapat diuraikan menjadi perubahan nilai dasar dan jumlah perubahan atribusi.
+
+\begin{equation}\label{eq:15}
+m_{\mathrm{akhir}}(x)-m_{\mathrm{awal}}(x)=
+\Delta\phi_0+\sum_{j=1}^{76}\Delta\phi_j(x).
+\end{equation}
+
+Identitas ini berlaku pada skala log-odds. Perubahan atribusi mencerminkan perbedaan model dan acuan penjelasan. Besarnya tidak mengidentifikasi efek kausal fitur.
+
+\FloatBarrier
+\section{Experimental Setup}\label{sec:4}
+
+\FloatBarrier
+\subsection{Pembentukan panel lintas hari dan audit data}\label{sec:4.1}
+
+CIC-IDS2017 (17) dan CSE-CIC-IDS2018 (18) bergantian menjadi sumber dan target. Di setiap arah, pool awal sumber menjadi data latih dan pool awal target tersedia untuk adaptasi. Hari uji sumber mengukur transfer lintas hari dalam dataset yang sama. Hari uji target tetap sama untuk seluruh strategi dalam satu arah. Dua berkas CIC-DDoS2019 \cite{r15} menjadi pengujian eksternal terpisah. Kami hanya menggunakan 76 kolom yang tersedia pada ketiga panel setelah penyeragaman nama, tanpa pemetaan semantik antar-ekstraktor. Port tujuan, protokol, waktu, label, dan salinan panjang header dikeluarkan dari prediktor. Label \emph{benign} dikodekan 0 dan serangan 1.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{Pembentukan panel.} Unik menghitung kandidat sebelum penghapusan irisan dan pembatasan akhir. Irisan menghitung kandidat yang muncul di panel terdahulu. Kolom terakhir menghitung sel fitur yang perlu diimputasi.}\label{tab:2}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\small
+\begin{tabular}{@{}llrrrrr@{}}\toprule
+Panel & Hari atau berkas & Unik & Irisan & N akhir & Serangan & Sel kosong \\\midrule
+17 awal & Senin--Kamis & 261097 & 0 & 50000 & 5436 & 50 \\
+\addlinespace[3pt]
+18 awal & 14--15 Februari & 91497 & 119 & 50000 & 4596 & 230 \\
+\addlinespace[3pt]
+17 uji & Jumat & 141067 & 1701 & 20000 & 5243 & 24 \\
+\addlinespace[3pt]
+18 uji & 16 Februari & 44669 & 35 & 20000 & 9326 & 0 \\
+\addlinespace[3pt]
+19 eksternal & 03-11/Portmap dan UDPLag & 15997 & 0 & 15997 & 14177 & 116 \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+Gambar~\ref{fig:3} membandingkan proporsi serangan setelah pembentukan panel. Kedua panel uji memuat jumlah aliran yang sama, tetapi proporsi serangan pada hari uji 2018 lebih tinggi daripada pada hari uji 2017.
+
+% Figure 3
+\begin{figure}[!htbp]
+\centering\small\sffamily\hyphenpenalty=10000
+\begin{tikzpicture}[chart,x=1cm,y=-1cm]
+\node[anchor=west] at (0,0) {\textbf{Attack prevalence by panel}};
+\fill[navy] (9,-.14) rectangle +(0.4,.28);
+\node[anchor=west] at (9.45,0) {Benign};
+\fill[rust] (12,-.14) rectangle +(0.4,.28);
+\node[anchor=west] at (12.45,0) {Attack};
+\node[anchor=west] at (0,.87) {\textbf{Dataset and split}};
+\node at (11,.87) {\textbf{Attack share}};
+\node at (13.1,.87) {\textbf{Attacks}};
+\node at (14.85,.87) {\textbf{Total}};
+% Each bar spans the full retained panel. Cut point is the benign share.
+\foreach \y/\name/\days/\cut/\pct/\att/\total in {
+1.8/2017 initial pool/Mon--Thu/9.008552/10.87/{5,436}/{50,000},
+2.98/2018 initial pool/14--15 Feb/9.107672/9.19/{4,596}/{50,000},
+4.16/2017 test/Fri/8.103315/26.22/{5,243}/{20,000},
+5.34/2018 test/16 Feb/6.898830/46.63/{9,326}/{20,000},
+6.52/2019 external/Portmap and UDPLag/4.421251/88.62/{14,177}/{15,997}}{
+\node[anchor=west,align=left] at (0,\y) {\textbf{\name}\\[-1pt]\footnotesize \days};
+\fill[navy] (3.75,\y-.19) rectangle (9.65,\y+.19);
+\fill[rust] (\cut,\y-.19) rectangle (9.65,\y+.19);
+\node[text=rust] at (11,\y) {\textbf{\pct\%}};
+\node at (13.1,\y) {\att};
+\node at (14.85,\y) {\total};}
+\node at (7.7,7.38) {Each bar represents 100\% of the retained flows in one panel.};
+\end{tikzpicture}
+\par\normalfont\small\caption{Attack prevalence rises from 10.87\% to 26.22\% between the initial and test panels for 2017 and from 9.19\% to 46.63\% for 2018. Percentages describe the retained samples in Table~\ref{tab:2}. The 2019 panel is reserved for external evaluation.}\label{fig:3}
+\end{figure}
+
+Kami menetapkan berkas berdasarkan hari sebelum menghitung statistik apa pun. Setelah membuang baris tanpa label dan header berulang, tiap baris mendapat prioritas acak (seed 2404). Kami mengambil paling banyak 60.000 baris per berkas, menggabungkannya menurut panel, lalu menyimpan kemunculan pertama menurut urutan prioritas untuk setiap hash 64-bit dari 76 nilai float32 tanpa label. Nilai tak hingga dan nonnumerik diperlakukan sebagai kosong. Panel diproses menurut urutan Tabel~\ref{tab:2}, dengan batas 50.000 untuk pool awal dan 20.000 untuk uji. Program memeriksa kembali agar tidak ada ID bersama. Pemeriksaan tambahan sesudah imputasi median sumber juga menemukan nol irisan antara uji target dan kedua pool awal pada skema lengkap di kedua arah. Vektor yang sama setelah reduksi dimensi, kemiripan antarsesi, dan dependensi antaraliran masih mungkin terjadi. Pengambilan per berkas dan deduplikasi mengubah prevalensi sehingga hasil berlaku untuk panel ini.
+
+\FloatBarrier
+\subsection{Konfigurasi model dan alokasi label}\label{sec:4.2}
+
+Kami menggunakan Random Forest (RF) \cite{r32,r33} dengan 60 pohon, kedalaman maksimum 14 dan minimal dua observasi per daun, serta XGBoost (XGB) \cite{r34} dengan 60 pohon, kedalaman 5, laju belajar 0,1, proporsi baris dan kolom 0,85 serta algoritme histogram. Hiperparameter tetap untuk setiap arah. Kami tidak menerapkan penskalaan atau SMOTE \cite{r31}. Median dihitung dari latih sumber untuk semua model yang memakai sumber. Model khusus target memakai hanya data latih target yang diizinkan. Jika seluruh kolom kosong, nilai pengganti adalah nol.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{Akses label target.} Sumber penuh terdiri atas 50.000 observasi. Nilai n adalah 50, 250, 500, 2.500 atau 5.000 label (0,1\%, 0,5\%, 1\%, 5\% atau 10\% dari pool target). Pengacakan tanpa stratifikasi menghasilkan subset bertingkat yang sama untuk semua metode pada setiap seed.}\label{tab:3}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\small
+\begin{tabular}{@{}llll@{}}\toprule
+Kode & Pelatihan & Penyesuaian ambang & Total label target \\\midrule
+B0 & Sumber & Tidak & 0 \\
+\addlinespace[3pt]
+B1 & Sumber beku & n & n \\
+\addlinespace[3pt]
+B2 & Target n & Tidak & n \\
+\addlinespace[3pt]
+B3 & Sumber dan target n, dilatih ulang & Tidak & n \\
+\addlinespace[3pt]
+B4 & Sumber dan 80\% dari n & Sisa 20\% terpisah & n \\
+\addlinespace[3pt]
+B5 & Seluruh pool awal target & Tidak & 50000 \\
+\addlinespace[3pt]
+B6 & Sumber dan 500 target berbobot (XGB) & Tidak & 500 \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+Gambar~\ref{fig:4} menggunakan anggaran 500 label sebagai contoh. Perbandingan B2 dan B3 mempertahankan jumlah label target yang digunakan untuk pelatihan, sedangkan B4 menyisihkan sebagian label untuk penyesuaian ambang.
+
+% Figure 4
+\begin{figure}[!htbp]
+\centering\small\sffamily\hyphenpenalty=10000
+\begin{tikzpicture}[chart,x=1cm,y=-1cm]
+\node at (7.6,0) {\textbf{How B1--B4 allocate 500 target labels}};
+\fill[navy] (2.9,.58) rectangle +(.4,.28);
+\node[anchor=west] at (3.38,.72) {Model training};
+\fill[rust] (8.4,.58) rectangle +(.4,.28);
+\node[anchor=west] at (8.88,.72) {Threshold adjustment};
+\foreach \y/\code/\name/\fit/\cal in {1.65/B1/Frozen source/0/500,2.6/B2/Target only/500/0,3.55/B3/Source + target/500/0,4.5/B4/Source + target/400/100}{
+\node[anchor=west] at (0,\y) {\textbf{\code}};
+\node[anchor=west] at (.95,\y) {\name};
+\pgfmathsetmacro{\cut}{4.35+10.5*\fit/500}
+\ifnum\fit>0
+\fill[navy] (4.35,\y-.31) rectangle (\cut,\y+.31);
+\node[text=white] at ({(4.35+\cut)/2},\y) {\textbf{\fit}};
+\fi
+\ifnum\cal>0
+\fill[rust] (\cut,\y-.31) rectangle (14.85,\y+.31);
+\node[text=white] at ({(14.85+\cut)/2},\y) {\textbf{\cal}};
+\fi}
+\foreach \i in {0,1,...,5}{\node at ({4.35+2.1*\i},5.18) {\the\numexpr100*\i\relax};}
+\node[panel] at (3.75,6.52) {\textbf{B0: No target labels}\\Source model with a fixed threshold};
+\node[panel] at (11.55,6.52) {\textbf{B5: 50,000 target labels}\\Full target training pool};
+\end{tikzpicture}
+\par\normalfont\small\caption{B1 uses all 500 target labels for threshold adjustment. B2 trains on target data alone, whereas B3 also uses source data. B4 reserves 100 labels for threshold adjustment and uses the remaining 400 for joint training. B0 and B5 are reference models outside this budget comparison (Table~\ref{tab:3}).}\label{fig:4}
+\end{figure}
+
+Skor minimal $\tau$ menghasilkan prediksi serangan. Ambang baku 0,5 diganti pada B1 dan B4 dengan skor unik yang memaksimalkan Matthews correlation coefficient (MCC) pada bagian penyesuaian ambang. Kandidat diperiksa dari skor tertinggi ke terendah, dengan mengabaikan prediksi konstan. Jika seri, ambang terbesar dipilih. Satu kelas atau skor konstan mengembalikan $\tau$ ke 0,5. Kalibrasi di sini mengubah titik keputusan tanpa mengubah urutan skor. B4 sekaligus mengurangi data latih dan menyesuaikan ambang. B5 merupakan referensi dengan label penuh yang juga menghadapi perubahan hari.
+
+\FloatBarrier
+\subsection{Prosedur pengukuran pergeseran dan atribusi TreeSHAP}\label{sec:4.3}
+
+Untuk tiap seed kami mengambil 4.000 baris latih sumber dan 4.000 baris pool target tanpa menggunakan label serangan target. Untuk fitur j, W adalah jarak Wasserstein orde satu dibagi simpangan baku populasi latih sumber (pembagi satu jika konstan). KS adalah selisih absolut maksimum dua fungsi distribusi empiris. XGB terpisah memprediksi identitas domain pada 6.000 baris gabungan yang diacak, lalu diuji pada 2.000 sisanya. AUC domain mengukur keterpisahan kedua pool. Analisis ini tidak mengidentifikasi perubahan distribusi label bersyarat secara langsung.
+
+Kami menghitung TreeSHAP \cite{r16,r24} dengan opsi \texttt{pred\_contribs=True} bawaan XGBoost. Bobot lintasan pohon yang dipelajari saat pelatihan menjadi acuan, tanpa matriks latar eksternal. Program memeriksa bahwa bias ditambah jumlah atribusi sama dengan margin mentah (log-odds serangan) hingga toleransi numerik. Kontribusi positif menaikkan margin. Kepentingan global I adalah rerata nilai absolut atribusi pada 1.000 observasi acak latih sumber atau 1.000 observasi acak uji target tanpa pengembalian. W SHAP membandingkan distribusi atribusi \textbf{bertanda} sumber dan target pada model B0 yang sama dalam satuan log-odds.
+
+Kami mengevaluasi B0 dan B3 dengan 500 label pada indeks uji target yang sama. Untuk setiap kelas, TP, TN, FP, FN dan FN yang beralih ke TP, kami mengambil hingga 256 observasi acak tanpa pengembalian per kelompok berdasarkan keputusan awal. Tiap kelompok memakai ID yang sama untuk kedua model. Contoh individual memakai observasi pertama hasil undian. Acuan pohon ikut berubah setelah pelatihan ulang sehingga perbedaan atribusi bersifat deskriptif. Kami tidak membandingkan besaran SHAP XGB dengan RF. Atribusi uji hanya dipakai setelah prediksi, terpisah dari pemilihan fitur.
+
+\FloatBarrier
+\subsection{Konfigurasi eksperimen ablasi fitur}\label{sec:4.4}
+
+XGB dilatih ulang pada k $\in$ \{5, 10, 20\} dengan ambang 0,5. F0 memakai seluruh 76 fitur. F1 mengurutkan \emph{gain} menurun, F2 mengurutkan I sumber menurun, F3 mengurutkan W menaik dan F4 meminimalkan jumlah peringkat I menurun serta W menaik dengan bobot sama. F5 memakai satu permutasi acak per seed dengan k yang sama. F3 dan F4 memerlukan akses fitur target tanpa label. Kontrol tambahan membuang lima fitur teratas F2 dan mempertahankan 71 fitur. Tidak ada label uji untuk memilih fitur atau k.
+
+\FloatBarrier
+\subsection{Metrik evaluasi dan analisis ketidakpastian}\label{sec:4.5}
+
+MCC \cite{r40} menjadi ukuran utama dan diberi nilai nol jika penyebutnya nol. Kami juga melaporkan ROC-AUC, average precision (AP), F1 berbobot prevalensi (F1w), sensitivitas (TPR) dan tingkat alarm palsu (FPR). Semua rerata memakai seed 42, 1, 7, 123 dan 2024. Notasi $\pm$ h menyatakan setengah lebar interval kepercayaan 95\% berbasis t dengan empat derajat bebas. Untuk perbandingan berpasangan, h dihitung dari selisih per seed dan Cohen dz dari rerata selisih dibagi simpangan bakunya. Kami menerapkan koreksi Holm atas uji t dua sisi secara terpisah untuk 12 kontras adaptasi pada n = 500 dan 12 kontras seleksi fitur. Jika variasi selisih nol, dz tidak didefinisikan dan p diatur ke satu secara konservatif.
+
+Semua korelasi peringkat Spearman memakai 76 fitur termasuk peringkat seri. Stabilitas S adalah rerata korelasi sepuluh pasangan seed pada kondisi yang sama. Perubahan peringkat dari B0 ke B3 dihitung dalam setiap seed. Panel uji dan pembagian hari tetap, sehingga kelima seed hanya menggambarkan variasi pengacakan dan pelatihan. Interval individual tidak dikoreksi untuk perbandingan ganda. Dengan lima pengamatan, inferensi bersifat eksploratif.
+
+\FloatBarrier
+\subsection{Protokol kontrol tambahan}\label{sec:4.6}
+
+Kami membatasi kontrol tambahan pada XGB dengan lima benih yang sama. Untuk audit 2018, kami mencocokkan kembali label keluarga dengan kelas biner pada panel awal dan uji, menghitung ulang hash vektor berurutan, memeriksa urutan kelas probabilitas, lalu mereplikasi MCC, ROC-AUC, TP dan FP B0--B4 pada anggaran 500 label untuk kedua arah. Sebagai pemeriksaan terpisah, kami membagi panel 16 Februari secara acak terstratifikasi 80:20. Model yang dilatih pada bagian 80\% hanya digunakan untuk audit kemampuan belajar dalam hari yang sama.
+
+Untuk 21 Februari, 22 Februari dan 2 Maret 2018, kami mengambil hingga 60.000 kandidat per hari berdasarkan prioritas acak dengan benih 2405 yang diinisialisasi ulang per hari. Setelah deduplikasi dan penghapusan irisan dengan lima panel awal serta hari tambahan sebelumnya, kami mempertahankan 20.000 aliran pertama per hari. Model dan ambang dari arah 17$\rightarrow$18 tetap dibekukan. Setiap hari dilaporkan terpisah.
+
+Kontrol A0 memakai 76 fitur. A1--A5 menghapus lima fitur berdasarkan SHAP tertinggi, SHAP terendah, pilihan acak, Wasserstein tertinggi dan gain tertinggi, secara berurutan. A3 memakai 20 himpunan per benih. Semua kontrol mempertahankan urutan relatif kolom semula. Dalam eksperimen awal, kolom yang tersisa diurutkan menurut SHAP. Perbedaan urutan dapat memengaruhi pengambilan sampel kolom oleh XGB.
+
+Kami memilih B3 untuk dibandingkan dengan B0 karena keduanya memakai imputasi sumber dan ambang 0,5. B2 menjadi pembanding dengan imputasi target. Kami mengambil paling banyak 256 aliran per jenis transisi dan benih untuk atribusi berbasis lintasan pohon. Untuk menguji sensitivitas acuan B0 dan B3, kami juga mengambil paling banyak 16 aliran per transisi serangan dan benih. Kedua model menjelaskan aliran yang persis sama dengan 100 baris latih sumber sebagai latar bersama. Kami menghitung nilai Shapley intervensional dengan menjumlahkan kontribusi setiap daun berdasarkan peluang urutan fitur dan merata-ratakannya terhadap latar. Pada uji implementasi dengan empat fitur, selisih absolut maksimum terhadap enumerasi seluruh 16 koalisi fitur kurang dari $3\times 10^{-7}$. Rekonstruksi margin diperiksa dengan toleransi absolut $3\times 10^{-5}$. Acuan bersama menyamakan distribusi pembanding, tetapi nilai dasar tetap dapat berbeda karena fungsi prediksi berubah.
+
+\FloatBarrier
+Untuk membandingkan metode pada benih yang sama, kami menghitung selisih MCC sebelum pembulatan. Pada A3, kami merata-ratakan 20 penghapusan acak dalam setiap benih sebelum menghitung selisih. Kami melakukan uji dua sisi dengan seluruh 32 pembalikan tanda selisih lima benih dan statistik nilai mutlak rerata. Analisis eksploratif ini terpisah dari uji pada Lampiran A. Hasilnya bersyarat pada panel tetap.
+
+\section{Results and Discussion}\label{sec:5}
+
+\FloatBarrier
+\subsection{RQ1 --- Pemeringkatan dan keputusan pada hari yang berbeda}\label{sec:5.1}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{Rerata lima seed.} \emph{Within} menguji model sumber pada hari uji sumber, \emph{external} pada panel 2019. B0--B5 diuji pada hari uji target. B1--B4 menggunakan 500 label. B5 setara dengan \emph{within} arah sebaliknya. Angka 0,000 dapat berasal dari pembulatan. Tabel menggunakan titik desimal.}\label{tab:4}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\footnotesize
+\begin{tabular}{@{}lllrrrrrrr@{}}\toprule
+Arah & Model & Uji & MCC $\pm$ h & AUC & AP & F1w & TPR & FPR & $\tau$ \\\midrule
+17$\rightarrow$18 & XGB & within & 0.470 $\pm$ 0.188 & 0.955 & 0.894 & 0.770 & 0.295 & 0.001 & 0.500 \\
+17$\rightarrow$18 & XGB & B0 & 0.057 $\pm$ 0.083 & 0.964 & 0.977 & 0.384 & 0.013 & 0.000 & 0.500 \\
+17$\rightarrow$18 & XGB & B5 & 0.032 $\pm$ 0.009 & 0.321 & 0.581 & 0.305 & 0.997 & 0.992 & 0.500 \\
+17$\rightarrow$18 & XGB & external & -0.031 $\pm$ 0.003 & 0.782 & 0.944 & 0.024 & 0.000 & 0.003 & 0.500 \\
+17$\rightarrow$18 & XGB & B1 & 0.009 $\pm$ 0.237 & 0.964 & 0.977 & 0.351 & 0.825 & 0.795 & 0.046 \\
+17$\rightarrow$18 & XGB & B2 & -0.930 $\pm$ 0.002 & 0.060 & 0.445 & 0.033 & 0.060 & 0.987 & 0.500 \\
+17$\rightarrow$18 & XGB & B3 & 0.046 $\pm$ 0.106 & 0.988 & 0.988 & 0.386 & 0.014 & 0.000 & 0.500 \\
+17$\rightarrow$18 & XGB & B4 & 0.630 $\pm$ 0.566 & 0.991 & 0.990 & 0.762 & 0.603 & 0.003 & 0.162 \\
+\addlinespace[3pt]
+17$\rightarrow$18 & RF & within & 0.710 $\pm$ 0.000 & 0.948 & 0.889 & 0.879 & 0.582 & 0.001 & 0.500 \\
+17$\rightarrow$18 & RF & B0 & 0.073 $\pm$ 0.002 & 0.867 & 0.863 & 0.382 & 0.010 & 0.000 & 0.500 \\
+17$\rightarrow$18 & RF & B5 & -0.291 $\pm$ 0.435 & 0.078 & 0.370 & 0.307 & 0.046 & 0.323 & 0.500 \\
+17$\rightarrow$18 & RF & external & -0.021 $\pm$ 0.016 & 0.791 & 0.960 & 0.023 & 0.000 & 0.001 & 0.500 \\
+17$\rightarrow$18 & RF & B1 & 0.458 $\pm$ 0.260 & 0.867 & 0.863 & 0.683 & 0.472 & 0.078 & 0.024 \\
+17$\rightarrow$18 & RF & B2 & -0.222 $\pm$ 0.429 & 0.041 & 0.422 & 0.314 & 0.010 & 0.201 & 0.500 \\
+17$\rightarrow$18 & RF & B3 & 0.073 $\pm$ 0.002 & 0.745 & 0.783 & 0.382 & 0.010 & 0.000 & 0.500 \\
+17$\rightarrow$18 & RF & B4 & 0.167 $\pm$ 0.096 & 0.704 & 0.765 & 0.434 & 0.066 & 0.003 & 0.309 \\
+\addlinespace[3pt]
+18$\rightarrow$17 & XGB & within & 0.032 $\pm$ 0.009 & 0.321 & 0.581 & 0.305 & 0.997 & 0.992 & 0.500 \\
+18$\rightarrow$17 & XGB & B0 & -0.208 $\pm$ 0.033 & 0.386 & 0.237 & 0.569 & 0.000 & 0.149 & 0.500 \\
+18$\rightarrow$17 & XGB & B5 & 0.470 $\pm$ 0.188 & 0.955 & 0.894 & 0.770 & 0.295 & 0.001 & 0.500 \\
+18$\rightarrow$17 & XGB & external & -0.089 $\pm$ 0.083 & 0.513 & 0.875 & 0.036 & 0.008 & 0.032 & 0.500 \\
+18$\rightarrow$17 & XGB & B1 & -0.065 $\pm$ 0.037 & 0.386 & 0.237 & 0.620 & 0.000 & 0.018 & 0.822 \\
+18$\rightarrow$17 & XGB & B2 & 0.623 $\pm$ 0.179 & 0.938 & 0.880 & 0.842 & 0.495 & 0.006 & 0.500 \\
+18$\rightarrow$17 & XGB & B3 & 0.249 $\pm$ 0.103 & 0.782 & 0.625 & 0.685 & 0.109 & 0.005 & 0.500 \\
+18$\rightarrow$17 & XGB & B4 & 0.175 $\pm$ 0.219 & 0.790 & 0.653 & 0.674 & 0.092 & 0.006 & 0.517 \\
+\addlinespace[3pt]
+18$\rightarrow$17 & RF & within & -0.291 $\pm$ 0.435 & 0.078 & 0.370 & 0.307 & 0.046 & 0.323 & 0.500 \\
+18$\rightarrow$17 & RF & B0 & 0.008 $\pm$ 0.018 & 0.403 & 0.230 & 0.631 & 0.015 & 0.013 & 0.500 \\
+18$\rightarrow$17 & RF & B5 & 0.710 $\pm$ 0.000 & 0.948 & 0.889 & 0.879 & 0.582 & 0.001 & 0.500 \\
+18$\rightarrow$17 & RF & external & -0.078 $\pm$ 0.014 & 0.549 & 0.870 & 0.023 & 0.000 & 0.009 & 0.500 \\
+18$\rightarrow$17 & RF & B1 & -0.075 $\pm$ 0.077 & 0.403 & 0.230 & 0.613 & 0.023 & 0.068 & 0.367 \\
+18$\rightarrow$17 & RF & B2 & 0.663 $\pm$ 0.049 & 0.939 & 0.869 & 0.865 & 0.578 & 0.019 & 0.500 \\
+18$\rightarrow$17 & RF & B3 & 0.419 $\pm$ 0.093 & 0.884 & 0.776 & 0.751 & 0.247 & 0.005 & 0.500 \\
+18$\rightarrow$17 & RF & B4 & 0.201 $\pm$ 0.372 & 0.884 & 0.781 & 0.691 & 0.144 & 0.003 & 0.735 \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+Dari 2017 ke 2018, MCC XGB turun dari 0,470 ke 0,057 meskipun AUC berubah dari 0,955 ke 0,964. Pada ambang 0,5, sensitivitas hanya 0,013. Menurunkan ambang melalui B1 meningkatkan sensitivitas menjadi 0,825 sekaligus menghasilkan FPR 0,795. Ambang yang dipilih pada 14--15 Februari tidak memberikan kompromi yang baik pada 16 Februari. RF merespons berbeda. B1 mencapai sensitivitas 0,472 dengan FPR 0,078.
+
+Pada arah 2018 ke 2017, AUC B0 kedua model berada di bawah 0,5. Bahkan pada uji lintas hari dalam 2018, AUC hanya 0,321 untuk XGB dan 0,078 untuk RF. Jadi sumber masalah tidak dapat diatribusikan seluruhnya pada perpindahan dataset. F1w RF sebesar 0,631 di target 2017 juga menyamarkan sensitivitas 0,015 dan MCC 0,008.
+
+Di panel eksternal, serangan mencakup 88,6\% observasi. AP sebesar 0,944 pada XGB sumber 2017 perlu dibaca terhadap prevalensi tinggi tersebut. MCC keempat model sumber bernilai negatif dan sensitivitas rerata tertinggi hanya 0,008. Evaluasi ini terbatas pada dua berkas dan tidak mengukur generalisasi ke seluruh serangan tahun 2019.
+
+\textbf{Audit hasil ekstrem 2018.} Label benign dipetakan ke 0 dan keluarga serangan ke 1. Urutan kelas XGB adalah 0 lalu 1, sehingga kolom kedua menyatakan skor serangan. Hash 76 fitur dan hasil replikasi sesuai dengan artefak awal. Pemeriksaan ini menguji konsistensi internal panel. Kesetaraan satuan dan implementasi ekstraktor antarversi belum dapat dipastikan hanya dari nama kolom.
+
+Pada 16 Februari, 9.321 dari 9.326 serangan merupakan Hulk dan lima lainnya SlowHTTPTest. Untuk B2, rerata median skor per benih adalah 0,897 untuk trafik normal, 0,379 untuk Hulk dan 0,196 untuk SlowHTTPTest. Pada ambang 0,5, rata-rata 98,7\% trafik normal dan 6,0\% Hulk diprediksi sebagai serangan. Tidak ada SlowHTTPTest yang terdeteksi, tetapi lima kasus terlalu sedikit untuk generalisasi. Pembalikan urutan skor B2 menghasilkan ROC-AUC $1-0{,}060=0{,}940$ secara retrospektif. Kami tidak menggunakan label uji untuk mengubah orientasi model.
+
+Pada pemisahan acak dalam hari yang sama, ROC-AUC XGB melebihi 0,999 pada kelima benih. Sebaliknya, pelatihan B5 pada seluruh pool 14--15 Februari menghasilkan ROC-AUC 0,321 untuk XGB dan 0,078 untuk RF. Pemisahan acak dapat mempertemukan trafik yang sangat mirip pada kedua bagian. Kontras ini konsisten dengan perubahan komposisi serangan antarhari, tetapi tidak memisahkan pengaruh hari, keluarga serangan dan proses pencatatan. Pada 24 dari 480 baris evaluasi utama, prediksi konstan membuat penyebut MCC nol. Nilai pelaporan untuk baris tersebut adalah nol.
+
+\FloatBarrier
+\subsection{RQ2 --- Apakah model mengandalkan fitur yang bergeser?}\label{sec:5.2}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{Keterpisahan domain, korelasi peringkat dan MCC ablasi XGB.} S dilaporkan sebagai rerata (minimum--maksimum) antarpasangan seed. Kolom F0 dan penghapusan fitur memakai MCC $\pm$ h.}\label{tab:5}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\footnotesize
+\begin{tabular}{@{}lcccccccc@{}}\toprule
+Arah & \shortstack{AUC\\domain} & $\rho(I,W)$ & $\rho(\mathrm{B0},\mathrm{B3})$ & $S$ sumber & $S$ B0 & $S$ B3 & F0 & \shortstack{Tanpa 5\\teratas} \\\midrule
+17$\rightarrow$18 & 0.996 & 0.452 & 0.892 & \shortstack{0.894\\(0.871--0.946)} & \shortstack{0.862\\(0.833--0.924)} & \shortstack{0.886\\(0.854--0.918)} & \shortstack{0.057\\$\pm$ 0.083} & \shortstack{0.128\\$\pm$ 0.004} \\
+\addlinespace[3pt]
+18$\rightarrow$17 & 0.997 & 0.346 & 0.754 & \shortstack{0.826\\(0.701--0.888)} & \shortstack{0.838\\(0.733--0.884)} & \shortstack{0.865\\(0.817--0.928)} & \shortstack{-0.208\\$\pm$ 0.033} & \shortstack{-0.007\\$\pm$ 0.008} \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{Lima fitur terpenting di sumber per arah.} I B0 dan I B3 dihitung di uji target. W dan KS membandingkan pool awal. W SHAP membandingkan sumber dan hari uji target untuk B0.}\label{tab:6}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\small
+\begin{tabular}{@{}llrrrrrr@{}}\toprule
+Arah & Fitur & I sumber & I B0 & I B3 & W & KS & W SHAP \\\midrule
+17$\rightarrow$18 & bwd packet length std & 1.012 & 0.744 & 0.719 & 0.291 & 0.142 & 0.640 \\
+17$\rightarrow$18 & init\_win\_bytes\_backward & 0.692 & 0.354 & 0.343 & 0.548 & 0.098 & 0.397 \\
+17$\rightarrow$18 & min packet length & 0.649 & 0.250 & 0.303 & 0.215 & 0.203 & 0.685 \\
+17$\rightarrow$18 & init\_win\_bytes\_forward & 0.623 & 0.439 & 0.430 & 0.226 & 0.198 & 0.906 \\
+17$\rightarrow$18 & avg bwd segment size & 0.408 & 0.566 & 0.366 & 0.308 & 0.125 & 0.252 \\
+\addlinespace[3pt]
+18$\rightarrow$17 & min\_seg\_size\_forward & 3.948 & 4.243 & 3.173 & 1.130 & 0.394 & 1.825 \\
+18$\rightarrow$17 & init\_win\_bytes\_forward & 0.911 & 0.955 & 1.176 & 0.295 & 0.194 & 0.268 \\
+18$\rightarrow$17 & bwd packet length std & 0.226 & 0.327 & 0.265 & 1.082 & 0.148 & 0.136 \\
+18$\rightarrow$17 & fwd iat max & 0.104 & 0.177 & 0.159 & 0.280 & 0.203 & 0.085 \\
+18$\rightarrow$17 & init\_win\_bytes\_backward & 0.099 & 0.158 & 0.445 & 0.265 & 0.099 & 0.081 \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+% Figure 5
+\begin{figure}[!htbp]
+\centering\small\sffamily\hyphenpenalty=10000
+\begin{tikzpicture}
+\begin{axis}[plots,width=5.7cm,height=5.9cm,xmin=-0.06,xmax=1.75,ymin=-0.14,ymax=4.65,
+xlabel={$\ln(1+W)$},xtick={0,0.5,1,1.5},ytick={0,1,2,3,4},
+colormap/viridis,point meta min=0,point meta max=1.82490563,
+title={17 $\rightarrow$ 18},ylabel={Mean absolute SHAP (source)}]
+\addplot[only marks,scatter,scatter src=explicit,mark=*,mark size=2.1pt] coordinates {
+(0.18328918,0.00224091) [0.00919839] % ack flag count
+(0.00138634,0.01513990) [0.01084562] % act_data_pkt_fwd
+(0.02259395,0.01549894) [0.01352988] % active max
+(0.04503389,0.00754870) [0.00697554] % active mean
+(0.06058305,0.09675231) [0.10215484] % active min
+(0.03305014,0.00489317) [0.00328825] % active std
+(0.25875457,0.06734509) [0.04479739] % average packet size
+(0.26864455,0.40764837) [0.25242537] % avg bwd segment size
+(0.13350304,0.04269573) [0.08999741] % avg fwd segment size
+(0.00000000,0.00000000) [0.00000000] % bwd avg bulk rate
+(0.00000000,0.00000000) [0.00000000] % bwd avg bytes/bulk
+(0.00000000,0.00000000) [0.00000000] % bwd avg packets/bulk
+(0.00213411,0.08240687) [0.04276303] % bwd header length
+(0.11661889,0.00442217) [0.00322239] % bwd iat max
+(0.10186142,0.00392807) [0.00243920] % bwd iat mean
+(0.07821917,0.00681833) [0.00508583] % bwd iat min
+(0.10817309,0.01564895) [0.00805026] % bwd iat std
+(0.07282801,0.01677939) [0.01514935] % bwd iat total
+(0.26397635,0.00967585) [0.00974978] % bwd packet length max
+(0.26864455,0.03184900) [0.01941279] % bwd packet length mean
+(0.17896157,0.22804028) [0.25514648] % bwd packet length min
+(0.25552649,1.01192319) [0.63957821] % bwd packet length std
+(0.10466510,0.08746974) [0.16441035] % bwd packets/s
+(0.00000000,0.00000000) [0.00000000] % bwd psh flags
+(0.00000000,0.00000000) [0.00000000] % bwd urg flags
+(0.00000000,0.00000000) [0.00000000] % cwe flag count
+(0.15332933,0.00448062) [0.00238530] % down/up ratio
+(1.56202882,0.00000000) [0.00000000] % ece flag count
+(0.15716432,0.08692183) [0.05185479] % fin flag count
+(0.03797486,0.02415810) [0.03007772] % flow bytes/s
+(0.09366035,0.03301557) [0.01696066] % flow duration
+(0.14095647,0.02672758) [0.01377385] % flow iat max
+(0.32969700,0.16644259) [0.10359061] % flow iat mean
+(0.53148958,0.04609953) [0.06524759] % flow iat min
+(0.20518655,0.01754791) [0.02056187] % flow iat std
+(0.12143323,0.03213457) [0.02151615] % flow packets/s
+(0.00000000,0.00000000) [0.00000000] % fwd avg bulk rate
+(0.00000000,0.00000000) [0.00000000] % fwd avg bytes/bulk
+(0.00000000,0.00000000) [0.00000000] % fwd avg packets/bulk
+(0.01113126,0.24066819) [0.28507549] % fwd header length
+(0.14718781,0.01923648) [0.03337208] % fwd iat max
+(0.13479804,0.10493105) [0.15411891] % fwd iat mean
+(0.16882836,0.08394199) [0.06422010] % fwd iat min
+(0.20562442,0.01232262) [0.01021676] % fwd iat std
+(0.09704908,0.13854978) [0.11836910] % fwd iat total
+(0.17683181,0.18466479) [0.08586466] % fwd packet length max
+(0.13350304,0.00567818) [0.01201899] % fwd packet length mean
+(0.13876042,0.02157443) [0.02163523] % fwd packet length min
+(0.15537646,0.14253164) [0.11567186] % fwd packet length std
+(0.11003564,0.00558959) [0.00482120] % fwd packets/s
+(0.02639051,0.01050213) [0.00788491] % fwd psh flags
+(0.00000000,0.00000000) [0.00000000] % fwd urg flags
+(0.19416675,0.08944085) [0.05451578] % idle max
+(0.19567398,0.00834874) [0.00726620] % idle mean
+(0.19487434,0.01550626) [0.01142109] % idle min
+(0.03842983,0.00195328) [0.00223598] % idle std
+(0.43666718,0.69187037) [0.39707632] % init_win_bytes_backward
+(0.20355559,0.62334375) [0.90572034] % init_win_bytes_forward
+(0.26728415,0.04059339) [0.01939541] % max packet length
+(0.19486213,0.64922890) [0.68515748] % min packet length
+(0.01114209,0.29333466) [0.38436792] % min_seg_size_forward
+(0.25265188,0.10273496) [0.08730865] % packet length mean
+(0.26564484,0.16268487) [0.07824855] % packet length std
+(0.24708294,0.03221706) [0.01849109] % packet length variance
+(0.38738301,0.00551341) [0.00434749] % psh flag count
+(1.56202882,0.00000000) [0.00000000] % rst flag count
+(0.00106467,0.03895466) [0.01844197] % subflow bwd bytes
+(0.00180764,0.01229461) [0.01127141] % subflow bwd packets
+(0.04269848,0.01511803) [0.01177614] % subflow fwd bytes
+(0.00179212,0.00428971) [0.00530754] % subflow fwd packets
+(0.02639051,0.00021427) [0.00048468] % syn flag count
+(0.00180764,0.00131286) [0.00124514] % total backward packets
+(0.00179212,0.00019759) [0.00018633] % total fwd packets
+(0.00106439,0.01242291) [0.00440258] % total length of bwd packets
+(0.04269848,0.01264907) [0.01004492] % total length of fwd packets
+(0.19039817,0.01253984) [0.01399347] % urg flag count
+};
+\node[font=\sffamily\scriptsize,anchor=south,fill=white,inner sep=1pt] at (axis cs:0.75000,1.09192) {bwd packet length std};
+\end{axis}
+\end{tikzpicture}\hfill%
+\begin{tikzpicture}
+\begin{axis}[plots,width=5.7cm,height=5.9cm,xmin=-0.06,xmax=1.75,ymin=-0.14,ymax=4.65,
+xlabel={$\ln(1+W)$},xtick={0,0.5,1,1.5},ytick={0,1,2,3,4},
+colormap/viridis,point meta min=0,point meta max=1.82490563,
+title={18 $\rightarrow$ 17},yticklabels={},colorbar,colorbar style={width=2.5mm,ylabel={$W_{\mathrm{SHAP}}$},ytick={0,0.5,1,1.5},tick label style={font=\scriptsize}}]
+\addplot[only marks,scatter,scatter src=explicit,mark=*,mark size=2.1pt] coordinates {
+(0.19520394,0.06165005) [0.03798333] % ack flag count
+(1.21263169,0.02460966) [0.01182697] % act_data_pkt_fwd
+(0.03536500,0.01037234) [0.00389458] % active max
+(0.04243051,0.00025951) [0.00019137] % active mean
+(0.04455163,0.00023649) [0.00017460] % active min
+(0.03558714,0.00065737) [0.00119707] % active std
+(0.57883488,0.06832720) [0.05642393] % average packet size
+(0.70387188,0.06103895) [0.02789197] % avg bwd segment size
+(0.30448143,0.00335891) [0.00343698] % avg fwd segment size
+(0.00000000,0.00000000) [0.00000000] % bwd avg bulk rate
+(0.00000000,0.00000000) [0.00000000] % bwd avg bytes/bulk
+(0.00000000,0.00000000) [0.00000000] % bwd avg packets/bulk
+(0.15020579,0.00964161) [0.01659272] % bwd header length
+(0.19101050,0.00461702) [0.00235100] % bwd iat max
+(0.16146095,0.00038425) [0.00017916] % bwd iat mean
+(0.12810665,0.00643426) [0.00534038] % bwd iat min
+(0.20260165,0.00000000) [0.00000000] % bwd iat std
+(0.08539298,0.00177798) [0.00113932] % bwd iat total
+(0.74139705,0.01111695) [0.00898681] % bwd packet length max
+(0.70387188,0.00798374) [0.00294324] % bwd packet length mean
+(0.23739156,0.00000000) [0.00000000] % bwd packet length min
+(0.73328636,0.22633016) [0.13628074] % bwd packet length std
+(0.09627447,0.05621444) [0.05800241] % bwd packets/s
+(0.00000000,0.00000000) [0.00000000] % bwd psh flags
+(0.00000000,0.00000000) [0.00000000] % bwd urg flags
+(0.00014999,0.00000000) [0.00000000] % cwe flag count
+(0.12228878,0.00471190) [0.01440289] % down/up ratio
+(0.22521064,0.00000000) [0.00000000] % ece flag count
+(0.45641089,0.08061678) [0.01749803] % fin flag count
+(0.20870036,0.01789787) [0.00601341] % flow bytes/s
+(0.11480642,0.02418708) [0.00911681] % flow duration
+(0.23488691,0.00501687) [0.00215033] % flow iat max
+(0.16547468,0.02758245) [0.00870122] % flow iat mean
+(0.19027209,0.09467474) [0.07282318] % flow iat min
+(0.35897409,0.00340174) [0.00276630] % flow iat std
+(0.14205236,0.03159999) [0.01054697] % flow packets/s
+(0.00000000,0.00000000) [0.00000000] % fwd avg bulk rate
+(0.00000000,0.00000000) [0.00000000] % fwd avg bytes/bulk
+(0.00000000,0.00000000) [0.00000000] % fwd avg packets/bulk
+(0.25807412,0.08646211) [0.04313170] % fwd header length
+(0.24688095,0.10393445) [0.08503831] % fwd iat max
+(0.12340305,0.03823155) [0.04519032] % fwd iat mean
+(0.14283139,0.06820545) [0.04350413] % fwd iat min
+(0.46974813,0.00417793) [0.00482754] % fwd iat std
+(0.11880634,0.00435355) [0.02021279] % fwd iat total
+(0.31371140,0.06566910) [0.02961232] % fwd packet length max
+(0.30448143,0.00068814) [0.00016974] % fwd packet length mean
+(0.23649714,0.00047073) [0.00059461] % fwd packet length min
+(0.29546019,0.00933742) [0.00679460] % fwd packet length std
+(0.13111979,0.04777787) [0.01122413] % fwd packets/s
+(0.02714077,0.00000000) [0.00000000] % fwd psh flags
+(0.00014999,0.00000000) [0.00000000] % fwd urg flags
+(0.36388762,0.00584560) [0.00437643] % idle max
+(0.37392810,0.00000000) [0.00000000] % idle mean
+(0.37536561,0.00211876) [0.00118179] % idle min
+(0.04928231,0.00182042) [0.00047310] % idle std
+(0.23470630,0.09894337) [0.08148632] % init_win_bytes_backward
+(0.25834021,0.91133694) [0.26830659] % init_win_bytes_forward
+(0.76359881,0.00000000) [0.00000000] % max packet length
+(0.22089744,0.00000000) [0.00000000] % min packet length
+(0.75597237,3.94821086) [1.82490563] % min_seg_size_forward
+(0.55679525,0.00669710) [0.03046960] % packet length mean
+(0.72941547,0.00527470) [0.00342503] % packet length std
+(1.59747560,0.00060985) [0.00008584] % packet length variance
+(0.33926547,0.00109042) [0.00090079] % psh flag count
+(0.22521064,0.00000000) [0.00000000] % rst flag count
+(0.20131175,0.00778092) [0.00666268] % subflow bwd bytes
+(0.14328244,0.00824528) [0.00183304] % subflow bwd packets
+(0.31129346,0.06486350) [0.01044554] % subflow fwd bytes
+(0.26300786,0.00170157) [0.00042979] % subflow fwd packets
+(0.02714077,0.00000000) [0.00000000] % syn flag count
+(0.14328244,0.00000000) [0.00000000] % total backward packets
+(0.26300786,0.00000000) [0.00000000] % total fwd packets
+(0.20138110,0.00000000) [0.00000000] % total length of bwd packets
+(0.31129346,0.00931831) [0.00166883] % total length of fwd packets
+(0.24399533,0.00518577) [0.00954258] % urg flag count
+};
+\node[font=\sffamily\scriptsize,anchor=south,fill=white,inner sep=1pt] at (axis cs:0.75597,4.02821) {min\_seg\_size\_forward};
+\end{axis}
+\end{tikzpicture}
+\par\normalfont\small\caption{Each point represents one feature. The horizontal axis uses $\ln(1+W)$ to reduce the influence of extreme values. Color indicates the Wasserstein distance between signed SHAP distributions. Several features may overlap.}\label{fig:5}
+\end{figure}
+
+AUC domain sedikitnya 0,996 menunjukkan bahwa model mudah membedakan asal data. Hubungan peringkat I dan W positif pada kedua arah. Akan tetapi, perubahan nilai fitur dan perubahan kontribusinya tidak selalu sejalan. Pada 17$\rightarrow$18, W untuk \texttt{init\_win\_bytes\_forward} hanya 0,226 tetapi W SHAP mencapai 0,906. Pada 18$\rightarrow$17, \texttt{bwd packet length std} memiliki W 1,082 dengan W SHAP 0,136. Kedua ukuran juga memakai hari target berbeda sehingga selisihnya tidak mengisolasi respons model terhadap satu fitur.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{Fitur dominan menurut kelas dan keputusan awal XGB.} Pasangan angka menunjukkan rerata absolut dan rerata bertanda dalam log-odds. Setiap seed dengan kelompok tidak kosong mendapat bobot sama. N adalah ukuran kelompok sebelum pengambilan sampel. Kolom B3 mengikuti anggota kelompok B0, termasuk yang berubah keputusan.}\label{tab:7}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\footnotesize
+\begin{tabular}{@{}llrrrL{4.45cm}L{4.45cm}@{}}\toprule
+Arah & Kelompok & Seed aktif & Min N & Maks N & B0 & B3 \\\midrule
+17$\rightarrow$18 & normal & 5 & 10674 & 10674 & bwd packet length std\newline (1.07, -1.07) & bwd packet length std\newline (1.05, -1.05) \\
+17$\rightarrow$18 & attack & 5 & 9326 & 9326 & init\_win\_bytes\_forward\newline (0.63, +0.59) & init\_win\_bytes\_forward\newline (0.55, +0.42) \\
+17$\rightarrow$18 & TP & 3 & 11 & 300 & init\_win\_bytes\_forward\newline (0.67, +0.67) & init\_win\_bytes\_forward\newline (0.59, +0.25) \\
+17$\rightarrow$18 & TN & 5 & 10673 & 10674 & bwd packet length std\newline (1.07, -1.07) & bwd packet length std\newline (1.05, -1.05) \\
+17$\rightarrow$18 & FP & 2 & 1 & 1 & init\_win\_bytes\_forward\newline (0.73, +0.73) & init\_win\_bytes\_forward\newline (0.82, -0.82) \\
+17$\rightarrow$18 & FN & 5 & 9026 & 9326 & init\_win\_bytes\_forward\newline (0.63, +0.60) & init\_win\_bytes\_forward\newline (0.54, +0.43) \\
+17$\rightarrow$18 & recovered & 3 & 3 & 386 & init\_win\_bytes\_backward\newline (0.71, +0.53) & init\_win\_bytes\_backward\newline (0.73, +0.48) \\
+\addlinespace[3pt]
+18$\rightarrow$17 & normal & 5 & 14757 & 14757 & min\_seg\_size\_forward\newline (4.35, -0.09) & min\_seg\_size\_forward\newline (3.23, -0.22) \\
+18$\rightarrow$17 & attack & 5 & 5243 & 5243 & min\_seg\_size\_forward\newline (3.86, -3.60) & min\_seg\_size\_forward\newline (2.98, -2.75) \\
+18$\rightarrow$17 & TP & 2 & 1 & 2 & min\_seg\_size\_forward\newline (5.55, +5.55) & min\_seg\_size\_forward\newline (3.34, +3.34) \\
+18$\rightarrow$17 & TN & 5 & 12073 & 13272 & min\_seg\_size\_forward\newline (4.12, -1.16) & min\_seg\_size\_forward\newline (3.12, -0.96) \\
+18$\rightarrow$17 & FP & 5 & 1485 & 2684 & min\_seg\_size\_forward\newline (5.82, +5.82) & min\_seg\_size\_forward\newline (3.83, +3.83) \\
+18$\rightarrow$17 & FN & 5 & 5241 & 5243 & min\_seg\_size\_forward\newline (3.86, -3.54) & min\_seg\_size\_forward\newline (2.97, -2.69) \\
+18$\rightarrow$17 & recovered & 5 & 301 & 802 & min\_seg\_size\_forward\newline (4.14, -4.09) & bwd packet length max\newline (3.79, +3.79) \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+Pada 18$\rightarrow$17, \texttt{min\_seg\_size\_forward} menaikkan margin serangan pada FP (+5,82) dan menurunkannya pada FN ($-$3,54). Rerata bertanda untuk semua trafik normal ($-$0,09) menyamarkan dua pola yang berbeda pada TN dan FP. Pada 17$\rightarrow$18, \texttt{init\_win\_bytes\_forward} justru memberi kontribusi positif pada FN (+0,60). Kontribusi tersebut tidak cukup untuk mengatasi bias dan kontribusi fitur lain. Kelompok FP arah ini hanya berisi satu kasus pada masing-masing dari dua seed, sehingga pola FP tidak dapat digeneralisasi.
+
+\FloatBarrier
+\subsection{RQ3 --- Uji seleksi dan penghapusan fitur}\label{sec:5.3}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{MCC $\pm$ h untuk seleksi fitur XGB tanpa label target.} F1 menggunakan gain, F2 menggunakan SHAP, F3 memilih W rendah, F4 menggabungkan SHAP dan W, serta F5 memilih secara acak. F0 tercantum pada Tabel~\ref{tab:5}.}\label{tab:8}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\footnotesize
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+Arah & k & F1 & F2 & F3 & F4 & F5 \\\midrule
+17$\rightarrow$18 & 5 & 0.017 $\pm$ 0.056 & -0.004 $\pm$ 0.004 & 0.000 $\pm$ 0.000 & 0.026 $\pm$ 0.044 & 0.031 $\pm$ 0.095 \\
+17$\rightarrow$18 & 10 & 0.140 $\pm$ 0.034 & 0.006 $\pm$ 0.016 & 0.000 $\pm$ 0.000 & 0.068 $\pm$ 0.009 & 0.082 $\pm$ 0.073 \\
+17$\rightarrow$18 & 20 & 0.064 $\pm$ 0.070 & 0.053 $\pm$ 0.090 & 0.000 $\pm$ 0.000 & 0.027 $\pm$ 0.042 & 0.081 $\pm$ 0.097 \\
+\addlinespace[3pt]
+18$\rightarrow$17 & 5 & -0.223 $\pm$ 0.162 & -0.122 $\pm$ 0.100 & 0.000 $\pm$ 0.000 & 0.008 $\pm$ 0.132 & -0.011 $\pm$ 0.036 \\
+18$\rightarrow$17 & 10 & -0.120 $\pm$ 0.065 & -0.106 $\pm$ 0.025 & 0.000 $\pm$ 0.000 & 0.034 $\pm$ 0.106 & 0.063 $\pm$ 0.157 \\
+18$\rightarrow$17 & 20 & -0.213 $\pm$ 0.051 & -0.176 $\pm$ 0.067 & -0.040 $\pm$ 0.027 & -0.029 $\pm$ 0.019 & -0.007 $\pm$ 0.050 \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+Pada 17$\rightarrow$18 dengan sepuluh fitur, F2 tertinggal 0,134 dari F1 (p Holm = 0,0121). F4 tidak konsisten mengungguli F5 pada kedua arah. Seleksi berdasarkan W rendah saja menghasilkan MCC mendekati nol pada kebanyakan konfigurasi. Fitur yang serupa distribusinya dapat membawa sedikit informasi untuk membedakan kelas.
+
+Penghapusan lima fitur SHAP teratas meningkatkan rerata MCC dari 0,057 ke 0,128 dan dari $-$0,208 ke $-$0,007. Nilai akhir arah kedua masih dekat nol. Karena model dilatih ulang, perubahan itu mencakup interaksi dan substitusi antarprediktor. Pada kontrol dengan urutan kolom tetap (Tabel~\ref{tab:A3}), A1 mencapai MCC 0,127 dan $-$0,002, dibandingkan dengan 0,074 dan $-$0,202 untuk A3. Pada arah balik, penghapusan berdasarkan gain mencapai 0,008. Selisih terhadap pilihan acak tidak menunjukkan keunggulan khusus SHAP atas semua peringkat lain. Simpangan baku MCC untuk 100 pelatihan acak per arah adalah 0,066 dan 0,056. Himpunan ini berbagi panel dan benih sehingga tidak diperlakukan sebagai 100 replikasi independen.
+
+\FloatBarrier
+\subsection{RQ4 --- Adaptasi dengan anggaran label terbatas}\label{sec:5.4}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{MCC $\pm$ h menurut jumlah label target.} Tiap baris memakai total label yang sama untuk empat strategi.}\label{tab:9}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\footnotesize
+\begin{tabular}{@{}llrrrrr@{}}\toprule
+Arah & Model & n & B1 & B2 & B3 & B4 \\\midrule
+17$\rightarrow$18 & XGB & 50 & -0.045 $\pm$ 0.063 & 0.022 $\pm$ 0.081 & 0.099 $\pm$ 0.109 & 0.424 $\pm$ 0.614 \\
+17$\rightarrow$18 & XGB & 250 & -0.007 $\pm$ 0.247 & -0.722 $\pm$ 0.521 & 0.140 $\pm$ 0.107 & 0.145 $\pm$ 0.171 \\
+17$\rightarrow$18 & XGB & 500 & 0.009 $\pm$ 0.237 & -0.930 $\pm$ 0.002 & 0.046 $\pm$ 0.106 & 0.630 $\pm$ 0.566 \\
+17$\rightarrow$18 & XGB & 2500 & -0.057 $\pm$ 0.047 & -0.225 $\pm$ 0.488 & 0.081 $\pm$ 0.020 & -0.049 $\pm$ 0.558 \\
+17$\rightarrow$18 & XGB & 5000 & -0.047 $\pm$ 0.036 & -0.415 $\pm$ 0.609 & -0.391 $\pm$ 0.383 & -0.116 $\pm$ 0.258 \\
+\addlinespace[3pt]
+17$\rightarrow$18 & RF & 50 & 0.387 $\pm$ 0.419 & 0.027 $\pm$ 0.076 & 0.073 $\pm$ 0.002 & 0.161 $\pm$ 0.207 \\
+17$\rightarrow$18 & RF & 250 & 0.490 $\pm$ 0.253 & 0.007 $\pm$ 0.013 & 0.072 $\pm$ 0.001 & 0.113 $\pm$ 0.132 \\
+17$\rightarrow$18 & RF & 500 & 0.458 $\pm$ 0.260 & -0.222 $\pm$ 0.429 & 0.073 $\pm$ 0.002 & 0.167 $\pm$ 0.096 \\
+17$\rightarrow$18 & RF & 2500 & 0.465 $\pm$ 0.255 & -0.401 $\pm$ 0.402 & 0.073 $\pm$ 0.002 & 0.089 $\pm$ 0.030 \\
+17$\rightarrow$18 & RF & 5000 & 0.458 $\pm$ 0.260 & -0.490 $\pm$ 0.563 & 0.072 $\pm$ 0.001 & 0.127 $\pm$ 0.143 \\
+\addlinespace[3pt]
+18$\rightarrow$17 & XGB & 50 & -0.126 $\pm$ 0.162 & 0.101 $\pm$ 0.266 & -0.086 $\pm$ 0.049 & -0.069 $\pm$ 0.053 \\
+18$\rightarrow$17 & XGB & 250 & -0.065 $\pm$ 0.037 & 0.553 $\pm$ 0.244 & 0.153 $\pm$ 0.223 & 0.028 $\pm$ 0.119 \\
+18$\rightarrow$17 & XGB & 500 & -0.065 $\pm$ 0.037 & 0.623 $\pm$ 0.179 & 0.249 $\pm$ 0.103 & 0.175 $\pm$ 0.219 \\
+18$\rightarrow$17 & XGB & 2500 & -0.050 $\pm$ 0.013 & 0.701 $\pm$ 0.009 & 0.470 $\pm$ 0.255 & 0.393 $\pm$ 0.202 \\
+18$\rightarrow$17 & XGB & 5000 & -0.064 $\pm$ 0.038 & 0.704 $\pm$ 0.002 & 0.332 $\pm$ 0.010 & 0.308 $\pm$ 0.022 \\
+\addlinespace[3pt]
+18$\rightarrow$17 & RF & 50 & -0.133 $\pm$ 0.082 & 0.345 $\pm$ 0.236 & 0.025 $\pm$ 0.098 & 0.006 $\pm$ 0.023 \\
+18$\rightarrow$17 & RF & 250 & -0.104 $\pm$ 0.049 & 0.599 $\pm$ 0.195 & 0.319 $\pm$ 0.022 & 0.147 $\pm$ 0.333 \\
+18$\rightarrow$17 & RF & 500 & -0.075 $\pm$ 0.077 & 0.663 $\pm$ 0.049 & 0.419 $\pm$ 0.093 & 0.201 $\pm$ 0.372 \\
+18$\rightarrow$17 & RF & 2500 & -0.099 $\pm$ 0.051 & 0.706 $\pm$ 0.003 & 0.708 $\pm$ 0.005 & 0.705 $\pm$ 0.006 \\
+18$\rightarrow$17 & RF & 5000 & -0.099 $\pm$ 0.051 & 0.708 $\pm$ 0.002 & 0.709 $\pm$ 0.002 & 0.700 $\pm$ 0.022 \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+% Figure 6
+\begin{figure}[!htbp]
+\centering\small\sffamily\hyphenpenalty=10000
+\tikz[baseline=-.5ex]{\draw[gray,dashed,thick] (0,0)--(.5,0);} B0\quad
+\tikz[baseline=-.5ex]{\fill[navy] (0,0) circle(2pt);} B1\quad
+\tikz[baseline=-.5ex]{\fill[rust] (-2pt,-2pt) rectangle (2pt,2pt);} B2\quad
+\tikz[baseline=-.5ex]{\fill[sea] (0,3pt)--(-3pt,-2pt)--(3pt,-2pt)--cycle;} B3\quad
+\tikz[baseline=-.5ex]{\fill[violet] (0,3pt)--(-3pt,0)--(0,-3pt)--(3pt,0)--cycle;} B4
+\par\smallskip
+\begin{tikzpicture}
+\begin{axis}[plots,width=6.25cm,height=4cm,xmin=-.2,xmax=4.2,ymin=-1.05,ymax=1.05,
+ytick={-1,-.5,0,.5,1},xtick={0,1,2,3,4},xticklabels={50,250,500,2500,5000},
+title={17 $\rightarrow$ 18   XGB},ylabel={MCC},xticklabels={}]
+\addplot[gray,dashed,thick,mark=none] coordinates {(-.2,0.0565824) (4.2,0.0565824)};
+\addplot[thick,mark size=1.9pt,navy,mark=*] coordinates {(0,-0.0447799) (1,-0.0066142) (2,0.0094498) (3,-0.0571171) (4,-0.0474311)};
+\addplot[thick,mark size=1.9pt,rust,mark=square*] coordinates {(0,0.0216195) (1,-0.7219721) (2,-0.9304776) (3,-0.2247704) (4,-0.4145380)};
+\addplot[thick,mark size=1.9pt,sea,mark=triangle*] coordinates {(0,0.0989308) (1,0.1398884) (2,0.0464174) (3,0.0806616) (4,-0.3912432)};
+\addplot[thick,mark size=1.9pt,violet,mark=diamond*] coordinates {(0,0.4242960) (1,0.1451493) (2,0.6297490) (3,-0.0489072) (4,-0.1161154)};
+\end{axis}
+\end{tikzpicture}\hfill%
+\begin{tikzpicture}
+\begin{axis}[plots,width=6.25cm,height=4cm,xmin=-.2,xmax=4.2,ymin=-1.05,ymax=1.05,
+ytick={-1,-.5,0,.5,1},xtick={0,1,2,3,4},xticklabels={50,250,500,2500,5000},
+title={17 $\rightarrow$ 18   RF},yticklabels={},xticklabels={}]
+\addplot[gray,dashed,thick,mark=none] coordinates {(-.2,0.0727392) (4.2,0.0727392)};
+\addplot[thick,mark size=1.9pt,navy,mark=*] coordinates {(0,0.3865097) (1,0.4901455) (2,0.4575718) (3,0.4654203) (4,0.4575718)};
+\addplot[thick,mark size=1.9pt,rust,mark=square*] coordinates {(0,0.0271972) (1,0.0066401) (2,-0.2218342) (3,-0.4005217) (4,-0.4904306)};
+\addplot[thick,mark size=1.9pt,sea,mark=triangle*] coordinates {(0,0.0727943) (1,0.0723211) (2,0.0728748) (3,0.0728640) (4,0.0716003)};
+\addplot[thick,mark size=1.9pt,violet,mark=diamond*] coordinates {(0,0.1608237) (1,0.1127933) (2,0.1669540) (3,0.0889920) (4,0.1269146)};
+\end{axis}
+\end{tikzpicture}\par\smallskip
+\begin{tikzpicture}
+\begin{axis}[plots,width=6.25cm,height=4cm,xmin=-.2,xmax=4.2,ymin=-1.05,ymax=1.05,
+ytick={-1,-.5,0,.5,1},xtick={0,1,2,3,4},xticklabels={50,250,500,2500,5000},
+title={18 $\rightarrow$ 17   XGB},ylabel={MCC},xlabel={Target labels}]
+\addplot[gray,dashed,thick,mark=none] coordinates {(-.2,-0.2083954) (4.2,-0.2083954)};
+\addplot[thick,mark size=1.9pt,navy,mark=*] coordinates {(0,-0.1261269) (1,-0.0646051) (2,-0.0646051) (3,-0.0497134) (4,-0.0636148)};
+\addplot[thick,mark size=1.9pt,rust,mark=square*] coordinates {(0,0.1007614) (1,0.5531426) (2,0.6230928) (3,0.7011960) (4,0.7037564)};
+\addplot[thick,mark size=1.9pt,sea,mark=triangle*] coordinates {(0,-0.0857388) (1,0.1530345) (2,0.2493920) (3,0.4702518) (4,0.3318219)};
+\addplot[thick,mark size=1.9pt,violet,mark=diamond*] coordinates {(0,-0.0693289) (1,0.0284462) (2,0.1751439) (3,0.3933082) (4,0.3075804)};
+\end{axis}
+\end{tikzpicture}\hfill%
+\begin{tikzpicture}
+\begin{axis}[plots,width=6.25cm,height=4cm,xmin=-.2,xmax=4.2,ymin=-1.05,ymax=1.05,
+ytick={-1,-.5,0,.5,1},xtick={0,1,2,3,4},xticklabels={50,250,500,2500,5000},
+title={18 $\rightarrow$ 17   RF},yticklabels={},xlabel={Target labels}]
+\addplot[gray,dashed,thick,mark=none] coordinates {(-.2,0.0082989) (4.2,0.0082989)};
+\addplot[thick,mark size=1.9pt,navy,mark=*] coordinates {(0,-0.1325731) (1,-0.1037686) (2,-0.0753005) (3,-0.0990823) (4,-0.0990823)};
+\addplot[thick,mark size=1.9pt,rust,mark=square*] coordinates {(0,0.3452468) (1,0.5993982) (2,0.6629752) (3,0.7061064) (4,0.7083023)};
+\addplot[thick,mark size=1.9pt,sea,mark=triangle*] coordinates {(0,0.0252089) (1,0.3193991) (2,0.4190606) (3,0.7076211) (4,0.7091666)};
+\addplot[thick,mark size=1.9pt,violet,mark=diamond*] coordinates {(0,0.0058286) (1,0.1474021) (2,0.2007247) (3,0.7048712) (4,0.6999742)};
+\end{axis}
+\end{tikzpicture}
+\par\normalfont\small\caption{Mean MCC by target label budget. Equally spaced ticks represent successive budgets. The dashed line shows the source baseline (B0).}\label{fig:6}
+\end{figure}
+
+Pada 17$\rightarrow$18 dengan 500 label, XGB B2 hampir membalik keputusan yang diharapkan (MCC $-$0,930, TPR 0,060 dan FPR 0,987). Penambahan sumber dalam B3 memberi selisih positif 0,977 tetapi hanya menghasilkan MCC 0,046. B4 mencapai 0,630 dengan variasi besar. MCC untuk seed 42, 1, 7, 123 dan 2024 berturut-turut 0,966, 0,955, 0,941, 0,287 dan 0,000. Pada seed terakhir, seluruh observasi diprediksi normal meskipun AUC sebesar 0,993. Rerata B4 turun menjadi $-$0,049 pada 2.500 label. Kurva ini tidak menunjukkan pemulihan yang konsisten ketika jumlah label bertambah.
+
+Pada 18$\rightarrow$17, B2 mengungguli B3 dengan 500 label pada XGB dan RF. Penalti rerata akibat penggabungan sumber masing-masing 0,374 dan 0,244, dengan p Holm 0,0236 dan 0,0306. Pada 5.000 label RF, selisih rerata kedua strategi tinggal sekitar 0,001. Dampak pencampuran sumber bergantung pada komposisi data dan model. Data ini tidak mengisolasi mekanisme penyebab transfer negatif.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{Transisi XGB dari B0 ke B3 dengan 500 label.} RR dan DLR dalam persen. NA menunjukkan tidak ada TP awal.}\label{tab:10}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\footnotesize
+\begin{tabular}{@{}llrrrrrrrr@{}}\toprule
+Arah & Seed & FN awal & TP awal & FN $\rightarrow$ TP & TP $\rightarrow$ FN & RR & DLR & FP $\rightarrow$ TN & TN $\rightarrow$ FP \\\midrule
+17$\rightarrow$18 & 42 & 9315 & 11 & 3 & 9 & 0.032 & 81.82 & 0 & 0 \\
+17$\rightarrow$18 & 1 & 9048 & 278 & 386 & 0 & 4.266 & 0.00 & 1 & 0 \\
+17$\rightarrow$18 & 7 & 9326 & 0 & 0 & 0 & 0.000 & NA & 0 & 0 \\
+17$\rightarrow$18 & 123 & 9026 & 300 & 0 & 300 & 0.000 & 100.00 & 1 & 0 \\
+17$\rightarrow$18 & 2024 & 9326 & 0 & 5 & 0 & 0.054 & NA & 0 & 0 \\
+\addlinespace[3pt]
+18$\rightarrow$17 & 42 & 5243 & 0 & 305 & 0 & 5.817 & NA & 1890 & 24 \\
+18$\rightarrow$17 & 1 & 5242 & 1 & 761 & 0 & 14.517 & 0.00 & 2197 & 20 \\
+18$\rightarrow$17 & 7 & 5243 & 0 & 802 & 0 & 15.297 & NA & 1423 & 6 \\
+18$\rightarrow$17 & 123 & 5243 & 0 & 301 & 0 & 5.741 & NA & 2537 & 31 \\
+18$\rightarrow$17 & 2024 & 5241 & 2 & 688 & 2 & 13.127 & 100.00 & 2641 & 10 \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+Perbandingan agregat B0 dengan B3 pada 17$\rightarrow$18 menunjukkan kenaikan bersih rata-rata 17 deteksi serangan per benih. Dengan mencocokkan ID aliran, EC-SHAP memisahkan perubahan itu menjadi 78,8 deteksi yang pulih dan 61,8 deteksi yang hilang. Pemisahan ini menentukan kelompok aliran yang perlu dijelaskan dengan SHAP. Jumlah transisi diperoleh dari pasangan keputusan, tanpa memerlukan atribusi fitur.
+
+Pada 17$\rightarrow$18, tiga serangan kembali terdeteksi pada seed 42 tetapi sembilan deteksi awal hilang. Pada seed 123, seluruh 300 deteksi awal hilang. Sebaliknya, pada 18$\rightarrow$17 terdapat 301--802 FN yang kembali terdeteksi per seed dengan paling banyak dua TP yang hilang. Perhitungan ini melacak ID yang sama di dalam setiap seed. Menjumlahkannya antar-seed akan menghitung sebagian aliran berulang kali.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{Contoh lokal FN yang menjadi TP pada seed 42.} Skor adalah probabilitas keluaran model. Bias dan kontribusi berada di ruang log-odds. Hanya tiga kontribusi absolut terbesar ditampilkan.}\label{tab:11}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\footnotesize
+\begin{tabular}{@{}lrllrrL{5cm}@{}}\toprule
+Arah & Seed & ID & Model & Skor & Bias & Tiga kontribusi terbesar \\\midrule
+17$\rightarrow$18 & 42 & 9753707950848202758 & B0 & 0.35903 & -2.290 & bwd packet length std -0.94\newline init\_win\_bytes\_backward +0.90\newline avg bwd segment size -0.74 \\
+17$\rightarrow$18 & 42 & 9753707950848202758 & B3 & 0.51239 & -2.298 & init\_win\_bytes\_backward +0.97\newline bwd packet length std -0.89\newline avg bwd segment size -0.48 \\
+\addlinespace[3pt]
+18$\rightarrow$17 & 42 & 17121528446057169142 & B0 & 0.00028 & -2.655 & min\_seg\_size\_forward -4.06\newline init\_win\_bytes\_forward -1.21\newline packet length mean -0.14 \\
+18$\rightarrow$17 & 42 & 17121528446057169142 & B3 & 0.52545 & -2.624 & bwd packet length max +3.35\newline min\_seg\_size\_forward -2.71\newline init\_win\_bytes\_forward -0.53 \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+Pada contoh 18$\rightarrow$17, skor berubah dari 0,00028 menjadi 0,52545. Kontribusi negatif \texttt{min\_seg\_size\_forward} melemah, sementara \texttt{bwd packet length max} memberikan kontribusi +3,35 setelah adaptasi. Pada contoh 17$\rightarrow$18, penalti \texttt{avg bwd segment size} berkurang dari $-$0,74 menjadi $-$0,48. Kedua skor akhir hanya sedikit melampaui ambang. Hasil individual ini menjelaskan perubahan keputusan dan tidak menetapkan hubungan sebab akibat antara fitur trafik dan serangan.
+
+\textbf{Perubahan margin pada aliran yang sama.} Pada 17$\rightarrow$18, untuk transisi B0 ke B3, rerata perubahan margin berbasis lintasan pohon adalah +0,709 untuk FN yang pulih, $-$1,257 untuk TP yang hilang dan $-$0,074 untuk FN yang tetap terlewat. Pada kelompok TP yang hilang, perubahan nilai dasar menyumbang $-$0,003 dan jumlah perubahan kontribusi fitur $-$1,254. Rerata hanya mencakup benih dengan kelompok terisi. Pada benih 42, sembilan deteksi hilang dari sebelas TP awal. Karena penyebutnya kecil, DLR 81,82\% harus dibaca bersama hitungan absolut.
+
+Pada 18$\rightarrow$17, B2 memulihkan rata-rata 2.593,8 deteksi per benih dan B3 memulihkan 571,4. Rerata kenaikan margin kelompok yang pulih masing-masing 9,847 dan 8,934. Kelompok ini berbeda anggotanya. B2 juga menghasilkan rata-rata 80,2 alarm baru per benih, sedangkan B3 menghasilkan 18,2. Perbandingan ini memperlihatkan biaya tambahan dari pemulihan deteksi.
+
+Pada subsampel 18$\rightarrow$17 dengan latar bersama, perubahan rerata atribusi panjang paket balik maksimum untuk FN yang pulih mencapai +3,945, dibandingkan dengan +3,783 berdasarkan lintasan pohon pada aliran yang sama. Pada FN yang tetap terlewat, nilainya +2,137 dan +1,957. Kontribusi positif satu fitur dapat muncul pada kedua kelompok. Pada 17$\rightarrow$18, perubahan atribusi jendela awal arah maju untuk TP yang hilang adalah $-$0,746 dan $-$0,757. Arah perubahan pada contoh tersebut konsisten, sedangkan besarnya bergantung pada acuan.
+
+Tabel~\ref{tab:12} membandingkan strategi adaptasi pada lima benih XGB. B0 memakai nol label target sebagai acuan. B1 sampai B4 dan seluruh varian B6 menggunakan anggaran total 500 label target. Persentase B6 menyatakan bobot total domain target dalam pelatihan. B5 memakai 50.000 label dan dilaporkan terpisah pada Tabel~\ref{tab:4}.
+
+\begin{table}[!htbp]\centering\small
+\caption{\textbf{Kinerja XGBoost menurut strategi adaptasi dan bobot target.}}\label{tab:12}
+\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.13}
+\begin{lrbox}{\paperTable}\small
+\begin{tabular}{@{}lllrrrr@{}}\toprule
+Arah & Kode & Strategi & MCC & ROC-AUC & Recall & FPR\\\midrule
+17$\rightarrow$18 & B0 & Sumber saja & 0.0566 & 0.9637 & 0.0126 & 0.0000\\
+17$\rightarrow$18 & B1 & Penyesuaian ambang & 0.0094 & 0.9637 & 0.8255 & 0.7955\\
+17$\rightarrow$18 & B2 & Target saja & $-0.9305$ & 0.0602 & 0.0600 & 0.9870\\
+17$\rightarrow$18 & B3 & Gabungan seragam & 0.0464 & 0.9879 & 0.0145 & 0.0000\\
+17$\rightarrow$18 & B4 & Gabungan dan ambang & 0.6297 & 0.9914 & 0.6029 & 0.0032\\
+17$\rightarrow$18 & B6 (25\%) & Gabungan berbobot & 0.1951 & 0.9677 & 0.0770 & 0.0017\\
+17$\rightarrow$18 & B6 (50\%) & Gabungan berbobot & 0.2228 & 0.9822 & 0.1109 & 0.0081\\
+17$\rightarrow$18 & B6 (75\%) & Gabungan berbobot & 0.2367 & 0.8176 & 0.1178 & 0.0033\\
+\midrule
+18$\rightarrow$17 & B0 & Sumber saja & $-0.2084$ & 0.3856 & 0.0001 & 0.1489\\
+18$\rightarrow$17 & B1 & Penyesuaian ambang & $-0.0646$ & 0.3856 & 0.0000 & 0.0182\\
+18$\rightarrow$17 & B2 & Target saja & 0.6231 & 0.9381 & 0.4948 & 0.0062\\
+18$\rightarrow$17 & B3 & Gabungan seragam & 0.2494 & 0.7821 & 0.1090 & 0.0053\\
+18$\rightarrow$17 & B4 & Gabungan dan ambang & 0.1751 & 0.7904 & 0.0919 & 0.0057\\
+18$\rightarrow$17 & B6 (25\%) & Gabungan berbobot & 0.5995 & 0.8825 & 0.4652 & 0.0057\\
+18$\rightarrow$17 & B6 (50\%) & Gabungan berbobot & 0.5215 & 0.9119 & 0.3801 & 0.0033\\
+18$\rightarrow$17 & B6 (75\%) & Gabungan berbobot & 0.6756 & 0.9329 & 0.5461 & 0.0035\\
+\bottomrule\end{tabular}\end{lrbox}\fitTable\end{table}
+
+Pada 18$\rightarrow$17 (Tabel~\ref{tab:12}), semua bobot B6 menghasilkan rerata MCC lebih tinggi daripada B3. Pada bobot target 0,75, MCC mencapai 0,676 dan melampaui rerata B2 sebesar 0,623. Pada 17$\rightarrow$18, kenaikan MCC terhadap B3 disertai penurunan ROC-AUC pada ketiga bobot. Hasil ini menunjukkan bahwa besarnya pengaruh sumber bergantung pada pembobotan. Perbandingan ini deskriptif dan tidak menetapkan bobot optimal untuk hari berikutnya.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{Rerata MCC pada hari tambahan tahun 2018.} Setiap panel berisi 20.000 aliran. Tiga kolom terakhir menunjukkan B6 menurut bobot target.}\label{tab:13}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\footnotesize
+\begin{tabular}{@{}lrrrrrrrrr@{}}\toprule
+Hari & Serangan & B0 & B1 & B2 & B3 & B4 & 0,25 & 0,50 & 0,75 \\\midrule
+21-02 & 11777 & 0.0000 & 0.1050 & 0.0000 & 0.0000 & 0.0000 & 0.0000 & 0.0000 & 0.0000 \\
+\addlinespace[3pt]
+22-02 & 8 & -0.0003 & -0.0012 & -0.0004 & -0.0003 & -0.0017 & -0.0003 & -0.0002 & -0.0002 \\
+\addlinespace[3pt]
+02-03 & 3984 & -0.0076 & -0.0813 & -0.0076 & -0.0076 & -0.0329 & -0.0064 & -0.0060 & -0.0065 \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+Pada 21 Februari (Tabel~\ref{tab:13}), B1 mencapai sensitivitas 0,054 dan FPR 0,003. Strategi lain tidak mendeteksi serangan pada hari tersebut. Pada 22 Februari hanya delapan serangan yang tersisa sehingga perubahan satu prediksi menggeser sensitivitas per benih sebesar 12,5 poin persentase. Pada 2 Maret, B6 dengan bobot 0,50 mencapai ROC-AUC 0,970 tetapi sensitivitas nol pada ambang 0,5. Dengan demikian, kualitas pemeringkatan yang tinggi kembali disertai kegagalan keputusan pada ambang tetap.
+
+\FloatBarrier
+\FloatBarrier\subsubsection*{Perbandingan Berpasangan dengan Metode Acuan}
+
+Gambar~\ref{fig:7} merangkum dua eksperimen dengan skala sumbu vertikal berbeda. Area berarsir menandai penghapusan lima fitur teratas menurut SHAP (A1) dan pelatihan berbobot (B6). A0 mempertahankan semua fitur. A3 menghapus lima fitur acak, A2 menghapus fitur dengan atribusi terendah, A4 menghapus fitur dengan pergeseran tertinggi dan A5 menghapus fitur dengan gain tertinggi. Pada panel kedua, B3 menjadi acuan langsung B6 karena data latih dan ambang keputusannya sama. Pembobotan B6 ditentukan sebelum evaluasi dan tidak dipilih oleh EC-SHAP.
+
+\begin{figure}[!htbp]\centering\small\sffamily
+\textcolor{navy}{\rule{1em}{.75em}} 2017 $\rightarrow$ 2018\qquad\textcolor{rust}{\rule{1em}{.75em}} 2018 $\rightarrow$ 2017\par\medskip
+\begin{tikzpicture}\begin{axis}[plots,ybar=2pt,bar width=21pt,width=.90\linewidth,height=4.9cm,
+xmin=0.5,xmax=6.5,ymin=-0.29,ymax=0.20,ytick distance=0.10,
+xtick={1,2,3,4,5,6},xticklabels={A0,A3,A2,A4,A5,A1},
+ylabel={Mean MCC},title={(a) Removing five features without target labels},grid=none,ymajorgrids,axis lines*=left,scaled y ticks=false,
+yticklabel style={/pgf/number format/fixed,/pgf/number format/precision=2}]
+\path[fill=sea!7] (axis cs:5.5,-0.29) rectangle (axis cs:6.5,0.20);
+\draw[ink!70] (axis cs:0.5,0)--(axis cs:6.5,0);
+\addplot[fill=navy,draw=none] coordinates {(1,0.0565824) (2,0.0740681) (3,0.0815250) (4,0.0000000) (5,0.0622699) (6,0.1270218)};
+\addplot[fill=rust,draw=none] coordinates {(1,-0.2083954) (2,-0.2019521) (3,-0.2210154) (4,-0.1191240) (5,0.0081961) (6,-0.0016830)};
+\node[font=\sffamily\scriptsize,text=navy,anchor=south,inner sep=1pt] at ([xshift=-11.5pt]axis cs:1,0.0565824){0.057};
+\node[font=\sffamily\scriptsize,text=navy,anchor=south,inner sep=1pt] at ([xshift=-11.5pt]axis cs:2,0.0740681){0.074};
+\node[font=\sffamily\scriptsize,text=navy,anchor=south,inner sep=1pt] at ([xshift=-11.5pt]axis cs:3,0.0815250){0.082};
+\node[font=\sffamily\scriptsize,text=navy,anchor=south,inner sep=1pt] at ([xshift=-11.5pt]axis cs:4,0.0000000){0.000};
+\node[font=\sffamily\scriptsize,text=navy,anchor=south,inner sep=1pt] at ([xshift=-11.5pt]axis cs:5,0.0622699){0.062};
+\node[font=\sffamily\scriptsize,text=navy,anchor=south,inner sep=1pt] at ([xshift=-11.5pt]axis cs:6,0.1270218){0.127};
+\node[font=\sffamily\scriptsize,text=rust,anchor=north,inner sep=1pt] at ([xshift=11.5pt]axis cs:1,-0.2083954){-0.208};
+\node[font=\sffamily\scriptsize,text=rust,anchor=north,inner sep=1pt] at ([xshift=11.5pt]axis cs:2,-0.2019521){-0.202};
+\node[font=\sffamily\scriptsize,text=rust,anchor=north,inner sep=1pt] at ([xshift=11.5pt]axis cs:3,-0.2210154){-0.221};
+\node[font=\sffamily\scriptsize,text=rust,anchor=north,inner sep=1pt] at ([xshift=11.5pt]axis cs:4,-0.1191240){-0.119};
+\node[font=\sffamily\scriptsize,text=rust,anchor=south,inner sep=1pt] at ([xshift=11.5pt]axis cs:5,0.0081961){0.008};
+\node[font=\sffamily\scriptsize,text=rust,anchor=north,inner sep=1pt] at ([xshift=11.5pt]axis cs:6,-0.0016830){-0.002};
+\end{axis}\end{tikzpicture}\par\medskip
+\begin{tikzpicture}\begin{axis}[plots,ybar=2pt,bar width=21pt,width=.90\linewidth,height=4.9cm,
+xmin=0.5,xmax=8.5,ymin=-1.13,ymax=0.92,ytick distance=0.25,
+xtick={1,2,3,4,5,6,7,8},xticklabels={B0,B1,B2,B3,B4,B6 (25\%),B6 (50\%),B6 (75\%)},
+ylabel={Mean MCC},title={(b) Adaptation with 500 target labels and the source reference (B0)},grid=none,ymajorgrids,axis lines*=left,scaled y ticks=false,
+yticklabel style={/pgf/number format/fixed,/pgf/number format/precision=2}]
+\path[fill=sea!7] (axis cs:5.5,-1.13) rectangle (axis cs:8.5,0.92);
+\draw[ink!70] (axis cs:0.5,0)--(axis cs:8.5,0);
+\addplot[fill=navy,draw=none] coordinates {(1,0.0565824) (2,0.0094498) (3,-0.9304776) (4,0.0464174) (5,0.6297490) (6,0.1951459) (7,0.2227839) (8,0.2367094)};
+\addplot[fill=rust,draw=none] coordinates {(1,-0.2083954) (2,-0.0646051) (3,0.6230928) (4,0.2493920) (5,0.1751439) (6,0.5994724) (7,0.5215140) (8,0.6755935)};
+\node[font=\sffamily\scriptsize,text=navy,anchor=south,inner sep=1pt] at ([xshift=-11.5pt]axis cs:1,0.0565824){0.057};
+\node[font=\sffamily\scriptsize,text=navy,anchor=south,inner sep=1pt] at ([xshift=-11.5pt]axis cs:2,0.0094498){0.009};
+\node[font=\sffamily\scriptsize,text=navy,anchor=north,inner sep=1pt] at ([xshift=-11.5pt]axis cs:3,-0.9304776){-0.930};
+\node[font=\sffamily\scriptsize,text=navy,anchor=south,inner sep=1pt] at ([xshift=-11.5pt]axis cs:4,0.0464174){0.046};
+\node[font=\sffamily\scriptsize,text=navy,anchor=south,inner sep=1pt] at ([xshift=-11.5pt]axis cs:5,0.6297490){0.630};
+\node[font=\sffamily\scriptsize,text=navy,anchor=south,inner sep=1pt] at ([xshift=-11.5pt]axis cs:6,0.1951459){0.195};
+\node[font=\sffamily\scriptsize,text=navy,anchor=south,inner sep=1pt] at ([xshift=-11.5pt]axis cs:7,0.2227839){0.223};
+\node[font=\sffamily\scriptsize,text=navy,anchor=south,inner sep=1pt] at ([xshift=-11.5pt]axis cs:8,0.2367094){0.237};
+\node[font=\sffamily\scriptsize,text=rust,anchor=north,inner sep=1pt] at ([xshift=11.5pt]axis cs:1,-0.2083954){-0.208};
+\node[font=\sffamily\scriptsize,text=rust,anchor=north,inner sep=1pt] at ([xshift=11.5pt]axis cs:2,-0.0646051){-0.065};
+\node[font=\sffamily\scriptsize,text=rust,anchor=south,inner sep=1pt] at ([xshift=11.5pt]axis cs:3,0.6230928){0.623};
+\node[font=\sffamily\scriptsize,text=rust,anchor=south,inner sep=1pt] at ([xshift=11.5pt]axis cs:4,0.2493920){0.249};
+\node[font=\sffamily\scriptsize,text=rust,anchor=south,inner sep=1pt] at ([xshift=11.5pt]axis cs:5,0.1751439){0.175};
+\node[font=\sffamily\scriptsize,text=rust,anchor=south,inner sep=1pt] at ([xshift=11.5pt]axis cs:6,0.5994724){0.599};
+\node[font=\sffamily\scriptsize,text=rust,anchor=south,inner sep=1pt] at ([xshift=11.5pt]axis cs:7,0.5215140){0.522};
+\node[font=\sffamily\scriptsize,text=rust,anchor=south,inner sep=1pt] at ([xshift=11.5pt]axis cs:8,0.6755935){0.676};
+\end{axis}\end{tikzpicture}\par\medskip
+\normalfont\caption{Feature removal and adaptation across transfer directions.}\label{fig:7}\end{figure}
+
+Pada Tabel~\ref{tab:14}, $\Delta$ MCC adalah rerata selisih metode yang diuji terhadap acuan. Kolom Unggul menghitung jumlah benih dengan MCC lebih tinggi daripada acuan. Kami menampilkan perbandingan terhadap kontrol utama dan menyertakan seluruh 40 kontras dalam berkas pendukung.
+
+\begin{table}[!htbp]\centering\small
+\caption{\textbf{Selisih MCC dan konsistensi hasil pada lima benih.}}\label{tab:14}
+\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.13}
+\begin{lrbox}{\paperTable}\small
+\begin{tabular}{@{}llrrrr@{}}\toprule
+Metode & Acuan & $\Delta$ MCC 17$\rightarrow$18 & Unggul & $\Delta$ MCC 18$\rightarrow$17 & Unggul\\\midrule
+A1 & A0 & $+0.0704$ & 4/5 & $+0.2067$ & 5/5\\
+A1 & A3 & $+0.0530$ & 5/5 & $+0.2003$ & 5/5\\
+A1 & A5 & $+0.0648$ & 4/5 & $-0.0099$ & 3/5\\
+\midrule
+B6 (25\%) & B3 & $+0.1487$ & 4/5 & $+0.3501$ & 5/5\\
+B6 (50\%) & B3 & $+0.1764$ & 4/5 & $+0.2721$ & 4/5\\
+B6 (75\%) & B3 & $+0.1903$ & 4/5 & $+0.4262$ & 5/5\\
+B6 (75\%) & B2 & $+1.1672$ & 5/5 & $+0.0525$ & 2/5\\
+B6 (75\%) & B4 & $-0.3930$ & 1/5 & $+0.5004$ & 5/5\\
+\bottomrule\end{tabular}\end{lrbox}\fitTable\end{table}
+
+A1 mengungguli rerata penghapusan acak A3 pada kelima benih di setiap arah. Pada 17$\rightarrow$18, MCC A1 mencapai 0,1270 dibandingkan dengan 0,0741 untuk A3. Pada 18$\rightarrow$17, kenaikan terhadap A3 lebih besar, tetapi MCC A1 masih mendekati nol ($-$0,0017) dan berada di bawah A5 (0,0082). Kenaikan terhadap acuan yang lemah belum menjamin deteksi yang baik.
+
+Pada 18$\rightarrow$17, B6 dengan bobot target 75\% mencapai MCC 0,6756 dibandingkan dengan 0,2494 untuk B3 dan 0,6231 untuk B2. B6 melampaui B3 pada lima benih, tetapi hanya melampaui B2 pada dua benih. Selisih terhadap B2 berkisar dari $-$0,0701 hingga +0,3386. Pada 17$\rightarrow$18, B4 mencapai rerata MCC tertinggi (0,6297). Dengan lima benih, nilai p terkecil yang mungkin pada uji dua sisi ini adalah 0,0625. Selisih yang diamati merupakan hasil deskriptif, tanpa bukti keunggulan statistik pada taraf 5\%.
+\FloatBarrier
+
+\subsection{Implikasi dan batas validitas}\label{sec:5.5}
+
+Sejalan dengan persoalan generalisasi NIDS \cite{r7,r39}, evaluasi lintas hari memperlihatkan bahwa kinerja dalam satu dataset pun dapat rendah. Peringkat SHAP yang relatif stabil antar-seed dapat menyertai detektor yang gagal. Karena itu, sebelum menafsirkan kepentingan fitur sebagai dasar seleksi, perlu dilihat tanda kontribusi pada jenis kesalahan tertentu dan diuji dampaknya melalui pelatihan ulang. Pendekatan ini dapat melengkapi studi penyelarasan domain \cite{r28} dan interpretabilitas \cite{r23}.
+
+Eksperimen membatasi perbandingan pada dua model pohon, tanpa LightGBM \cite{r35}. Kesamaan keluarga ekstraktor membatasi ekstrapolasi ke studi XGBoost pada UNSW-NB15 \cite{r36} yang menggunakan skema fitur berbeda \cite{r37,r38}. Perbedaan hari, prevalensi, keluarga serangan, dan konfigurasi pencatatan belum dipisahkan. Tiga hari tambahan hanya menguji XGB pada satu arah transfer. Lima benih mengukur variasi bersyarat pada panel tetap. Uji t dan ukuran efek tidak mengukur variasi antarsitus. Atribusi setelah adaptasi terbatas pada XGB B2 dan B3 dengan 500 label, sedangkan latar bersama hanya diuji pada B0 dan B3. Penjelasan B4 memerlukan analisis terpisah karena ambangnya juga berubah.
+
+\FloatBarrier
+\section{Conclusion}\label{sec:6}
+
+Pada panel 2017 ke 2018, XGB mempertahankan kemampuan pemeringkatan tinggi tetapi melewatkan hampir seluruh serangan pada ambang baku. Pada arah sebaliknya, penambahan data sumber tanpa pembobotan menurunkan MCC dibandingkan dengan pelatihan hanya pada 500 label target. Perbedaan ini berbalik pada bobot target 0,75. Karena itu, penilaian manfaat data sumber perlu mengendalikan kontribusi relatif setiap domain. Analisis per jenis kesalahan mengungkap kontribusi berlawanan yang tersembunyi dalam rerata kelas. Namun, kombinasi kepentingan SHAP dan pergeseran fitur belum terbukti sebagai aturan seleksi yang andal. Temuan terkuat penelitian ini adalah kemampuan menelusuri perubahan keputusan pada aliran yang sama serta mengukur deteksi yang hilang bersamaan dengan deteksi yang pulih.
+
+EC-SHAP menghubungkan kualitas pemeringkatan dengan perubahan keputusan dan atribusi pada aliran yang sama. Pemeriksaan latar bersama memperlihatkan pentingnya menyatakan acuan ketika membandingkan model. Hasil pada hari tambahan juga membatasi penerapan keputusan yang dipilih dari satu hari pengujian. Penelitian lanjutan perlu menguji jaringan dengan ekstraktor independen dan mengevaluasi pemilihan strategi hanya dari label yang benar-benar tersedia sebelum penerapan.
+
+\FloatBarrier
+\appendix
+\setcounter{table}{0}
+\renewcommand{\thetable}{A\arabic{table}}
+\renewcommand{\theHtable}{app.A.\arabic{table}}
+\section*{Lampiran A. Perbandingan berpasangan dan kontrol fitur}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{Adaptasi pada 500 label.} $\Delta$ dihitung sebagai metode pertama dikurangi metode kedua sebelum pembulatan. CI t dapat melampaui batas teoretis metrik. Nilai dz yang besar dapat timbul dari simpangan baku antarseed yang kecil.}\label{tab:A1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\small
+\begin{tabular}{@{}lllrrr@{}}\toprule
+Arah & Model/k & Kontras & $\Delta$ MCC $\pm$ h & dz & p Holm \\\midrule
+17$\rightarrow$18 & XGB & B1 $-$ B0 & -0.047 $\pm$ 0.280 & -0.21 & 0.8352 \\
+17$\rightarrow$18 & XGB & B3 $-$ B2 & 0.977 $\pm$ 0.107 & 11.34 & 0.0001726 \\
+17$\rightarrow$18 & XGB & B4 $-$ B3 & 0.583 $\pm$ 0.534 & 1.36 & 0.2322 \\
+17$\rightarrow$18 & RF & B1 $-$ B0 & 0.385 $\pm$ 0.259 & 1.85 & 0.1163 \\
+17$\rightarrow$18 & RF & B3 $-$ B2 & 0.295 $\pm$ 0.431 & 0.85 & 0.5212 \\
+17$\rightarrow$18 & RF & B4 $-$ B3 & 0.094 $\pm$ 0.096 & 1.22 & 0.2627 \\
+\addlinespace[3pt]
+18$\rightarrow$17 & XGB & B1 $-$ B0 & 0.144 $\pm$ 0.042 & 4.23 & 0.007679 \\
+18$\rightarrow$17 & XGB & B3 $-$ B2 & -0.374 $\pm$ 0.151 & -3.07 & 0.0236 \\
+18$\rightarrow$17 & XGB & B4 $-$ B3 & -0.074 $\pm$ 0.228 & -0.40 & 0.8352 \\
+18$\rightarrow$17 & RF & B1 $-$ B0 & -0.084 $\pm$ 0.063 & -1.64 & 0.15 \\
+18$\rightarrow$17 & RF & B3 $-$ B2 & -0.244 $\pm$ 0.109 & -2.78 & 0.03058 \\
+18$\rightarrow$17 & RF & B4 $-$ B3 & -0.218 $\pm$ 0.422 & -0.64 & 0.6733 \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{Seleksi fitur pada ukuran k yang sama.}}\label{tab:A2}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\small
+\begin{tabular}{@{}lllrrr@{}}\toprule
+Arah & Model/k & Kontras & $\Delta$ MCC $\pm$ h & dz & p Holm \\\midrule
+17$\rightarrow$18 & 5 & F2 $-$ F1 & -0.021 $\pm$ 0.053 & -0.48 & 1 \\
+17$\rightarrow$18 & 5 & F4 $-$ F5 & -0.005 $\pm$ 0.065 & -0.10 & 1 \\
+17$\rightarrow$18 & 10 & F2 $-$ F1 & -0.134 $\pm$ 0.043 & -3.84 & 0.01214 \\
+17$\rightarrow$18 & 10 & F4 $-$ F5 & -0.014 $\pm$ 0.077 & -0.23 & 1 \\
+17$\rightarrow$18 & 20 & F2 $-$ F1 & -0.012 $\pm$ 0.130 & -0.11 & 1 \\
+17$\rightarrow$18 & 20 & F4 $-$ F5 & -0.054 $\pm$ 0.120 & -0.56 & 1 \\
+\addlinespace[3pt]
+18$\rightarrow$17 & 5 & F2 $-$ F1 & 0.101 $\pm$ 0.137 & 0.91 & 1 \\
+18$\rightarrow$17 & 5 & F4 $-$ F5 & 0.019 $\pm$ 0.139 & 0.17 & 1 \\
+18$\rightarrow$17 & 10 & F2 $-$ F1 & 0.014 $\pm$ 0.046 & 0.38 & 1 \\
+18$\rightarrow$17 & 10 & F4 $-$ F5 & -0.028 $\pm$ 0.221 & -0.16 & 1 \\
+18$\rightarrow$17 & 20 & F2 $-$ F1 & 0.037 $\pm$ 0.100 & 0.46 & 1 \\
+18$\rightarrow$17 & 20 & F4 $-$ F5 & -0.022 $\pm$ 0.052 & -0.53 & 1 \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{Kontrol penghapusan fitur dengan urutan kolom tetap.} A0 mempertahankan semua fitur. A1--A5 menyisakan 71 fitur. Setiap benih diberi bobot sama.}\label{tab:A3}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.14}
+\begin{lrbox}{\paperTable}
+\small
+\begin{tabular}{@{}llrrrr@{}}\toprule
+Arah & Model & MCC & ROC-AUC & Recall & FPR \\\midrule
+17$\rightarrow$18 & A0 & 0.0566 & 0.9637 & 0.0126 & 0.0000 \\
+17$\rightarrow$18 & A1 & 0.1270 & 0.9559 & 0.0304 & 0.0002 \\
+17$\rightarrow$18 & A2 & 0.0815 & 0.9641 & 0.0208 & 0.0001 \\
+17$\rightarrow$18 & A3 & 0.0741 & 0.9639 & 0.0181 & 0.0000 \\
+17$\rightarrow$18 & A4 & 0.0000 & 0.9617 & 0.0000 & 0.0000 \\
+17$\rightarrow$18 & A5 & 0.0623 & 0.9624 & 0.0152 & 0.0000 \\
+\addlinespace[3pt]
+18$\rightarrow$17 & A0 & -0.2084 & 0.3856 & 0.0001 & 0.1489 \\
+18$\rightarrow$17 & A1 & -0.0017 & 0.6758 & 0.0060 & 0.0064 \\
+18$\rightarrow$17 & A2 & -0.2210 & 0.3389 & 0.0003 & 0.1649 \\
+18$\rightarrow$17 & A3 & -0.2020 & 0.3896 & 0.0014 & 0.1493 \\
+18$\rightarrow$17 & A4 & -0.1191 & 0.4193 & 0.0001 & 0.0846 \\
+18$\rightarrow$17 & A5 & 0.0082 & 0.6596 & 0.0097 & 0.0045 \\
+\bottomrule\end{tabular}
+\end{lrbox}
+\fitTable
+\end{table}
+
+\FloatBarrier
+\section*{Lampiran B. Reproduksibilitas}
+
+Perbandingan berpasangan tersedia dalam \nolinkurl{notebook4/p5_compare.py}, \nolinkurl{paper5_results/baseline_means.csv} dan \nolinkurl{paper5_results/baseline_pairs.csv}.
+
+Setelah panel dan hasil utama tersedia, buat metadata melalui audit panel (\nolinkurl{notebook4/p4_audit.py}), kemudian jalankan kontrol utama (\nolinkurl{notebook4/p5_controls.py}), audit latar bersama (\nolinkurl{notebook4/p5_background.py}) dan uji lintas hari (\nolinkurl{notebook4/p5_days.py}). Hasil per benih tersedia dalam kontrol (\nolinkurl{paper5_results/controls.csv}), keluarga serangan (\nolinkurl{paper5_results/family.csv}), penghapusan fitur (\nolinkurl{paper5_results/removal.csv}), transisi (\nolinkurl{paper5_results/transitions.csv}), atribusi (\nolinkurl{paper5_results/background.csv}) dan hari tambahan (\nolinkurl{paper5_results/days.csv}).
+
+Eksperimen lokal menggunakan Python 3.14.0, NumPy 2.5.1, pandas 3.0.3, SciPy 1.18.0, scikit-learn 1.9.0, XGBoost 3.3.0 dan Matplotlib 3.11.0. TreeSHAP dijalankan melalui XGBoost. Petunjuk replikasi (\nolinkurl{notebook_xai/README.md}) menjelaskan urutan skrip serta lokasi data.
+
+\begin{itemize}
+\item Berkas sumber (\nolinkurl{out_p4/files.csv}), skema (\nolinkurl{out_p4/schema.json}) dan audit panel (\nolinkurl{out_p4/audit.csv}).
+\item Metrik dan matriks kebingungan per seed (\nolinkurl{out_p4/metrics.csv}), ablasi (\nolinkurl{out_p4/ablation.csv}) dan kontras berpasangan (\nolinkurl{out_p4/paired.csv}).
+\item Pergeseran dan kepentingan 76 fitur (\nolinkurl{out_p4/features.csv}), ringkasan per seed (\nolinkurl{out_p4/other.csv}) dan stabilitas per pasangan (\nolinkurl{out_p4/stability.csv}).
+\item Atribusi kelompok (\nolinkurl{out_p4/attr.csv}) dan nilai fitur serta atribusi lokal (\nolinkurl{out_p4/local.csv}).
+\end{itemize}
+
+\FloatBarrier
+\section*{Ucapan Terima Kasih}
+
+Penulis berterima kasih kepada Politeknik Elektronika Negeri Surabaya (PENS) atas dukungannya dan kepada mitra AWS atas dukungan infrastruktur pada tahap awal penelitian.
+
+\FloatBarrier
+\begin{thebibliography}{99}
+
+\bibitem{r1} SHARAFALDIN, I., LASHKARI, A.H. dan GHORBANI, A.A., 2018. Toward generating a new intrusion detection dataset and intrusion traffic characterization. \emph{Proc. 4th Int. Conf. Information Systems Security and Privacy (ICISSP)}, pp. 108-116. \url{https://doi.org/10.5220/0006639801080116}.
+
+\bibitem{r2} BUCZAK, A.L. dan GUVEN, E., 2016. A survey of data mining and machine learning methods for cyber security intrusion detection. \emph{IEEE Communications Surveys and Tutorials}, 18(2), pp. 1153-1176.
+
+\bibitem{r3} SHONE, N., NGOC, T.N., PHAI, V.D. dan SHI, Q., 2018. A deep learning approach to network intrusion detection. \emph{IEEE Transactions on Emerging Topics in Computational Intelligence}, 2(1), pp. 41-50.
+
+\bibitem{r4} WU, Z., ZHANG, H., WANG, P. dan SUN, Z., 2022. RTIDS: A robust transformer-based approach for intrusion detection system. \emph{IEEE Access}, 10, pp. 64375-64387. \url{https://doi.org/10.1109/ACCESS.2022.3182333}.
+
+\bibitem{r5} D'HOOGE, L., WAUTERS, T., VOLCKAERT, B. dan DE TURCK, F., 2020. Inter-dataset generalization strength of supervised machine learning methods for intrusion detection. \emph{Journal of Information Security and Applications}, 54, 102564. \url{https://doi.org/10.1016/j.jisa.2020.102564}.
+
+\bibitem{r6} CANTONE, M., MARROCCO, C. dan BRIA, A., 2024. Machine learning in network intrusion detection: A cross-dataset generalization study. \emph{IEEE Access}, 12, pp. 144491-144509. \url{https://doi.org/10.1109/ACCESS.2024.3472907}.
+
+\bibitem{r7} LAYEGHY, S. dan PORTMANN, M., 2023. On generalisability of machine learning-based network intrusion detection systems. \emph{Computers and Electrical Engineering}, 108, 108692. \url{https://doi.org/10.1016/j.compeleceng.2023.108692}.
+
+\bibitem{r8} KHEDDAR, H., HIMEUR, Y. dan AWAD, A.I., 2023. Deep transfer learning for intrusion detection in industrial control networks: A comprehensive review. \emph{Journal of Network and Computer Applications}, 220, 103760. \url{https://doi.org/10.1016/j.jnca.2023.103760}.
+
+\bibitem{r9} ENGELEN, G., RIMMER, V. dan JOOSEN, W., 2021. Troubleshooting an intrusion detection dataset: The CICIDS2017 case study. \emph{Proc. IEEE Security and Privacy Workshops (SPW)}, pp. 7-12.
+
+\bibitem{r10} ROSAY, A., CHEVAL, E., CARLIER, F. dan LEROUX, P., 2022. Network intrusion detection: A comprehensive analysis of CIC-IDS2017. \emph{Proc. 8th Int. Conf. Information Systems Security and Privacy (ICISSP)}, pp. 25-36. \url{https://doi.org/10.5220/0010774000003120}.
+
+\bibitem{r11} LANVIN, M., GIMENEZ, P.-F., HAN, Y., MAJORCZYK, F., MÉ, L. dan TOTEL, E., 2023. Errors in the CICIDS2017 dataset and the significant differences in detection performances it makes. \emph{Proc. Int. Conf. Risks and Security of Internet and Systems (CRiSIS)}, pp. 18-33. \url{https://doi.org/10.1007/978-3-031-31108-6_2}.
+
+\bibitem{r12} LIU, L., ENGELEN, G., LYNAR, T., ESSAM, D. dan JOOSEN, W., 2022. Error prevalence in NIDS datasets: A case study on CIC-IDS-2017 and CSE-CIC-IDS-2018. \emph{Proc. IEEE Conf. Communications and Network Security (CNS)}. \url{https://doi.org/10.1109/CNS56114.2022.9947235}.
+
+\bibitem{r13} CATILLO, M., PECCHIA, A. dan VILLANO, U., 2023. Machine learning on public intrusion datasets: Academic hype or concrete advances in NIDS? \emph{Proc. 53rd IEEE/IFIP Int. Conf. Dependable Systems and Networks (DSN-S)}, pp. 132-136. \url{https://doi.org/10.1109/DSN-S58398.2023.00038}.
+
+\bibitem{r14} LAYEGHY, S., GALLAGHER, M. dan PORTMANN, M., 2024. Benchmarking the benchmark - Comparing synthetic and real-world network IDS datasets. \emph{Journal of Information Security and Applications}, 80, 103689. \url{https://doi.org/10.1016/j.jisa.2023.103689}.
+
+\bibitem{r15} SHARAFALDIN, I., LASHKARI, A.H., HAKAK, S. dan GHORBANI, A.A., 2019. Developing Realistic Distributed Denial of Service (DDoS) Attack Dataset and Taxonomy. \emph{IEEE International Carnahan Conference on Security Technology}. \href{https://www.unb.ca/cic/datasets/ddos-2019.html}{CIC-DDoS2019, Canadian Institute for Cybersecurity}. \url{https://doi.org/10.1109/CCST.2019.8888419}.
+
+\bibitem{r16} LUNDBERG, S.M. dan LEE, S.-I., 2017. A unified approach to interpreting model predictions. \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 30, pp. 4765-4774.
+
+\bibitem{r17} RIBEIRO, M.T., SINGH, S. dan GUESTRIN, C., 2016. "Why should I trust you?": Explaining the predictions of any classifier. \emph{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining}, pp. 1135-1144.
+
+\bibitem{r18} ARRECHE, O., GUNTUR, T. dan ABDALLAH, M., 2024. XAI-IDS: Toward proposing an explainable artificial intelligence framework for enhancing network intrusion detection systems. \emph{Applied Sciences}, 14(10), 4170. \url{https://doi.org/10.3390/app14104170}.
+
+\bibitem{r19} GASPAR, D., SILVA, P. dan SILVA, C., 2024. Explainable AI for intrusion detection systems: LIME and SHAP applicability on multi-layer perceptron. \emph{IEEE Access}, 12, pp. 30164-30175. \url{https://doi.org/10.1109/ACCESS.2024.3368377}.
+
+\bibitem{r20} HU, Y., XIAO, K., LUO, L. dan CHEN, L., 2026. An XGBoost-based intrusion detection framework with interpretability analysis for IoT networks. \emph{Applied Sciences}, 16(2), 980. \url{https://doi.org/10.3390/app16020980}.
+
+\bibitem{r21} MOHALE, V.Z. dan OBAGBUWA, I.C., 2025. A systematic review on the integration of explainable artificial intelligence in intrusion detection systems to enhancing transparency and interpretability in cybersecurity. \emph{Frontiers in Artificial Intelligence}, 8, 1526221. \url{https://doi.org/10.3389/frai.2025.1526221}.
+
+\bibitem{r22} ALABBADI, A. dan BAJABER, F., 2025. An intrusion detection system over the IoT data streams using eXplainable artificial intelligence (XAI). \emph{Sensors}, 25(3), 847. \url{https://doi.org/10.3390/s25030847}.
+
+\bibitem{r23} MOLNAR, C., 2022. \emph{Interpretable Machine Learning: A Guide for Making Black Box Models Explainable}. Edisi ke-2.
+
+\bibitem{r24} LUNDBERG, S.M., ERION, G., CHEN, H., dkk., 2020. \href{https://www.nature.com/articles/s42256-019-0138-9}{From local explanations to global understanding with explainable AI for trees}. \emph{Nature Machine Intelligence}, 2, 56--67.
+
+\bibitem{r25} JANZING, D., MINORICS, L. dan BLOEBAUM, P., 2020. Feature relevance quantification in explainable AI: A causal problem. \emph{Proceedings of Machine Learning Research}, 108, pp. 2907--2916. \url{https://proceedings.mlr.press/v108/janzing20a.html}.
+
+\bibitem{r26} LAYEGHY, S., BAKTASHMOTLAGH, M. dan PORTMANN, M., 2023. DI-NIDS: Domain invariant network intrusion detection system. \emph{Knowledge-Based Systems}, 273, 110626. \url{https://doi.org/10.1016/j.knosys.2023.110626}.
+
+\bibitem{r27} SARHAN, M., LAYEGHY, S. dan PORTMANN, M., 2022. Towards a standard feature set for network intrusion detection system datasets. \emph{Mobile Networks and Applications}, 27(1), pp. 357-370. \url{https://doi.org/10.1007/s11036-021-01843-0}.
+
+\bibitem{r28} SUN, B. dan SAENKO, K., 2016. Deep CORAL: Correlation alignment for deep domain adaptation. \emph{Proc. European Conf. Computer Vision (ECCV) Workshops}, pp. 443-450.
+
+\bibitem{r29} COVERT, I., LUNDBERG, S.M. dan LEE, S.-I., 2020. Understanding global feature contributions with additive importance measures. \emph{Advances in Neural Information Processing Systems}, 33. \url{https://proceedings.neurips.cc/paper_files/paper/2020/hash/c7bf0b7c1a86d5eb3be2c722cf2cf746-Abstract.html}.
+
+\bibitem{r30} HOOKER, S., ERHAN, D., KINDERMANS, P.-J. dan KIM, B., 2019. A benchmark for interpretability methods in deep neural networks. \emph{Advances in Neural Information Processing Systems}, 32. \url{https://proceedings.neurips.cc/paper_files/paper/2019/hash/fe4b8556000d0f0cae99daa5c5c5a410-Abstract.html}.
+
+\bibitem{r31} CHAWLA, N.V., BOWYER, K.W., HALL, L.O. dan KEGELMEYER, W.P., 2002. SMOTE: Synthetic minority over-sampling technique. \emph{Journal of Artificial Intelligence Research}, 16, pp. 321-357.
+
+\bibitem{r32} PEDREGOSA, F., VAROQUAUX, G., GRAMFORT, A., MICHEL, V., THIRION, B., GRISEL, O., dkk., 2011. Scikit-learn: Machine learning in Python. \emph{Journal of Machine Learning Research}, 12, pp. 2825-2830.
+
+\bibitem{r33} BREIMAN, L., 2001. Random forests. \emph{Machine Learning}, 45(1), pp. 5-32.
+
+\bibitem{r34} CHEN, T. dan GUESTRIN, C., 2016. XGBoost: A scalable tree boosting system. \emph{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining}, pp. 785-794.
+
+\bibitem{r35} KE, G., MENG, Q., FINLEY, T., WANG, T., CHEN, W., MA, W., YE, Q. dan LIU, T.-Y., 2017. LightGBM: A highly efficient gradient boosting decision tree. \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 30, pp. 3146-3154.
+
+\bibitem{r36} HUSAIN, A., SALEM, A., JIM, C. dan DIMITOGLOU, G., 2019. Development of an efficient network intrusion detection model using Extreme Gradient Boosting (XGBoost) on the UNSW-NB15 dataset. \emph{Proc. IEEE Int. Symp. Signal Processing and Information Technology (ISSPIT)}, pp. 1-7. \url{https://doi.org/10.1109/ISSPIT47144.2019.9001867}.
+
+\bibitem{r37} MOUSTAFA, N. dan SLAY, J., 2015. UNSW-NB15: A comprehensive data set for network intrusion detection systems. \emph{Proc. Military Communications and Information Systems Conf. (MilCIS)}, pp. 1-6.
+
+\bibitem{r38} MOUSTAFA, N. dan SLAY, J., 2016. The evaluation of network anomaly detection systems: Statistical analysis of the UNSW-NB15 data set and the comparison with the KDD99 data set. \emph{Information Security Journal: A Global Perspective}, 25(1-3), pp. 18-31.
+
+\bibitem{r39} VERKERKEN, M., D'HOOGE, L., WAUTERS, T., VOLCKAERT, B. dan DE TURCK, F., 2022. Towards model generalization for intrusion detection: Unsupervised machine learning techniques. \emph{Journal of Network and Systems Management}, 30(1), pp. 1-25. \url{https://doi.org/10.1007/s10922-021-09615-7}.
+
+\bibitem{r40} CHICCO, D. dan JURMAN, G., 2020. The advantages of the Matthews correlation coefficient (MCC) over F1 score and accuracy in binary classification evaluation. \emph{BMC Genomics}, 21(1), 6.
+
+\bibitem{r41} HERNÁNDEZ-ORALLO, J., FLACH, P. dan FERRI, C., 2012. A unified view of performance metrics: Translating threshold choice into expected classification loss. \emph{Journal of Machine Learning Research}, 13(91), pp. 2813--2869. \url{https://www.jmlr.org/papers/v13/hernandez-orallo12a.html}.
+
+\bibitem{r42} JIN, H. dan LEE, H., 2026. Benchmark-shift-aware intrusion detection for evolving network traffic: Cross-dataset generalization, calibrated alerting, and score-orientation diagnostics. \emph{Electronics}, 15(17), 3761. \url{https://doi.org/10.3390/electronics15173761}.
+
+\bibitem{r43} JEON, S. dan KIM, A., 2026. A label-efficient adaptive retraining framework for network intrusion detection under streaming arrival bias. \emph{Electronics}, 15(17), 3812. \url{https://doi.org/10.3390/electronics15173812}.
+
+\end{thebibliography}
+\end{document}

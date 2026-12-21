@@ -781,7 +781,7 @@ Rumusan baru yang dipakai di kedua naskah:
 
 ### 19.3 Perubahan konkret di naskah (SELESAI)
 
-Diedit konsisten di **`paper2.tex`** (ID) dan **`paper1-en-ijisa.tex`** (EN):
+Diedit konsisten di **`paper2id.tex`** (ID) dan **`paper1-en-ijisa.tex`** (EN):
 
 - **Abstract:** "rooted in distribution shift rather than feature insufficiency" →
   "*not due to feature insufficiency … but dominated by a directly measured
@@ -811,7 +811,7 @@ label shift pada kelas bersama untuk menutup faktor #4.
 
 Reviewer JISA memberi keputusan **Revisi Mayor** dengan daftar poin kritis, penting, dan
 minor. Bagian ini mencatat revisi yang **sudah dikerjakan (tulisan)** pada
-`paper2.tex` dan poin **eksperimen yang ditunda**. Prinsip kejujuran dipegang:
+`paper2id.tex` dan poin **eksperimen yang ditunda**. Prinsip kejujuran dipegang:
 referensi yang belum bisa diverifikasi TIDAK dikarang; angka yang belum ada ditandai eksplisit.
 
 ### 20.1 Poin KRITIS — status
@@ -844,7 +844,7 @@ referensi yang belum bisa diverifikasi TIDAK dikarang; angka yang belum ada dita
   menjelaskan pemakaian *percentage-shot* vs *k-shot* klasik.
 
 ### 20.4 Referensi baru (terverifikasi via web, bukan karangan)
-Ditambahkan ke bibliografi `paper2.tex`:
+Ditambahkan ke bibliografi `paper2id.tex`:
 - `dinids` — Layeghy, Baktashmotlagh, Portmann, "DI-NIDS: Domain invariant network intrusion
   detection system," *Knowledge-Based Systems*, vol. 273, art. 110626, 2023.
 - `digeneralis` — Layeghy & Portmann, "On generalisability of ML-based NIDS," arXiv:2205.04112, 2022.
@@ -869,7 +869,7 @@ Menunggu detail sitasi dari penulis, atau dibiarkan digantikan oleh DI-NIDS + 3 
 ## 21. Hasil Eksperimen nb18 & nb19 Terintegrasi ke Naskah (P6 & K4 SELESAI)
 
 Notebook 18 (ablation) & 19 (multi-seed CI) telah dijalankan di SageMaker; hasil nyata
-(`json/paper1/feature_ablation.json`, `json/paper1/multiseed_ci.json`) diintegrasikan ke `paper2.tex`.
+(`json/paper1/feature_ablation.json`, `json/paper1/multiseed_ci.json`) diintegrasikan ke `paper2id.tex`.
 
 ### 21.1 P6 Ablation Jumlah Fitur (SELESAI)
 Subbagian baru **\S Ablasi Jumlah Fitur SFM** (`sec:ablation`) + `tab:ablation`. Temuan:
