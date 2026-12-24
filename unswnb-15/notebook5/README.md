@@ -17,24 +17,26 @@ Direktori notebook_xai/local_data cukup berisi arsip mentah saat pertama kali di
 
 ## Urutan lengkap
 
+Skrip Python untuk Paper 6 berada di [notebook6/localhost](../notebook6/localhost/README.md). Jalankan perintah berikut dari notebook5.
+
 ```powershell
 python -m pip install -r requirements.txt
-python -B p5_days.py
-python -B p5_verify.py
-python -B p5_fit.py
-python -B p5_eval.py
-python -B p5_boot.py
-python -B p5_bench.py
-python -B p5_check.py
-python -B p5_report.py
-python -B p5_cross.py
-python -B p5_transfer.py
-python -B p5_diagnostic.py
-python -B p5_stats.py
-python -B p5_revision_report.py
+python -B ../notebook6/localhost/p01_days.py
+python -B ../notebook6/localhost/p02_verify.py
+python -B ../notebook6/localhost/p03_fit.py
+python -B ../notebook6/localhost/p04_eval.py
+python -B ../notebook6/localhost/p05_boot.py
+python -B ../notebook6/localhost/p06_bench.py
+python -B ../notebook6/localhost/p07_check.py
+python -B ../notebook6/localhost/p08_report.py
+python -B ../notebook6/localhost/p09_cross.py
+python -B ../notebook6/localhost/p10_transfer.py
+python -B ../notebook6/localhost/p11_diagnostic.py
+python -B ../notebook6/localhost/p12_stats.py
+python -B ../notebook6/localhost/p13_revision_report.py
 ```
 
-Berhenti jika ada perintah gagal. Jalankan Python tanpa opsi optimasi karena skrip menggunakan assert. p5_days.py membangun lima panel NPZ awal bila belum ada serta dua panel tambahan. Panel yang sudah ada diperiksa terhadap hasil rekonstruksi tanpa menimpanya. p5_verify.py membandingkan 30 nilai SHA-256 dengan [manifes](inputs.sha256). Hash setiap larik memperhitungkan bentuk, tipe data dan isi biner berurutan C. Teks dinormalisasi ke akhir baris LF. Jika pemeriksaan gagal, periksa versi dataset dan pustaka sebelum melanjutkan. Jangan mengganti manifes untuk mengabaikan perbedaan.
+Berhenti jika ada perintah gagal. Jalankan Python tanpa opsi optimasi karena skrip menggunakan assert. p01_days.py membangun lima panel NPZ awal bila belum ada serta dua panel tambahan. Panel yang sudah ada diperiksa terhadap hasil rekonstruksi tanpa menimpanya. p02_verify.py membandingkan 30 nilai SHA-256 dengan [manifes](inputs.sha256). Hash setiap larik memperhitungkan bentuk, tipe data dan isi biner berurutan C. Teks dinormalisasi ke akhir baris LF. Jika pemeriksaan gagal, periksa versi dataset dan pustaka sebelum melanjutkan. Jangan mengganti manifes untuk mengabaikan perbedaan.
 
 ## Hasil awal
 
@@ -46,10 +48,10 @@ Skrip pemeriksaan menguji kembali keputusan pada kuota 10% dan menghitung himpun
 
 ## Pengujian tambahan
 
-- `python -B p5_cross.py` membentuk 50 berkas prediksi pada sepuluh skenario dan lima seed. Hari atau fold yang ditahan tidak masuk bagian kalibrasi. Skor disimpan sebelum penggabungan label.
-- `python -B p5_transfer.py` melatih ulang kontrol tiga fitur dengan tambahan ../data/UNSW_NB15_testing-set.csv. Berkas ini hanya dipakai sebagai target.
-- `python -B p5_diagnostic.py` menghitung diagnosis, P15, P16, ambang tetap dan jendela. AUROC dan AP hanya terdefinisi ketika kedua kelas kesalahan hadir.
-- `python -B p5_stats.py` menghitung interval antar-seed, koreksi Holm dan bootstrap blok bersyarat pada keputusan yang disimpan.
-- `python -B p5_revision_report.py` memeriksa ulang hasil awal, kemudian menghasilkan [lampiran revisi](revisi.md) dan diagram diagnosis.
+- `python -B ../notebook6/localhost/p09_cross.py` membentuk 50 berkas prediksi pada sepuluh skenario dan lima seed. Hari atau fold yang ditahan tidak masuk bagian kalibrasi. Skor disimpan sebelum penggabungan label.
+- `python -B ../notebook6/localhost/p10_transfer.py` melatih ulang kontrol tiga fitur dengan tambahan ../data/UNSW_NB15_testing-set.csv. Berkas ini hanya dipakai sebagai target.
+- `python -B ../notebook6/localhost/p11_diagnostic.py` menghitung diagnosis, P15, P16, ambang tetap dan jendela. AUROC dan AP hanya terdefinisi ketika kedua kelas kesalahan hadir.
+- `python -B ../notebook6/localhost/p12_stats.py` menghitung interval antar-seed, koreksi Holm dan bootstrap blok bersyarat pada keputusan yang disimpan.
+- `python -B ../notebook6/localhost/p13_revision_report.py` memeriksa ulang hasil awal, kemudian menghasilkan [lampiran revisi](revisi.md) dan diagram diagnosis.
 
 Seluruh analisis berjalan lokal. Berkas di out_p5 tidak disertakan dalam Git. Jangan menggabungkan hasil antarulang jika input atau kode berubah. Kolom mode day berarti leave-one-day-out, oof berarti lima fold acak, base berarti pemisahan awal. Iterasi ulang tidak menimpa naskah.

@@ -1,10 +1,10 @@
 # Paper 6 — perbandingan metode penentuan prioritas tinjauan
 
-Jalankan dari direktori unswnb-15 sesudah menyiapkan panel dan prediksi melalui [alur eksperimen](../notebook5/README.md), termasuk p5_cross.py dan p5_diagnostic.py. Skrip membaca pembagian sumber di out_p5/split17.csv dan split18.csv, panel di notebook_xai/local_data dan out_p5/revision, 50 berkas prediksi, serta revision_metrics.csv. Gunakan lingkungan [dependensi eksperimen](../notebook5/requirements.txt) dengan threadpoolctl.
+Jalankan dari direktori unswnb-15 sesudah menyiapkan panel dan prediksi melalui [alur eksperimen](../notebook5/README.md), termasuk p09_cross.py dan p11_diagnostic.py. Skrip membaca pembagian sumber di out_p5/split17.csv dan split18.csv, panel di notebook_xai/local_data dan out_p5/revision, 50 berkas prediksi, serta revision_metrics.csv. Gunakan lingkungan [dependensi eksperimen](../notebook5/requirements.txt) dengan threadpoolctl.
 
 ~~~powershell
-python notebook5/p6_compare.py
-python notebook5/p6_check.py
+python notebook6/localhost/p14_compare.py
+python notebook6/localhost/p15_check.py
 ~~~
 
 - comparisons.csv menyimpan hasil per skenario, benih dan kebijakan. risk dan coverage berupa proporsi. review, fp, fn dan hc_captured berupa hitungan. hc_total adalah jumlah serangan dengan probabilitas serangan XGBoost paling tinggi 0,05. changed_vs_P1 menghitung anggota selisih simetris dua daftar tinjauan.

@@ -345,7 +345,7 @@ Pada panel 2017 ke 2018, XGB mempertahankan kemampuan pemeringkatan tinggi tetap
 
 Hasil praktisnya adalah perlunya melaporkan deteksi yang pulih, deteksi yang hilang dan alarm palsu baru secara terpisah. Pengujian berikutnya perlu menilai apakah pola tersebut bertahan pada jaringan independen dengan label yang tersedia secara bertahap.
 
-**Materi pendamping.** [Versi lengkap](paper5-supplementary.md) memuat eksperimen tambahan, rincian per benih dan lampiran dengan penomoran tersendiri. [Skrip pemeriksaan](notebook4/p5_proposed.py) menghasilkan data Tabel 5.
+**Materi pendamping.** [Versi lengkap](paper5-supplementary.md) memuat eksperimen tambahan, rincian per benih dan lampiran dengan penomoran tersendiri. [Skrip pemeriksaan](notebook4/localhost/p5_proposed.py) menghasilkan data Tabel 5.
 
 ## Ucapan Terima Kasih
 

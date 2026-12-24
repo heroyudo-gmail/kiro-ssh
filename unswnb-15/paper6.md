@@ -537,7 +537,7 @@ Untuk menentukan kapan keputusan perlu ditunda, evaluasi perlu memasangkan tiga 
 
 ## Reproduksibilitas dan ketersediaan data
 
-Perbandingan tambahan dapat direproduksi melalui [skrip eksperimen](notebook5/p6_compare.py) dan [pemeriksaan berpasangan](notebook5/p6_check.py). [Petunjuk replikasi](paper6_results/README.md) menjelaskan [hasil per benih](paper6_results/comparisons.csv), [rerata](paper6_results/means.csv) dan [selisih berpasangan](paper6_results/paired.csv).
+Perbandingan tambahan dapat direproduksi melalui [skrip eksperimen](notebook6/localhost/p14_compare.py) dan [pemeriksaan berpasangan](notebook6/localhost/p15_check.py). [Petunjuk replikasi](paper6_results/README.md) menjelaskan [hasil per benih](paper6_results/comparisons.csv), [rerata](paper6_results/means.csv) dan [selisih berpasangan](paper6_results/paired.csv).
 
 Data berasal dari CIC-IDS2017 [5], CSE-CIC-IDS2018 [6], CIC-DDoS2019 [7] dan UNSW-NB15 [8]. Ketentuan penggunaan mengikuti masing-masing penyedia. Paket analisis memuat [notebook](notebook5/paper5.ipynb), [petunjuk replikasi](notebook5/README.md), [versi dependensi](notebook5/requirements.txt), [skema fitur](notebook5/p5_schema.json) dan [sidik jari masukan](notebook5/inputs.sha256). Lingkungan pengujian menggunakan Python 3.14.0 di Windows 11. Belum ada DOI atau tautan repositori publik untuk paket kode.
 

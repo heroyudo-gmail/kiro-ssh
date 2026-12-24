@@ -676,9 +676,9 @@ EC-SHAP menghubungkan kualitas pemeringkatan dengan perubahan keputusan dan atri
 
 ## Lampiran B. Reproduksibilitas
 
-Perbandingan berpasangan tersedia dalam [skrip analisis](notebook4/p5_compare.py), [rerata per metode](paper5_results/baseline_means.csv) dan [seluruh kontras](paper5_results/baseline_pairs.csv).
+Perbandingan berpasangan tersedia dalam [skrip analisis](notebook4/localhost/p5_compare.py), [rerata per metode](paper5_results/baseline_means.csv) dan [seluruh kontras](paper5_results/baseline_pairs.csv).
 
-Setelah panel dan hasil utama tersedia, buat metadata melalui [audit panel](notebook4/p4_audit.py), kemudian jalankan [kontrol utama](notebook4/p5_controls.py), [audit latar bersama](notebook4/p5_background.py) dan [uji lintas hari](notebook4/p5_days.py). Hasil per benih tersedia dalam [kontrol](paper5_results/controls.csv), [keluarga serangan](paper5_results/family.csv), [penghapusan fitur](paper5_results/removal.csv), [transisi](paper5_results/transitions.csv), [atribusi](paper5_results/background.csv) dan [hari tambahan](paper5_results/days.csv).
+Setelah panel dan hasil utama tersedia, buat metadata melalui [audit panel](notebook4/localhost/p4_audit.py), kemudian jalankan [kontrol utama](notebook4/localhost/p5_controls.py), [audit latar bersama](notebook4/localhost/p5_background.py) dan [uji lintas hari](notebook4/localhost/p5_days.py). Hasil per benih tersedia dalam [kontrol](paper5_results/controls.csv), [keluarga serangan](paper5_results/family.csv), [penghapusan fitur](paper5_results/removal.csv), [transisi](paper5_results/transitions.csv), [atribusi](paper5_results/background.csv) dan [hari tambahan](paper5_results/days.csv).
 
 Eksperimen lokal menggunakan Python 3.14.0, NumPy 2.5.1, pandas 3.0.3, SciPy 1.18.0, scikit-learn 1.9.0, XGBoost 3.3.0 dan Matplotlib 3.11.0. TreeSHAP dijalankan melalui XGBoost. [Petunjuk replikasi](notebook_xai/README.md) menjelaskan urutan skrip serta lokasi data.
 

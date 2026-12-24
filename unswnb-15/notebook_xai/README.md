@@ -2,7 +2,7 @@
 
 ## Replikasi lokal untuk paper5.md
 
-Skrip aktif dan [notebook Paper 4](../notebook4/paper4.ipynb) kini berada di [notebook4](../notebook4/README.md). Jalankan perintah berikut dari sana. Lokasi local_data/ dan notebook 01 tetap di notebook_xai.
+Skrip aktif dan [notebook Paper 4](../notebook4/localhost/paper4.ipynb) kini berada di [notebook4/localhost](../notebook4/localhost/README.md). Jalankan perintah berikut dari sana. Lokasi local_data/ dan notebook 01 tetap di notebook_xai.
 
 Gunakan Python 3.14, NumPy 2.5.1, pandas 3.0.3, SciPy 1.18.0, scikit-learn 1.9.0, XGBoost 3.3.0 dan Matplotlib. Dari folder ini jalankan secara berurutan
 
