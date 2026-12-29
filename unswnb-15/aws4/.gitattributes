@@ -1,0 +1,4 @@
+# Skrip dijalankan di Linux (EC2). Paksa LF agar tidak gagal dengan CRLF.
+*.sh text eol=lf
+*.py text eol=lf
+*.yaml text eol=lf

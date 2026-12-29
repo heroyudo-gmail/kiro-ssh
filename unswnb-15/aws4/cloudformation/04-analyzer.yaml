@@ -1,0 +1,56 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Paper 4 AWS testbed - EC2 analyzer (subnet privat). Menangkap paket trafik ke/dari
+  target (via IP privat), mengekstrak aliran menjadi CSV, lalu mengunggah ke S3. Tidak
+  menjalankan inferensi model: perhitungan 9 fitur dan model dilakukan di SageMaker.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: paper4-aws
+
+  InstanceType:
+    Type: String
+    Default: t3.medium
+
+  InstanceAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Resources:
+  AnalyzerInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref InstanceType
+      ImageId: !Ref InstanceAmiId
+      SubnetId:
+        Fn::ImportValue: !Sub "${ProjectName}-PrivateSubnetId"
+      SecurityGroupIds:
+        - Fn::ImportValue: !Sub "${ProjectName}-InstanceSGId"
+      IamInstanceProfile:
+        Fn::ImportValue: !Sub "${ProjectName}-EC2ProfileName"
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeSize: 30, VolumeType: gp3 }
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -x
+          dnf update -y
+          dnf install -y tcpdump python3 python3-pip
+          pip3 install nfstream pandas || true
+          mkdir -p /opt/analyzer/pcap /opt/analyzer/csv
+          echo "ANALYZER READY" > /opt/analyzer/setup_done
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-analyzer"
+        - Key: Role
+          Value: analyzer
+
+Outputs:
+  AnalyzerInstanceId:
+    Value: !Ref AnalyzerInstance
+    Export: { Name: !Sub "${ProjectName}-AnalyzerInstanceId" }
+  AnalyzerPrivateIp:
+    Value: !GetAtt AnalyzerInstance.PrivateIp
+    Export: { Name: !Sub "${ProjectName}-AnalyzerPrivateIp" }

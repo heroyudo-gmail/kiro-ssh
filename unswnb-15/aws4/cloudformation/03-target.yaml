@@ -1,0 +1,64 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Paper 4 AWS testbed - EC2 target (subnet privat). Menjalankan SSH (22) dan HTTP (8080)
+  untuk menerima trafik normal dan serangan dari attacker via IP privat. Dikelola lewat SSM.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: paper4-aws
+
+  InstanceType:
+    Type: String
+    Default: t3.medium
+
+  InstanceAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Resources:
+  TargetInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref InstanceType
+      ImageId: !Ref InstanceAmiId
+      SubnetId:
+        Fn::ImportValue: !Sub "${ProjectName}-PrivateSubnetId"
+      SecurityGroupIds:
+        - Fn::ImportValue: !Sub "${ProjectName}-InstanceSGId"
+      IamInstanceProfile:
+        Fn::ImportValue: !Sub "${ProjectName}-EC2ProfileName"
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeSize: 20, VolumeType: gp3 }
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -x
+          dnf update -y
+          dnf install -y httpd python3
+
+          # Layanan HTTP di port 8080 (halaman statis sederhana sebagai sasaran sah).
+          sed -i 's/^Listen 80$/Listen 8080/' /etc/httpd/conf/httpd.conf
+          echo "<html><body>paper4 target</body></html>" > /var/www/html/index.html
+          systemctl enable --now httpd
+
+          # SSH sudah aktif bawaan AMI di port 22. Buat akun umpan untuk brute force,
+          # dengan password acak panjang yang TIDAK ada di daftar attacker.
+          useradd -m testuser 2>/dev/null || true
+          RNDPW="$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9 | head -c 20)"
+          echo "testuser:${!RNDPW}" | chpasswd
+          echo "TARGET READY" > /opt/setup_done
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-target"
+        - Key: Role
+          Value: target
+
+Outputs:
+  TargetInstanceId:
+    Value: !Ref TargetInstance
+    Export: { Name: !Sub "${ProjectName}-TargetInstanceId" }
+  TargetPrivateIp:
+    Value: !GetAtt TargetInstance.PrivateIp
+    Export: { Name: !Sub "${ProjectName}-TargetPrivateIp" }

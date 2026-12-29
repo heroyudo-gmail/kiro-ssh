@@ -1,0 +1,260 @@
+# Rencana Testbed AWS untuk Paper 4 (folder `aws4`)
+
+Dokumen ini menganalisis desain lingkungan pengujian online di AWS untuk Paper 4,
+sebelum file CloudFormation (`.yaml`) dibuat. Tujuannya menyepakati jumlah EC2
+attacker, peran tiap mesin, jenis trafik, dan alur data. Belum ada kode infrastruktur
+yang dibuat; dokumen ini yang menentukan isinya.
+
+Mengacu pada aturan kerja repo: seluruh komputasi berat (ekstraksi fitur, inferensi,
+pelatihan ulang) dijalankan di SageMaker, bukan di laptop. EC2 di sini hanya untuk
+membangkitkan dan menangkap trafik, lalu mengunggah hasil ke S3.
+
+---
+
+## 1. Apa yang sebenarnya diuji Paper 4
+
+Paper 4 bukan tentang mendeteksi satu serangan tunggal. Intinya adaptasi model
+ketika distribusi trafik berubah antarhari, di bawah keterbatasan label. Jadi yang
+harus dihasilkan testbed adalah **beberapa sesi trafik yang distribusinya bergeser**,
+bukan sekadar satu ledakan serangan.
+
+Model memakai 9 fitur aliran (per `p01_data.py`):
+
+```
+duration  fwd_pkts  bwd_pkts  fwd_bytes  bwd_bytes  fwd_mean  bwd_mean  src_load  dst_load
+```
+
+Semua ini statistik tingkat aliran (jumlah/ukuran paket, durasi, laju byte dan paket).
+Tidak ada fitur isi paket, tidak ada fitur khusus per protokol. Artinya:
+
+- Yang membedakan "normal" dari "serangan" di mata model adalah **bentuk aliran**:
+  banyak koneksi pendek, aliran satu arah, laju paket tinggi, ukuran paket seragam.
+- Serangan yang menghasilkan pola aliran khas (flooding, port scan, brute force)
+  akan terlihat jelas pada 9 fitur ini. Serangan yang menyusup dalam sedikit aliran
+  (misalnya satu eksploit) hampir tidak tergambar pada fitur ini.
+- **Pergeseran distribusi** bisa dibuat tanpa menambah attacker: cukup mengubah
+  komposisi trafik antarsesi (hari 1 banyak normal, hari 2 campur scan, hari 3
+  campur flooding, dan seterusnya).
+
+Konsekuensi utama untuk pertanyaan Anda: **jumlah pergeseran distribusi antar-sesi
+jauh lebih penting daripada jumlah mesin attacker.** Satu attacker yang menjalankan
+beberapa jenis serangan secara bergiliran sudah dapat menghasilkan pergeseran yang
+dibutuhkan model untuk diuji.
+
+---
+
+## 2. Analisis jumlah EC2 attacker
+
+### 2.1 Berapa yang dibutuhkan secara metodologis
+
+Untuk membuktikan klaim Paper 4 (diagnosis kegagalan adaptasi dan kelayakan
+verifikasi), testbed perlu menghasilkan trafik dengan ciri berikut, bukan jumlah
+mesin tertentu:
+
+1. Beberapa sesi (meniru "hari") dengan proporsi serangan yang berbeda-beda.
+2. Lebih dari satu jenis serangan, agar bentuk aliran bergeser antar-sesi.
+3. Trafik normal yang cukup di setiap sesi, karena model butuh contoh normal untuk
+   verifikasi (interval Wilson pada kelas normal).
+
+Tidak satu pun dari ketiganya mensyaratkan banyak attacker. Semuanya bisa dari satu
+mesin attacker yang menjalankan skrip berbeda pada waktu berbeda.
+
+### 2.2 Kapan menambah attacker benar-benar berguna
+
+Menambah mesin attacker baru berguna pada dua kondisi saja:
+
+- **Serangan terdistribusi (DDoS) yang sumbernya harus banyak IP.** Pada 9 fitur
+  aliran, DDoS dari banyak sumber menghasilkan banyak aliran pendek dari banyak IP.
+  Tetapi ini bisa ditiru sebagian oleh satu mesin yang membuka banyak koneksi
+  paralel (hping3, atau banyak proses). Beda IP sumber tidak termasuk 9 fitur, jadi
+  nilainya kecil untuk model ini.
+- **Throughput serangan melebihi kapasitas satu `t3`.** Baru relevan kalau Anda
+  mengejar laju paket sangat tinggi. Untuk menghasilkan ciri aliran, laju moderat
+  sudah cukup.
+
+Kesimpulan: menambah attacker di atas 1-2 mesin **tidak menambah nilai ilmiah** untuk
+9 fitur Paper 4, hanya menambah biaya dan kompleksitas, serta memperbesar risiko
+kepatuhan (lihat Bagian 6).
+
+### 2.3 Rekomendasi
+
+| Pilihan | EC2 attacker | Untuk apa | Catatan |
+|---|---|---|---|
+| **A (disarankan)** | **1** | Semua jenis serangan bergiliran per sesi | Paling murah, cukup untuk klaim Paper 4 |
+| B | 2 | Satu untuk brute-force/scan, satu untuk flooding paralel | Berguna hanya jika ingin dua sumber simultan |
+| C | 3+ | Meniru DDoS multi-sumber | Nilai kecil untuk 9 fitur; biaya & risiko naik |
+
+**Rekomendasi: Pilihan A (1 attacker).** Pergeseran distribusi dibuat lewat
+**penjadwalan jenis serangan per sesi**, bukan lewat jumlah mesin. Jika reviewer
+nanti meminta skenario multi-sumber, naik ke Pilihan B cukup dengan menambah satu
+template EC2; VPC dan alur data tidak berubah.
+
+---
+
+## 3. Peran mesin (mengikuti pola NIDS-01 dan aws2)
+
+Tiga peran, sama seperti testbed lama di repo (`unswnb-15/aws`, `aws2`):
+
+| Peran | Jumlah | Tipe awal | Tugas |
+|---|---|---|---|
+| Attacker | 1 (Pilihan A) | `t3.medium` | Membangkitkan serangan terjadwal (scan, brute force, flooding) ke target |
+| Target | 1 | `t3.medium` | Menjalankan layanan (SSH 22, HTTP 8080) dan menerima trafik normal + serangan |
+| Capture/Analyzer | 1 | `t3.medium` | Menangkap paket di sisi target, mengubahnya jadi aliran, mengunggah CSV ke S3 |
+
+Trafik **normal** dibangkitkan dari attacker (atau generator terpisah di dalam VPC)
+ke target pada port layanan, meniru beban sah. Ini penting: model butuh banyak
+contoh normal per sesi.
+
+Komputasi fitur dan inferensi **tidak** dilakukan di Analyzer secara live. Analyzer
+hanya menangkap paket dan mengekstrak aliran menjadi CSV. CSV diunggah ke S3, lalu
+notebook SageMaker (folder `notebook4/sagemaker` atau notebook baru) yang menghitung
+9 fitur, menjalankan model, dan mengisi angka untuk paper. Ini menjaga aturan repo
+bahwa komputasi ada di SageMaker.
+
+---
+
+## 4. Topologi jaringan
+
+Mengikuti pola NIDS-01 yang sudah dipakai (`aws/unsw-vpc.yaml`, `aws2/cloudformation/01-network.yaml`):
+
+- Satu VPC khusus percobaan (mis. `10.6.0.0/16`), terpisah dari VPC lain.
+- Subnet privat untuk Target dan Analyzer (tanpa IP publik).
+- Attacker boleh di subnet publik, atau juga privat jika semua trafik internal.
+- NAT Gateway hanya bila mesin privat perlu update paket atau SSM. NAT adalah
+  penyumbang biaya terbesar; matikan saat idle.
+- Akses kelola mesin lewat **SSM Session Manager**, bukan SSH publik (sudah jadi
+  pola di template lama). Tidak ada key pair, tidak ada port SSH terbuka ke internet.
+- Security group dibatasi: attacker hanya boleh menghubungi target di port layanan
+  yang diuji; target dan analyzer hanya boleh keluar ke endpoint S3 regional.
+
+**Seluruh trafik serangan tertahan di dalam VPC percobaan. Tidak ada serangan yang
+keluar ke internet.** Ini syarat kepatuhan sekaligus menjaga eksperimen terkendali.
+
+---
+
+## 5. Skenario sesi (sumber pergeseran distribusi)
+
+Rancangan awal, meniru struktur "beberapa hari" Paper 4. Angka pasti ditetapkan saat
+menulis skrip:
+
+| Sesi | Komposisi trafik | Tujuan uji |
+|---|---|---|
+| S1 | 100% normal | Acuan, kalibrasi pemantau CUSUM |
+| S2 | Normal + port scan ringan | Pergeseran kecil |
+| S3 | Normal + brute force SSH | Jenis serangan baru |
+| S4 | Normal + flooding (SYN/HTTP) | Pergeseran besar, uji recall |
+| S5 | Normal + campuran S2-S4 | Uji adaptasi berulang |
+
+Satu attacker menjalankan skrip yang berbeda per sesi. Pergeseran distribusi datang
+dari perubahan komposisi ini, bukan dari jumlah mesin. Jeda label (ciri khas Paper 4)
+ditiru dengan menunda ketersediaan label tiap sesi, persis seperti mekanisme 250
+aliran di eksperimen offline.
+
+---
+
+## 6. Kepatuhan dan keamanan (wajib dibaca sebelum deploy)
+
+- Pengujian hanya pada resource milik akun sendiri, di dalam VPC tertutup. Ini sesuai
+  kebijakan AWS tentang pengujian keamanan.
+- **Serangan volumetrik (flooding) berintensitas tinggi dapat tergolong simulasi DoS
+  dan punya aturan khusus AWS.** Untuk testbed internal VPC, batasi laju agar tetap
+  di bawah ambang, atau ajukan sesuai prosedur AWS bila perlu intensitas tinggi.
+  Rencana ini memakai intensitas rendah-sedang yang cukup untuk membentuk ciri aliran.
+- Semua trafik serangan internal VPC; tidak ada target pihak ketiga; tidak ada IP
+  publik korban.
+- Password list untuk brute force hanya berisi kata umum dan **tidak memuat password
+  benar** milik target (pola ini sudah dipakai di `nids01-06-attacker.yaml`).
+- Pasang AWS Budgets alert sebelum mulai. Hapus stack (`delete-stack`) setelah selesai
+  agar biaya nol. Periksa tidak ada Elastic IP atau NAT yang tertinggal.
+
+---
+
+## 7. Perkiraan biaya (indikatif, ap-southeast-1)
+
+Mengacu pada `aws/cost-estimate.md` yang sudah ada:
+
+| Skenario | Perkiraan |
+|---|---|
+| 3 EC2 + NAT, uji singkat beberapa jam | ~$1-5 |
+| 5 sesi dijadwalkan dalam 1-2 hari (NAT dimatikan saat idle) | ~$5-10 |
+| Menyala kontinu beberapa hari | $13-33 (NAT mendominasi) |
+
+Pilihan A (1 attacker) menjaga biaya di ujung bawah. Menambah attacker menambah biaya
+EC2 per jam tanpa menambah nilai ilmiah untuk 9 fitur.
+
+---
+
+## 8. Rencana isi folder `aws4` (dibuat setelah disetujui)
+
+```
+aws4/
+  rencana.md                 <- dokumen ini
+  cloudformation/
+    01-network.yaml          VPC, subnet, (NAT opsional), security group
+    02-roles.yaml            IAM role + instance profile (SSM + S3 terbatas)
+    03-attacker.yaml         1 EC2 attacker + bootstrap alat serangan
+    04-target.yaml           1 EC2 target (SSH + HTTP) + bootstrap layanan
+    05-analyzer.yaml         1 EC2 capture + ekstraksi aliran ke CSV
+  scripts/
+    session_normal.sh        trafik normal
+    session_scan.sh          port scan
+    session_bruteforce.sh    brute force SSH (tanpa password benar)
+    session_flood.sh         flooding intensitas terbatas
+    capture_target.sh        tcpdump di target
+    extract_flows.py         pcap -> CSV 7 fitur dasar (3 fitur load dihitung di SageMaker)
+    upload_to_s3.sh          unggah CSV sesi ke s3://.../paper4/aws/
+  runbook.md                 urutan deploy, jalankan sesi, hentikan, hapus stack
+```
+
+Catatan: `extract_flows.py` hanya menghasilkan kolom mentah (durasi, jumlah/ukuran
+paket per arah). Perhitungan `src_load` dan `dst_load` serta penyelarasan 9 fitur
+dilakukan di SageMaker memakai kode `p01_data.py` yang sama, agar konsisten dengan
+hasil offline.
+
+---
+
+## 9. Keputusan yang sudah disepakati
+
+1. **Jumlah attacker: Pilihan A (1 attacker).** Pergeseran distribusi dibuat lewat
+   penjadwalan jenis serangan per sesi, bukan jumlah mesin.
+2. **Region: `ap-southeast-1`** (tetap, seperti testbed lama).
+3. **NAT dipakai untuk instalasi paket saja.** Saat sesi pengujian berjalan, seluruh
+   trafik attacker ke target memakai **IP privat** di dalam VPC. NAT boleh dimatikan
+   (hapus route atau stack NAT) setelah instalasi selesai untuk menekan biaya.
+4. Ketiga mesin berada di **subnet privat**, tanpa IP publik, dikelola lewat SSM.
+5. Port layanan target: SSH 22 + HTTP 8080 (mengikuti testbed lama).
+6. Bucket S3 tujuan CSV: `ssh-detection-features-232032302717`, prefix `paper4/aws/`.
+
+### Konsekuensi desain "testing via IP privat"
+
+- Attacker dan target berada di subnet privat yang sama. Attacker menyerang target
+  memakai **IP privat** target (mis. `10.6.x.x`), bukan DNS publik atau IP publik.
+- NAT hanya di route tabel privat untuk `0.0.0.0/0`, dipakai `yum install`, `pip`,
+  dan clone alat saat bootstrap. Trafik antar-mesin VPC tidak melewati NAT.
+- Alat serangan dan layanan target dipasang saat bootstrap (user data) selagi NAT
+  aktif. Jadi walau NAT dimatikan sebelum sesi, semua alat sudah terpasang.
+- Analyzer menangkap paket di target melalui IP privat dan mengunggah CSV ke S3.
+  Unggahan S3 memakai jalur NAT atau VPC endpoint; jika NAT dimatikan saat sesi,
+  tambahkan VPC Gateway Endpoint untuk S3 (gratis) agar unggahan tetap jalan.
+
+## 10. Struktur folder yang dibangun
+
+```
+aws4/
+  rencana.md
+  cloudformation/
+    01-network.yaml     VPC 10.6.0.0/16, subnet privat+publik, NAT, S3 endpoint, SG, IAM
+    02-attacker.yaml    1 EC2 attacker (privat) + alat serangan
+    03-target.yaml      1 EC2 target (privat) + SSH 22 + HTTP 8080
+    04-analyzer.yaml    1 EC2 capture + ekstraksi aliran ke CSV
+  scripts/
+    session_normal.sh
+    session_scan.sh
+    session_bruteforce.sh
+    session_flood.sh
+    capture_target.sh
+    extract_flows.py
+    upload_to_s3.sh
+  runbook.md
+```
+

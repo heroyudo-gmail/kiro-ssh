@@ -1,0 +1,65 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Paper 4 AWS testbed - EC2 attacker (subnet privat). Satu mesin membangkitkan trafik
+  normal dan beberapa jenis serangan (port scan, brute force SSH, flooding terbatas) ke
+  IP privat target. Alat dipasang saat bootstrap selagi NAT aktif. Dikelola lewat SSM.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: paper4-aws
+
+  InstanceType:
+    Type: String
+    Default: t3.medium
+
+  InstanceAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Resources:
+  AttackerInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref InstanceType
+      ImageId: !Ref InstanceAmiId
+      SubnetId:
+        Fn::ImportValue: !Sub "${ProjectName}-PrivateSubnetId"
+      SecurityGroupIds:
+        - Fn::ImportValue: !Sub "${ProjectName}-InstanceSGId"
+      IamInstanceProfile:
+        Fn::ImportValue: !Sub "${ProjectName}-EC2ProfileName"
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeSize: 20, VolumeType: gp3 }
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -x
+          dnf update -y
+          dnf install -y nmap nmap-ncat hping3 httpd-tools python3 python3-pip iproute-tc git gcc make
+
+          # Hydra untuk brute force SSH (dipasang dari paket bila tersedia; jika tidak, dari sumber)
+          dnf install -y hydra || {
+            cd /tmp
+            git clone https://github.com/vanhauser-thc/thc-hydra.git
+            cd thc-hydra && ./configure && make && make install
+          }
+
+          mkdir -p /opt/attack
+          # Daftar kata umum. TIDAK memuat password benar milik target.
+          printf '%s\n' admin root password 123456 test qwerty letmein welcome 1234567890 password123 > /opt/attack/passwords.txt
+          echo "ATTACKER READY" > /opt/attack/setup_done
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-attacker"
+        - Key: Role
+          Value: attacker
+
+Outputs:
+  AttackerInstanceId:
+    Value: !Ref AttackerInstance
+    Export: { Name: !Sub "${ProjectName}-AttackerInstanceId" }
+  AttackerPrivateIp:
+    Value: !GetAtt AttackerInstance.PrivateIp
+    Export: { Name: !Sub "${ProjectName}-AttackerPrivateIp" }
