@@ -20,6 +20,14 @@ Tujuan utama rangkaian notebook ini adalah **menjalankan logika, algoritma, beni
 
 ---
 
+## Struktur sel dan penanganan galat
+
+Setiap notebook dipecah menjadi sel-sel kecil. Sel pertama memuat konfigurasi dan fungsi pembantu (termasuk `begin_step()`), lalu setiap langkah berikutnya berada di sel sendiri dengan komentar `Tahap NN sel MM`. Sel terakhir memuat `finish_step()` dan mencetak `=== Tahap NN selesai ... ===`.
+
+- Setiap sel diawali `check_prev_stage()` agar urutan tahap tetap terjaga.
+- Skrip `p01`-`p26` dijalankan dengan output langsung ke sel (tidak ditangkap di belakang layar). Kalau satu skrip gagal, traceback dari skrip tersebut tampil di sel yang menjalankannya, dan pesan `CalledProcessError` menunjukkan skrip mana yang gagal. Tidak ada lagi pesan umum `Tahap NN gagal (kode 1)` tanpa penyebab.
+- Kalau satu sel gagal, perbaiki penyebabnya lalu jalankan ulang sel itu dan sel sesudahnya. Tidak wajib mengulang notebook dari awal, kecuali data atau tahap sebelumnya ikut berubah.
+- Tidak ada lagi pembungkus proses dengan batas 28 menit. Hentikan kernel secara manual jika perlu.
 ## 2. Peta Lengkap 10 Notebook ↔ Localhost (`p01`–`p26`) ↔ `paper4.md`
 
 | No | Notebook SageMaker | Modul Localhost Setara | Luaran Utama di `run_p4/` | Bagian pada `paper4.md` |
