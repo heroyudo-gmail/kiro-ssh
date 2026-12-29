@@ -274,6 +274,74 @@ aws4/
     capture_target.sh
     extract_flows.py
     upload_to_s3.sh
+  ssm/                        SSM document JSON per sesi
+  run_session.ps1             orkestrator satu sesi (pola terbukti)
+  collect_results.ps1         pindah pcap, ekstrak CSV, unggah S3
   runbook.md
+  runbook-powershell.md
 ```
+
+---
+
+## 11. Kendala percobaan pertama dan perbaikan
+
+Percobaan deploy pertama (29 Des 2026) berhasil mendirikan VPC + 3 EC2 dan membuktikan
+trafik attacker->target terlihat di tcpdump target (30 paket tertangkap pada uji
+diagnostik), tetapi satu pcap sesi penuh belum tersimpan. Kendala dan perbaikannya:
+
+1. **`hydra` dan `hping3` tidak ada di repo Amazon Linux 2023** (`No match for
+   argument`). Bootstrap sempat menulis "READY" padahal `dnf install` gagal diam-diam.
+   Perbaikan yang dipakai:
+   - SYN flood: pakai **nping** (sudah ikut bersama nmap di `/usr/bin/nping`), persis
+     pola testbed konferensi lama `aws/ssm_syn_flood.json`. Terbukti ada.
+   - Brute force SSH: pakai **skrip Python socket ke port 22** (`/opt/attack/ssh_probe.py`,
+     ditulis `Install-SshProbe` di `run_session.ps1`) yang membuka banyak koneksi SSH
+     gagal. Untuk 9 fitur aliran, yang penting pola banyak koneksi SSH pendek gagal,
+     bukan alat hydranya. Status: masuk akal, perlu satu kali verifikasi di pcap.
+   - Bootstrap harus memverifikasi tiap alat dan menulis daftar yang gagal, bukan
+     sekadar "READY".
+
+2. **tcpdump di background dalam dokumen SSM tidak andal.** Tanpa redirect, dokumen SSM
+   terblokir menunggu tcpdump. Dengan filter yang di-escape (`\"tcp port 22\"`), filter
+   rusak dan 0 paket tertangkap. **Pola terbukti** (dipakai di `run_session.ps1`):
+   `sudo timeout N tcpdump -ni ens5 -w out.pcap tcp port 8080 or tcp port 22 >log 2>&1 &`
+   lalu `sleep 3; pgrep -a tcpdump`. Filter tanpa escape, stdout ke file, proses lepas.
+
+3. **Sinkronisasi capture (target) dan trafik (attacker) rawan timing.** Beberapa pcap
+   jadi 24 byte (kosong). **Perbaikan:** orkestrator `Invoke-Paper4Session` menjalankan
+   urutan start capture -> konfirmasi PID tcpdump -> baru kirim trafik, dengan durasi
+   capture 40 detik lebih panjang dari trafik, lalu memverifikasi jumlah paket dan
+   berhenti bila 0.
+
+4. **Trafik harus dari attacker, bukan loopback target.** curl dari target sendiri
+   memberi HTTP 200 tanpa paket di `ens5` sehingga menyesatkan. Trafik uji selalu dari
+   instance attacker ke IP privat target, diverifikasi dengan hitungan paket (bukan
+   kode HTTP). Diterapkan di `Get-TrafficCommands`.
+
+5. **Quoting AWS CLI di PowerShell.** Inline `$var` dan quote bersarang merusak parsing
+   `--parameters`. **Pola andal** (dipakai `Send-SSM`): tulis daftar perintah sebagai
+   JSON ke file lalu `--parameters file://`, baca hasil dengan `--output json`.
+
+**Cara pakai setelah deploy ulang:**
+
+```powershell
+cd unswnb-15/aws4
+. .\run_session.ps1
+Set-Testbed
+Install-SshProbe
+Invoke-Paper4Session -Name S1_normal -Kind normal -Seconds 150
+Invoke-Paper4Session -Name S2_scan   -Kind scan   -Seconds 180
+Invoke-Paper4Session -Name S3_brute  -Kind brute  -Seconds 180
+Invoke-Paper4Session -Name S4_flood  -Kind flood  -Seconds 150
+. .\collect_results.ps1
+Publish-Scripts
+Collect-Session -Name S1_normal -Label 0
+Collect-Session -Name S2_scan   -Label 1
+Collect-Session -Name S3_brute  -Label 1
+Collect-Session -Name S4_flood  -Label 1
+Upload-Csv
+```
+
+Saran: setelah deploy, jalankan **S1 dulu sampai pcap terverifikasi berisi paket**
+sebelum lanjut S2-S4, agar tidak boros waktu saat stack menyala.
 
