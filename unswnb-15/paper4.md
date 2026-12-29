@@ -171,7 +171,7 @@ Untuk menilai kebijakan adaptasi pada trafik yang dikumpulkan secara langsung, k
 
 **Figure 3.** Rancangan pengumpulan dan analisis trafik di AWS. Panah dua arah menunjukkan pertukaran trafik layanan. Garis putus-putus menunjukkan salinan rekaman untuk analisis. S3 dan SageMaker berada di luar hitungan tiga instans EC2.
 
-Titik pengamatan berada di sisi target. Instans pengolah menerima salinan rekaman sehingga pemrosesan aliran berada di luar jalur komunikasi antara sumber dan target. Setelah sesi selesai, SageMaker menghitung sembilan fitur dan menjalankan deteksi serta evaluasi kebijakan P1–P3 pada urutan aliran yang sama. Rancangan ini memisahkan pengumpulan trafik langsung dari analisis setelah sesi. Hasil pada Bagian 5 berasal dari eksperimen pemutaran ulang yang telah selesai. Rincian konfigurasi dan lembar pengukuran tersedia di [Lampiran A](#arsitektur-aws).
+Titik pengamatan berada di sisi target. Instans pengolah menerima salinan rekaman sehingga pemrosesan aliran berada di luar jalur komunikasi antara sumber dan target. Setelah sesi selesai, SageMaker menghitung sembilan fitur dan menjalankan deteksi serta evaluasi kebijakan P1–P3 pada urutan aliran yang sama. Rancangan ini memisahkan pengumpulan trafik langsung dari analisis setelah sesi. Hasil pada Bagian 5 berasal dari eksperimen pemutaran ulang yang telah selesai. Rincian konfigurasi, skenario trafik, dan lembar pengukuran disajikan di [Lampiran A](#arsitektur-aws).
 
 ## 4. Experimental Setup
 
@@ -567,7 +567,9 @@ Penelitian lanjutan perlu menguji pembaruan berkelanjutan pada jaringan independ
 
 **Pertanyaan evaluasi.** Apakah P3 mengurangi permintaan label terhadap P2 tanpa mengubah keputusan deteksi pada arus data yang sama? Berapa latensi dan beban komputasi yang menyertai keputusan tersebut?
 
-**Rancangan.** Pisahkan trafik normal langsung, pemutaran ulang rekaman berlabel, dan sesi campuran. Laporkan sumber label dan komposisi tiap sesi. Catat waktu penerimaan aliran dan waktu keputusan dengan acuan waktu yang sama. Simpan urutan aliran untuk memasangkan P1, P2, dan P3. Gunakan satu salinan [lembar pencatatan](notebook4/aws_online/sesi.csv) per rangkaian pengukuran dan ikuti [protokol evaluasi](notebook4/aws_online/README.md). Sajikan setiap skenario dan asal model secara terpisah.
+**Rancangan.** Pisahkan trafik normal langsung, pemutaran ulang rekaman berlabel, dan sesi campuran. Laporkan sumber label dan komposisi tiap sesi. Catat waktu penerimaan aliran dan waktu keputusan dengan acuan waktu yang sama. Simpan urutan aliran untuk memasangkan P1, P2, dan P3. Gunakan satu lembar pencatatan per rangkaian pengukuran dengan kolom yang sama seperti tabel identitas rangkaian pengujian di bawah, dan sajikan setiap skenario serta asal model secara terpisah.
+
+**Skenario trafik.** Satu sumber menjalankan empat jenis sesi yang menggeser komposisi trafik antarsesi: trafik normal (permintaan layanan sah), pemindaian port, percobaan masuk berulang pada layanan akses jarak jauh dengan daftar kata umum tanpa kata sandi benar milik target, dan pembanjiran berintensitas terbatas. Seluruh trafik tertahan di dalam jaringan percobaan privat dan hanya ditujukan ke alamat privat target. Pembanjiran dibatasi lajunya agar tetap di bawah ambang simulasi penolakan layanan; intensitas lebih tinggi memerlukan prosedur persetujuan penyedia layanan lebih dulu. Pergeseran distribusi berasal dari perubahan komposisi sesi ini, bukan dari penambahan jumlah sumber.
 
 <a id="arsitektur-aws"></a>
 
@@ -583,7 +585,7 @@ Rincian peran pada Gambar 3 dan konfigurasi awal pengujian disajikan di bawah in
 | Amazon S3 | Layanan penyimpanan | Menyimpan catatan sesi dan hasil evaluasi. Dataset acuan tetap dibaca dari lokasi asal. |
 | Amazon SageMaker | Layanan komputasi | Menghitung fitur, menjalankan model dasar dan kebijakan adaptasi, lalu membandingkan prediksi dengan label acuan. |
 
-Ketiga instans direncanakan menggunakan tipe awal `t3.medium` sesuai [rancangan AWS Paper 4](aws4/rencana.md). Catat tipe aktual setiap instans dan lingkungan SageMaker secara terpisah. Satu sumber trafik membatasi kesimpulan pada skenario sumber tunggal.
+Ketiga instans direncanakan menggunakan tipe awal `t3.medium`. Catat tipe aktual setiap instans dan lingkungan SageMaker secara terpisah. Satu sumber trafik membatasi kesimpulan pada skenario sumber tunggal.
 
 ### A.2 Pencatatan dan interpretasi pengukuran
 
