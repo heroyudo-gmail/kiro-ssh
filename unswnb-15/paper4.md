@@ -9,7 +9,7 @@ Departemen Teknik Informatika, Politeknik Elektronika Negeri Surabaya
 
 ## Abstract
 
-Ketika distribusi trafik berubah, pengelola sistem deteksi intrusi jaringan perlu menentukan apakah model harus diperbarui dan apakah jumlah label yang tersedia cukup untuk memverifikasi pembaruan tersebut. Penelitian ini membedakan empat kemungkinan penyebab kegagalan adaptasi, yaitu lemahnya kemampuan model dalam mengurutkan risiko, orientasi skor yang terbalik, ambang keputusan yang tidak sesuai, serta kurangnya bukti untuk memverifikasi kandidat pembaruan. Kami merumuskan cara menghitung kebutuhan minimum label setiap kelas sebelum meminta anotasi. Agar batas atas interval kepercayaan Wilson dua sisi 95% untuk tingkat alarm palsu tidak melebihi 10%, verifikasi memerlukan sedikitnya 35 contoh trafik normal, bahkan ketika tidak ada alarm palsu. Kami menguji aturan tersebut dengan memutar ulang rekaman trafik CSE-CIC-IDS2018 dari tujuh hari pengamatan menggunakan XGBoost, Random Forest, dan regresi logistik. Setiap sesi mencakup 18.000 aliran dengan keterlambatan anotasi sebesar 250 aliran. Sistem mengevaluasi penyesuaian ambang, pembalikan orientasi skor, atau pelatihan ulang dan mempertahankan model aktif jika bukti belum memadai. Pada kuota 1%, pemeriksaan kelayakan sebelum anotasi mengurangi rata-rata permintaan dari 176,8 menjadi 164,3 label per sesi. Matriks kebingungan tetap identik pada seluruh 105 pasangan simulasi. Pada kuota 5%, penghematan tambahan hanya 1,9 label per sesi. Dalam perbandingan terpisah pada kuota 5%, verifikasi kandidat menurunkan tingkat alarm palsu dari 3,93% menjadi 0,44%, tetapi juga menurunkan proporsi serangan yang terdeteksi (recall) dari 17,18% menjadi 14,14%. Pada kuota yang sama, keunggulan rata-rata kebijakan adaptif terhadap model statis hilang ketika data 16 Februari dikeluarkan. Tidak ada perbedaan yang signifikan setelah koreksi Holm atas 14 perbandingan. Temuan ini menunjukkan pentingnya membedakan keterbatasan bukti dari kegagalan kandidat serta menilai penghematan label bersama dampaknya terhadap kemampuan mendeteksi serangan.
+Sebelum meminta anotasi tambahan, sistem deteksi intrusi perlu mengetahui apakah sisa kuota masih memungkinkan verifikasi pembaruan model. Kami membedakan kekurangan bukti dari tiga masalah model, yaitu pemeringkatan yang lemah, orientasi skor yang terbalik, dan ambang keputusan yang tidak sesuai. Berdasarkan batas Wilson dan jumlah contoh tiap kelas, kami menurunkan batas bawah kebutuhan label tambahan untuk kelompok penyesuaian dan verifikasi. Kami membandingkan dua kebijakan adaptif yang hanya berbeda pada aturan penghentian anotasi. Eksperimen memutar ulang tujuh hari trafik CSE-CIC-IDS2018 dengan tiga pengklasifikasi, lima benih acak, dan jeda anotasi 250 aliran. Pada kuota 1% dari 18.000 aliran per sesi, pemeriksaan kelayakan menurunkan rerata penggunaan label dari 176,80 menjadi 164,34 (7,05%). Pada kuota 5%, penghematan hanya 1,94 label (0,36%). Di lingkungan lokal maupun AWS SageMaker, kedua kebijakan menghasilkan matriks kebingungan dan jumlah pembaruan yang sama pada seluruh 210 pasangan simulasi di masing-masing lingkungan. Hasil prediksi lintas lingkungan tetap menunjukkan perbedaan, terutama pada XGBoost. Pada kuota 5%, recall kebijakan dengan pemeriksaan kelayakan hanya 14,14% di lingkungan lokal dan 14,26% di SageMaker. Pemeriksaan ini menghemat anotasi ketika verifikasi tidak lagi mungkin dilakukan, tetapi rendahnya recall membatasi penggunaan operasional detektor.
 
 **Keywords** deteksi intrusi jaringan, anggaran label, kelayakan verifikasi, adaptasi, pergeseran distribusi.
 
@@ -23,19 +23,21 @@ Pilihan tindakan juga bergantung pada cara model memberikan skor risiko. Jika mo
 
 Pemisahan sampel tersebut membatasi jumlah bukti yang tersedia untuk verifikasi. Misalkan sistem memiliki anggaran 40 label dan mengalokasikan separuhnya untuk verifikasi. Bahkan jika seluruh 20 aliran verifikasi merupakan trafik normal dan tidak ada alarm palsu, batas atas interval kepercayaan Wilson dua sisi 95% untuk tingkat alarm palsu masih sekitar 16,1% [[3](#ref-3)]. Jika pengelola menetapkan batas maksimum 10%, kandidat tidak mungkin memenuhi syarat tersebut dengan anggaran yang tersedia. Dalam kondisi ini, penolakan kandidat belum membuktikan bahwa kinerjanya lebih buruk daripada model aktif.
 
-Penelitian ini menghubungkan diagnosis kegagalan adaptasi dengan pemeriksaan kelayakan verifikasi sebelum sistem meminta label tambahan. Berdasarkan jumlah contoh normal dan serangan yang sudah terkumpul, sistem menghitung kebutuhan minimum label tambahan dan membandingkannya dengan sisa anggaran. Kami menguji pendekatan ini pada trafik CSE-CIC-IDS2018 selama tujuh hari pengamatan untuk menilai berapa banyak label yang dapat dihemat serta bagaimana keputusan menerima atau menolak pembaruan memengaruhi deteksi serangan dan alarm palsu pada trafik berikutnya.
+Penelitian ini menghubungkan diagnosis kegagalan adaptasi dengan pemeriksaan kelayakan verifikasi sebelum sistem meminta label tambahan. Berdasarkan jumlah contoh normal dan serangan yang sudah terkumpul, sistem menghitung kebutuhan minimum label tambahan dan membandingkannya dengan sisa anggaran. Kami menguji pendekatan ini pada trafik CSE-CIC-IDS2018 selama tujuh hari pengamatan untuk menilai berapa banyak label yang dapat dihemat serta bagaimana keputusan menerima atau menolak pembaruan memengaruhi deteksi serangan dan alarm palsu pada trafik berikutnya. Dalam praktiknya, anggaran yang masih tersisa dapat memberi kesan bahwa satu pembaruan lagi masih mungkin dilakukan. Jika setiap permintaan harus dibagi rata, kekurangan contoh pada satu kelompok saja dapat menutup peluang tersebut. Keputusan untuk terus meminta label karena itu perlu mempertimbangkan bagaimana label akan digunakan.
 
 ### 1.1 Research Questions
 
-Seberapa sering sinyal perubahan distribusi bertepatan dengan penurunan kinerja? Pada kuota dan jeda anotasi yang sama, apakah pemantauan pergeseran memperbaiki keputusan dibandingkan pemeriksaan berkala? Kami menelaah bagaimana pemilihan sampel dan verifikasi memengaruhi penggunaan label dan penerimaan kandidat.
-
-Ketika kandidat ditolak, apakah masalahnya terletak pada pemeringkatan, orientasi skor, ambang atau kekurangan bukti? Kami menilai konsekuensi penolakan melalui deteksi serangan dan alarm palsu pada trafik berikutnya.
+1. **Diagnosis.** Sejauh mana sinyal perubahan distribusi membantu membedakan masalah pemeringkatan, orientasi skor, dan ambang keputusan dari kekurangan bukti verifikasi?
+2. **Efisiensi anotasi.** Berapa banyak label yang dapat dihemat dengan menghentikan permintaan yang tidak mungkin memenuhi syarat verifikasi? Apakah keputusan pembaruan dan matriks kebingungan berubah?
+3. **Kinerja deteksi.** Bagaimana waktu permintaan, pemilihan sampel, dan verifikasi kandidat memengaruhi recall dan tingkat alarm palsu pada trafik berikutnya?
+4. **Reproduksibilitas.** Ketika lingkungan komputasi berubah, apakah penghematan label, keputusan klasifikasi, dan penerimaan pembaruan tetap konsisten?
 
 ### 1.2 Research Contributions
 
-Kami menghubungkan empat indikator kegagalan adaptasi dengan tindakan yang dapat diuji. Kerangka ini membedakan kapan sistem perlu menyesuaikan ambang, membalik skor, melatih ulang model atau menunggu bukti yang cukup untuk menilai kandidat.
-
-Kami menurunkan batas minimum label tambahan dari kekurangan contoh tiap kelas. Untuk mengukur pengaruh pemeriksaan ini, kami membandingkan dua kebijakan yang hanya berbeda dalam keputusan menghentikan permintaan. Kami juga mengukur dampak verifikasi terhadap deteksi dan alarm palsu pada aliran berikutnya.
+1. Kami memetakan empat indikator kegagalan adaptasi ke tindakan yang dapat diuji dengan label yang sudah tersedia.
+2. Kami menurunkan kebutuhan minimum label tambahan untuk dua kelompok dengan alokasi berpasangan dan menjelaskan kapan penghentian anotasi mempertahankan keputusan detektor.
+3. Kami mengukur dampak aturan penghentian melalui perbandingan berpasangan yang mempertahankan aturan pemilihan sampel, pembentukan kandidat, dan verifikasi.
+4. Kami menguji apakah kesimpulan tentang efisiensi anotasi bertahan ketika prediksi model dasar dan keputusan adaptasi berubah di lingkungan komputasi lain.
 
 ## 2. Related Work
 
@@ -71,7 +73,7 @@ Jeon dan Kim [[34](#ref-34)] menguji bias kedatangan pada kelompok duplikat pers
 
 Pemantauan perubahan dan pemilihan sampel menentukan dua keputusan yang berbeda. Uji sekuensial Page [[35](#ref-35)] dan kajian Hinkley tentang titik perubahan [[36](#ref-36)] memberi dasar untuk menentukan kapan perubahan perlu diperiksa. Strategi Lewis dan Gale [[37](#ref-37)] memprioritaskan contoh yang klasifikasinya paling tidak pasti. Kami menguji kedua gagasan ini secara terpisah agar dampak waktu permintaan dapat dibedakan dari dampak pemilihan aliran.
 
-Kontribusi yang kami uji adalah hubungan antara diagnosis kegagalan adaptasi, kelayakan memperoleh bukti, dan konsekuensi penolakan kandidat pada trafik berikutnya.
+Celah yang kami teliti muncul setelah sistem mendeteksi perubahan dan sebelum sistem meminta anotasi berikutnya. Ketika jumlah label dibatasi, pemilihan sampel yang informatif sekalipun dapat gagal menyediakan bukti minimum untuk menguji kandidat. Kami mengisolasi nilai pemeriksaan ini dengan membandingkan kebijakan adaptif yang sama dengan dan tanpa aturan penghentian dini.
 
 ## 3. Proposed Method
 
@@ -91,7 +93,9 @@ Penyesuaian ambang keputusan mengubah klasifikasi tanpa mengalibrasi ulang proba
 
 ### 3.2 Minimum Evidence for Candidate Verification
 
-Misalkan batas atas interval Wilson dua sisi untuk proporsi alarm palsu (FPR) harus paling tinggi $\alpha$ dan batas bawah recall minimal $\rho$. Untuk $n_0$ contoh normal, nilai batas atas terkecil terjadi saat tidak ada alarm palsu. Untuk $n_1$ serangan, batas bawah terbesar terjadi saat semua terdeteksi. Dengan nilai kritis z, rumus Wilson [[3](#ref-3)] memberikan
+**Proposisi 1 (syarat perlu untuk verifikasi).** Untuk $0<\alpha,\rho<1$, suatu kandidat hanya dapat memenuhi kedua batas Wilson dan aturan cakupan kelas jika kelompok verifikasi memuat sedikitnya $N_0$ contoh normal dan $N_1$ serangan sebagaimana dirumuskan di bawah.
+
+**Bukti.** Misalkan batas atas interval Wilson dua sisi untuk proporsi alarm palsu (FPR) harus paling tinggi $\alpha$ dan batas bawah recall minimal $\rho$. Untuk $n_0$ contoh normal, nilai batas atas terkecil terjadi saat tidak ada alarm palsu. Untuk $n_1$ serangan, batas bawah terbesar terjadi saat semua terdeteksi. Dengan nilai kritis z, rumus Wilson [[3](#ref-3)] memberikan
 
 $$
 U_{\min}=\frac{z^2}{n_0+z^2},\qquad L_{\max}=\frac{n_1}{n_1+z^2}.
@@ -121,13 +125,17 @@ Pada kuota 1% dari 18.000 aliran, tersedia 180 label. Batas FPR 10% memerlukan s
 
 ### 3.3 Pre-Adaptation Verification Feasibility Gate
 
-Tuliskan u dan v sebagai hitungan kelas pada kelompok penyesuaian dan verifikasi, serta $[x]_+$ sebagai bagian positif x. Satu pasangan label selalu menambah satu contoh di setiap kelompok. Karena itu banyaknya label tambahan minimum adalah
+**Proposisi 2 (batas bawah label tambahan).** Misalkan $u_j$ dan $v_j$ menyatakan jumlah contoh kelas $j$ pada kelompok penyesuaian dan verifikasi, dengan $j=0$ untuk trafik normal dan $j=1$ untuk serangan. Tuliskan $[x]_+=\max(0,x)$. Jika setiap pasangan label menambahkan satu contoh pada masing-masing kelompok, kebutuhan tambahan paling sedikit adalah $B_{\min}$ label.
 
 $$
 D_u=\sum_{j=0}^1[10-u_j]_+,\quad D_v=\sum_{j=0}^1[N_j-v_j]_+,\quad B_{\min}=2\max(D_u,D_v).
 $$
 
-Setiap kelompok memerlukan setidaknya sejumlah contoh sebesar jumlah kekurangan kedua kelasnya. Dengan alokasi berpasangan, kelompok yang kekurangannya lebih besar menentukan batas bawah. Bila sisa kuota kurang dari $B_{\min}$, tidak ada urutan label yang dapat memenuhi kedua syarat. Sistem menghentikan permintaan untuk sesi itu karena kuota tidak diisi ulang dan tidak ada permintaan tertunda. Jika kuota cukup, komposisi kelas yang diperlukan tetap belum terjamin.
+**Bukti.** Setiap kelompok memerlukan setidaknya sejumlah contoh sebesar jumlah kekurangan kedua kelasnya. Dengan alokasi berpasangan, kelompok yang kekurangannya lebih besar menentukan batas bawah. Bila sisa kuota kurang dari $B_{\min}$, tidak ada urutan label yang dapat memenuhi kedua syarat. Sistem menghentikan permintaan untuk sesi itu karena kuota tidak diisi ulang dan tidak ada permintaan tertunda. Jika kuota cukup, komposisi kelas yang diperlukan tetap belum terjamin.
+
+**Proposisi 3 (keputusan setelah penghentian).** Misalkan P2 dan P3 menerima urutan aliran yang sama dan memiliki keadaan identik saat sisa kuota $B<B_{\min}$. Kuota tidak diisi ulang, tidak ada label tertunda, dan kelompok bukti dipertahankan sampai kandidat diuji. Jika model aktif hanya berubah setelah verifikasi berhasil dan permintaan anotasi tidak memengaruhi trafik atau prediksi aktif, penghentian oleh P3 mempertahankan keputusan klasifikasi P2 hingga akhir sesi.
+
+**Bukti.** P2 dapat menambah paling banyak $\lfloor B/2\rfloor$ contoh pada setiap kelompok. Menurut Proposisi 2, setidaknya satu kelompok tetap kekurangan contoh bahkan jika seluruh label tambahan berasal dari kelas yang diperlukan. P2 tidak dapat menguji kandidat berikutnya. Kedua kebijakan karena itu menggunakan detektor aktif yang sama pada aliran tersisa. Kesimpulan ini terbatas pada sesi tersebut. Jika label dapat digunakan kembali pada sesi berikutnya, nilai anotasi yang dilewatkan perlu dinilai terpisah.
 
 Gambar 2 memperlihatkan cara menghitung kebutuhan tambahan saat kedua kelompok sudah berisi data. Untuk mengilustrasikan perhitungan, misalkan setiap kelompok memuat 40 aliran. Kelompok penyesuaian berisi 31 aliran normal dan sembilan serangan sehingga masih memerlukan satu serangan. Kelompok verifikasi berisi 32 aliran normal dan delapan serangan sehingga masih memerlukan tiga aliran normal dan dua serangan. Hitungan ini merupakan contoh aritmetika. Pada eksperimen, permintaan awal berjumlah 90 label jika kuota mencukupi.
 
@@ -154,6 +162,16 @@ Sebagai kelanjutan ilustrasi pada Gambar 2, misalkan kelompok verifikasi akhirny
 Pada sepuluh serangan yang sama, delapan deteksi benar menghasilkan recall teramati 80%, tetapi batas bawah Wilson hanya 49,02%. Sembilan deteksi benar menaikkan batas bawah menjadi 59,58%. Pada komposisi ini, kandidat harus mendeteksi sedikitnya sembilan serangan tanpa menghasilkan alarm palsu dan tetap meningkatkan MCC₀ terhadap model aktif. Contoh ini membedakan keputusan menghentikan anotasi karena bukti tidak mungkin terkumpul dari keputusan menolak kandidat setelah kinerjanya dapat dinilai.
 
 Keputusan utama memakai skor sumber yang dibekukan untuk membentuk kandidat baru. Setelah pelatihan ulang, skor ini menggambarkan kesesuaian model asal dan dapat berbeda dari kemampuan model aktif. Varian skor aktif memakai skor dari model terakhir yang diterima, termasuk orientasinya. Ambang saja tidak mengubah urutan skor. Verifikasi kedua varian selalu membandingkan kandidat terhadap prediksi yang sedang berlaku.
+
+### 3.5 Proposed AWS testbed
+
+Untuk menilai kebijakan adaptasi pada trafik yang dikumpulkan secara langsung, kami merancang lingkungan uji dengan **tiga instans EC2** dalam satu jaringan privat AWS (Gambar 3). Satu instans berperan sebagai sumber trafik uji (*attacker*), satu sebagai target layanan, dan satu sebagai pengolah rekaman (*analyzer*). Jumlah sumber dipertahankan tetap agar perbandingan antarsesi berfokus pada perubahan komposisi trafik.
+
+![Tiga server EC2 untuk sumber trafik, target, dan pengolah rekaman, dengan penyimpanan di S3 dan analisis di SageMaker](gambar4/aws_testbed.svg)
+
+**Figure 3.** Rancangan pengumpulan dan analisis trafik di AWS. Panah dua arah menunjukkan pertukaran trafik layanan. Garis putus-putus menunjukkan salinan rekaman untuk analisis. S3 dan SageMaker berada di luar hitungan tiga instans EC2.
+
+Titik pengamatan berada di sisi target. Instans pengolah menerima salinan rekaman sehingga pemrosesan aliran berada di luar jalur komunikasi antara sumber dan target. Setelah sesi selesai, SageMaker menghitung sembilan fitur dan menjalankan deteksi serta evaluasi kebijakan P1–P3 pada urutan aliran yang sama. Rancangan ini memisahkan pengumpulan trafik langsung dari analisis setelah sesi. Hasil pada Bagian 5 berasal dari eksperimen pemutaran ulang yang telah selesai. Rincian konfigurasi dan lembar pengukuran tersedia di [Lampiran A](#arsitektur-aws).
 
 ## 4. Experimental Setup
 
@@ -195,6 +213,10 @@ Untuk setiap kuota, kami merata-ratakan MCC₀ tiga model dan lima benih per har
 
 Untuk setiap kuota, kami memasangkan MCC₀ harian P3 dengan sembilan konfigurasi lain. Koreksi Holm diterapkan pada 18 uji pembalikan tanda dua sisi ini secara terpisah dari 14 uji awal. Analisis tambahan bersifat eksploratif karena panel telah digunakan dalam pengembangan metode.
 
+### 4.6 Cross-environment comparison
+
+Kami memasangkan simulasi lokal dan SageMaker berdasarkan hari, pengklasifikasi, benih, kuota, dan kebijakan. Untuk model dasar, kami membandingkan probabilitas serangan dan keputusan pada ambang 0,5 sebelum adaptasi. Untuk kebijakan adaptif, kami membandingkan penggunaan label, jumlah kandidat yang diuji dan diterima, serta kinerja pada seluruh sesi. Kami juga membandingkan P2 dengan P3 di dalam setiap lingkungan. Pengulangan pada rekaman yang sama tidak menambah jumlah hari pengamatan independen. Kecuali dinyatakan lain, hasil pada Bagian 5.1–5.5 berasal dari lingkungan lokal.
+
 ## 5. Results and Discussion
 
 ### 5.1 Failure diagnosis and single updates
@@ -223,7 +245,7 @@ Pada 21 Februari dengan kuota 5%, tidak satu pun sampel verifikasi memiliki 35 c
 
 ### 5.2 Label use and verification under repeated updates
 
-Tabel 3 membedakan pengaruh ukuran permintaan (P1 ke P2) dari pemeriksaan kelayakan (P2 ke P3). Gambar 3 menunjukkan mengapa penurunan terbesar dalam penggunaan label pada kuota 5% berasal dari perubahan ukuran permintaan. Pemeriksaan kelayakan menghilangkan sisa permintaan yang sudah tidak dapat menghasilkan bukti yang cukup.
+Tabel 3 membedakan pengaruh ukuran permintaan (P1 ke P2) dari pemeriksaan kelayakan (P2 ke P3). Gambar 4 menunjukkan mengapa penurunan terbesar dalam penggunaan label pada kuota 5% berasal dari perubahan ukuran permintaan. Pemeriksaan kelayakan menghilangkan sisa permintaan yang sudah tidak dapat menghasilkan bukti yang cukup.
 
 **Tabel 3.** Kinerja pada 105 simulasi per baris. Label adalah rerata per sesi. Buntu menghitung permintaan saat kuota sudah tidak mencukupi. Dua kolom terakhir menghitung kandidat.
 
@@ -238,7 +260,7 @@ Tabel 3 membedakan pengaruh ukuran permintaan (P1 ke P2) dari pemeriksaan kelaya
 
 ![Label use and infeasible requests under P1, P2, and P3](gambar4/fig3_labels_vertical.png)
 
-**Figure 3.** Label use and infeasible requests by policy.
+**Figure 4.** Label use and infeasible requests by policy.
 
 P3 menghentikan permintaan pada 66 dari 105 simulasi berkuota 1% dan 12 dari 105 simulasi berkuota 5%. Penghematan terhadap P2 masing-masing mencapai 7,05% dan 0,36%. Dalam 210 pasangan simulasi, matriks kebingungan dan jumlah kandidat yang diuji serta diterima identik. Ketika cakupan kelas sudah mustahil tercapai, tambahan label yang hanya dipakai untuk pembaruan itu tidak dapat mengubah keputusan.
 
@@ -278,11 +300,11 @@ Tabel 5 menempatkan kontrol internal P1, P2 dan P7 di awal, diikuti pembanding b
 | P3+ | Pemilihan sampel campuran | Varian eksploratif | 0,1148 | 0,1221 |
 | **P3** | **Pemeriksaan kelayakan** | **Usulan utama** | **0,1138** | **0,1396** |
 
-Gambar 4 membandingkan MCC₀ dan jumlah label pada kedua kuota. Pada kuota 5%, P1 mencapai MCC₀ tertinggi (0,1542) dengan 804,86 label per sesi. P3 menggunakan 538,74 label atau 33,06% lebih sedikit dengan MCC₀ 0,1396. P4 tidak memicu alarm dan satu alarm P5 per pasangan hari dan benih tidak menghasilkan sampel yang cukup untuk menguji kandidat. Keduanya mempertahankan prediksi statis.
+Gambar 5 membandingkan MCC₀ dan jumlah label pada kedua kuota. Pada kuota 5%, P1 mencapai MCC₀ tertinggi (0,1542) dengan 804,86 label per sesi. P3 menggunakan 538,74 label atau 33,06% lebih sedikit dengan MCC₀ 0,1396. P4 tidak memicu alarm dan satu alarm P5 per pasangan hari dan benih tidak menghasilkan sampel yang cukup untuk menguji kandidat. Keduanya mempertahankan prediksi statis.
 
 ![Detection performance and label use by policy](gambar4/fig7_comparison.png)
 
-**Figure 4.** Detection performance and label use by policy.
+**Figure 5.** Detection performance and label use by policy.
 
 Pada kuota 1%, P7 mencapai MCC₀ 0,1221 dibandingkan dengan 0,1138 untuk P3. Pada kuota 5%, selisihnya berbalik dan kecil (0,1389 untuk P7 dan 0,1396 untuk P3), sementara P3 menggunakan rata-rata 60,40 label lebih sedikit. P6 menghasilkan MCC₀ lebih rendah daripada P3 pada kedua kuota. Memusatkan sampel penyesuaian di dekat ambang tidak selalu menyediakan contoh yang sesuai untuk tindakan berikutnya.
 
@@ -315,7 +337,7 @@ Pada kuota 5%, batas FPR yang sama ketatnya masih memungkinkan 24 pembaruan. FPR
 
 Perubahan batas AUC menghasilkan rentang MCC₀ yang lebih sempit, yaitu 0,1380 sampai 0,1407 pada kuota 5%. Sebaliknya, faktor pengali ukuran permintaan berpengaruh besar pada biaya. Faktor dua mengurangi penggunaan label menjadi 414,3 per sesi dengan MCC₀ 0,1321. Faktor enam memerlukan 647,1 label tanpa meningkatkan MCC₀ terhadap faktor empat. Hasil ini menggambarkan sensitivitas pada panel yang sama dan belum menetapkan nilai parameter terbaik untuk jaringan baru.
 
-### 5.5 Robustness and limitations
+### 5.5 Robustness across days and monitoring features
 
 Tanpa 16 Februari, selisih rerata MCC₀ antara P2 dan model statis menjadi nol pada kuota 1% dan −0,0021 pada kuota 5%. Sebaliknya, saat setiap fitur dikeluarkan bergantian dari pemantau CUSUM dan ambang dihitung ulang, P3 tetap menghemat 10,63 sampai 12,34 label per sesi terhadap P2 pada kuota 1% dan 1,89 sampai 2,40 pada kuota 5%. Ketiga pengklasifikasi tetap memakai kesembilan fitur. Matriks kebingungan dan jumlah penerimaan tetap identik dalam 1.890 pasangan tambahan.
 
@@ -325,13 +347,67 @@ Nilai p terkecil adalah 0,0625 untuk perbandingan dengan varian tanpa uji akhir 
 
 Pada kuota 5%, verifikasi akhir P2 menurunkan FPR dari 3,93% menjadi 0,44% dan recall dari 17,18% menjadi 14,14% dibandingkan penerapan langsung setelah cakupan terpenuhi. Recall ini terlalu rendah untuk penggunaan operasional. Korelasi trafik dan pengujian berulang dapat mengurangi cakupan nominal interval Wilson. Tujuh hari dari satu lingkungan dengan model yang dimulai ulang setiap hari belum menguji pembelajaran berkelanjutan atau transfer antarorganisasi.
 
+### 5.6 Reproducibility across computing environments
+
+Replikasi di AWS SageMaker menggunakan rekaman trafik, urutan fitur, protokol, dan lima benih acak yang sama dengan eksperimen lokal. Eksperimen lokal berjalan pada Python 3.14 dengan numpy 2.5.1, pandas 3.0.3, scikit-learn 1.9.0, xgboost 3.3.0, dan river 0.27.0. Kernel SageMaker memakai Python 3.10 dengan numpy 2.2.6, pandas 2.3.3, scikit-learn 1.7.2, xgboost 3.2.0, dan river 0.22.0. Selisih dihitung sebagai nilai SageMaker dikurangi nilai localhost sebelum pembulatan.
+
+**Tabel 7.** Perbandingan kebijakan pada 105 simulasi per baris. MCC₀, recall, FPR, dan jumlah label per sesi dilaporkan sebagai rerata. Buntu, diuji, dan lolos merupakan jumlah kejadian.
+
+| Kuota | Aturan | Lingkungan | MCC₀ | Recall | FPR | Label | Buntu | Diuji | Lolos |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1% | P1 | Localhost | 0,1137 | 0,1353 | 0,0210 | 180,00 | 0 | 24 | 13 |
+| 1% | P1 | SageMaker | 0,1221 | 0,1348 | 0,0139 | 180,00 | 0 | 24 | 13 |
+| 1% | P1 | Selisih | +0,0083 | −0,0005 | −0,0071 | 0,00 | 0 | 0 | 0 |
+| 1% | P2 | Localhost | 0,1138 | 0,1283 | 0,0139 | 176,80 | 66 | 30 | 12 |
+| 1% | P2 | SageMaker | 0,1217 | 0,1345 | 0,0140 | 176,80 | 66 | 30 | 13 |
+| 1% | P2 | Selisih | +0,0079 | +0,0062 | +0,0001 | 0,00 | 0 | 0 | +1 |
+| 1% | P3 | Localhost | 0,1138 | 0,1283 | 0,0139 | 164,34 | 0 | 30 | 12 |
+| 1% | P3 | SageMaker | 0,1217 | 0,1345 | 0,0140 | 164,34 | 0 | 30 | 13 |
+| 1% | P3 | Selisih | +0,0079 | +0,0062 | +0,0001 | 0,00 | 0 | 0 | +1 |
+| 5% | P1 | Localhost | 0,1542 | 0,1511 | 0,0039 | 804,86 | 0 | 141 | 39 |
+| 5% | P1 | SageMaker | 0,1545 | 0,1507 | 0,0033 | 804,86 | 0 | 141 | 37 |
+| 5% | P1 | Selisih | +0,0004 | −0,0004 | −0,0005 | 0,00 | 0 | 0 | −2 |
+| 5% | P2 | Localhost | 0,1396 | 0,1414 | 0,0044 | 540,69 | 12 | 120 | 39 |
+| 5% | P2 | SageMaker | 0,1395 | 0,1426 | 0,0046 | 540,69 | 12 | 120 | 38 |
+| 5% | P2 | Selisih | −0,0001 | +0,0012 | +0,0001 | 0,00 | 0 | 0 | −1 |
+| 5% | P3 | Localhost | 0,1396 | 0,1414 | 0,0044 | 538,74 | 0 | 120 | 39 |
+| 5% | P3 | SageMaker | 0,1395 | 0,1426 | 0,0046 | 538,74 | 0 | 120 | 38 |
+| 5% | P3 | Selisih | −0,0001 | +0,0012 | +0,0001 | 0,00 | 0 | 0 | −1 |
+
+**Tabel 8.** Perbandingan prediksi model dasar sebelum adaptasi. Setiap model mencakup 35 pasangan pengujian dari lima benih dan tujuh hari. Satu pasangan dinyatakan cocok jika selisih absolut maksimum probabilitas serangan tidak melebihi 10⁻⁸ dan kedua model menghasilkan keputusan yang sama pada ambang 0,5 untuk seluruh sampel.
+
+| Model | Prediksi localhost | Prediksi SageMaker | Selisih absolut maksimum | Keputusan berbeda | Pasangan cocok |
+| --- | --- | --- | --- | --- | --- |
+| LR | 630.000 | 630.000 | 0,000002 | 0 | 28 / 35 |
+| RF | 630.000 | 630.000 | 0 | 0 | 35 / 35 |
+| XGB | 630.000 | 630.000 | 0,961198 | 144 | 0 / 35 |
+| Total | 1.890.000 | 1.890.000 | 0,961198 | 144 | 63 / 105 |
+
+Pada kedua kuota, jumlah kandidat yang diuji dan rerata label yang digunakan untuk setiap kebijakan sama di kedua lingkungan (Tabel 7). Dalam setiap lingkungan, P2 dan P3 menghasilkan matriks kebingungan dan jumlah pembaruan yang sama pada 210 dari 210 pasangan. P3 menghindari 66 permintaan buntu pada kuota 1% dan 12 pada kuota 5%. Dengan demikian, manfaat penghentian dini paling besar pada kuota yang lebih ketat.
+
+Tabel 8 membedakan kesesuaian probabilitas dari kesesuaian keputusan. Pada regresi logistik, tujuh pasangan melampaui toleransi probabilitas tanpa mengubah satu pun keputusan. Pada XGBoost, seluruh 35 pasangan melampaui toleransi dan 144 dari 630.000 keputusan berbeda. Secara keseluruhan, 99,9924% keputusan model dasar sama. Hanya satu dari 15 berkas hasil yang dibandingkan secara otomatis, yaitu hasil pemeriksaan alarm, memenuhi toleransi numerik pada seluruh entri yang diuji.
+
+### 5.7 Divergence in adaptation decisions
+
+Pada 16 Februari, XGBoost dengan benih 42 dan kuota 1% memperlihatkan bagaimana satu keputusan pembaruan dapat memengaruhi hasil satu sesi. Di kedua lingkungan, P3 menggunakan 146 label dan menguji satu kandidat. Di lingkungan lokal, kandidat ditolak dan detektor tidak mengenali satu pun dari 3.660 serangan. Di SageMaker, kandidat diterima dan detektor mengenali 2.319 serangan dengan 68 alarm palsu. Nilai MCC₀ masing-masing adalah 0,0000 dan 0,7463.
+
+Selisih rerata MCC₀ P3 antara SageMaker dan lingkungan lokal pada kuota 1% adalah 0,00791. Ketika pasangan tersebut dikeluarkan dari kedua lingkungan dalam analisis sensitivitas retrospektif, selisih pada 104 pasangan tersisa menjadi 0,00081. Tabel 7 tetap memuat seluruh simulasi. Karena versi Python dan beberapa pustaka berubah bersamaan, hasil ini belum mengidentifikasi penyebab teknis perbedaan keputusan.
+
+### 5.8 Practical implications and threats to validity
+
+Pengelola sistem dapat mencatat kekurangan contoh normal dan serangan saat menghentikan anotasi. Catatan ini membedakan sesi yang berakhir karena kuota tidak mencukupi dari sesi yang menghasilkan kandidat dengan kinerja verifikasi rendah. Pada kuota 5%, tambahan penghematan P3 terhadap P2 hanya 0,36%. Penghematan 33,06% terhadap P1 mencakup pula perubahan ukuran permintaan dan disertai penurunan MCC₀ lokal sebesar 0,0145.
+
+Batas recall pada sampel verifikasi berlaku untuk keputusan menerima kandidat. Pada seluruh aliran, termasuk periode sebelum pembaruan dan saat kandidat ditolak, recall P3 pada kuota 5% hanya mencapai 14,14% di lingkungan lokal dan 14,26% di SageMaker. Penerapan operasional memerlukan evaluasi tambahan terhadap serangan yang terlewat. Penggunaan ulang hari pengamatan selama pengembangan kebijakan membatasi interpretasi uji statistik. Replikasi SageMaker memakai rekaman yang sama sehingga generalisasi ke jaringan independen dan latensi pemrosesan daring tetap menjadi pertanyaan terbuka.
+
+<!-- Tabel 7 memakai revision4/focused/summary.csv dari masing-masing lingkungan. Cocokkan budget dan method. Tabel 8 memakai model_comparison.csv setelah pemeriksaan data masukan. Per model, jumlahkan n, changed dan match, lalu ambil maksimum max_abs. Gunakan maksimum juga untuk baris Total. -->
+
 ## 6. Conclusion
 
 Ketika label tersedia dengan jeda waktu dan jumlahnya terbatas, sistem deteksi intrusi dapat kehabisan kesempatan untuk memverifikasi pembaruan sebelum mutu kandidat diketahui. Kerangka diagnosis yang kami usulkan membedakan tiga masalah pada model, yaitu pemeringkatan yang lemah, orientasi skor yang terbalik, dan ambang keputusan yang kurang tepat, dari keterbatasan bukti untuk menilai kandidat. Pembedaan ini penting karena setiap masalah memerlukan tindakan yang berbeda. Sebagai contoh, melatih ulang model tidak akan mengatasi kekurangan contoh serangan pada sampel verifikasi.
 
-Dengan menghitung kekurangan contoh normal dan serangan pada kelompok penyesuaian dan verifikasi, sistem dapat menentukan kapan sisa kuota sudah pasti tidak mencukupi. Dalam pengujian pembaruan berulang, kebijakan P3 yang menerapkan pemeriksaan ini menghemat rata-rata 12,46 label per sesi pada kuota 1% dan 1,94 label pada kuota 5% dibandingkan kebijakan adaptif tanpa pemeriksaan awal (P2). Pada seluruh 210 pasangan simulasi, kedua kebijakan menghasilkan matriks kebingungan yang sama dan menerima jumlah pembaruan yang sama. Penghematan terjadi karena P3 menghentikan permintaan ketika tambahan label dalam batas kuota tidak lagi dapat mengubah keputusan.
+Dengan menghitung kekurangan contoh normal dan serangan pada kelompok penyesuaian dan verifikasi, sistem dapat menentukan kapan sisa kuota sudah pasti tidak mencukupi. Dalam pengujian pembaruan berulang, kebijakan P3 yang menerapkan pemeriksaan ini menghemat rata-rata 12,46 label per sesi pada kuota 1% dan 1,94 label pada kuota 5% dibandingkan kebijakan adaptif tanpa pemeriksaan awal (P2). Pada seluruh 210 pasangan simulasi di masing-masing lingkungan, kedua kebijakan menghasilkan matriks kebingungan yang sama dan menerima jumlah pembaruan yang sama. Penghematan terjadi karena P3 menghentikan permintaan ketika tambahan label dalam batas kuota tidak lagi dapat mengubah keputusan.
 
-Penghematan melalui perubahan ukuran permintaan memiliki konsekuensi berbeda dari menghentikan permintaan yang tidak mungkin memenuhi syarat. Pada kuota 5%, perubahan dari P1 ke P2 menurunkan MCC₀ sebesar 0,0145. Verifikasi akhir mengurangi alarm palsu, tetapi recall pada trafik berikutnya tetap rendah. Ketergantungan hasil pada 16 Februari membatasi kesimpulan tentang manfaat adaptasi lintas hari.
+Penghematan melalui perubahan ukuran permintaan memiliki konsekuensi berbeda dari menghentikan permintaan yang tidak mungkin memenuhi syarat. Pada kuota 5%, perubahan dari P1 ke P2 menurunkan MCC₀ sebesar 0,0145. Verifikasi akhir mengurangi alarm palsu, tetapi recall pada trafik berikutnya tetap rendah. Ketergantungan hasil pada 16 Februari membatasi kesimpulan tentang manfaat adaptasi lintas hari. Replikasi di SageMaker mempertahankan penghematan P3 terhadap P2 meskipun keputusan pembaruan pada beberapa sesi berbeda dari lingkungan lokal. Karena itu, evaluasi lintas lingkungan perlu melaporkan perubahan keputusan pembaruan bersama perubahan skor prediksi.
 
 Penelitian lanjutan perlu menguji pembaruan berkelanjutan pada jaringan independen dengan catatan waktu aliran dan kedatangan label yang dapat diaudit. Pemisahan berdasarkan sesi atau host dan bootstrap blok waktu dapat membantu mengukur pengaruh korelasi trafik terhadap verifikasi.
 
@@ -484,3 +560,69 @@ Penelitian lanjutan perlu menguji pembaruan berkelanjutan pada jaringan independ
 <a id="ref-37"></a>
 
 **[37]** D. D. Lewis dan W. A. Gale, A Sequential Algorithm for Training Text Classifiers, 1994. <https://arxiv.org/abs/cmp-lg/9407020>.
+
+## Lampiran kerja A. Rencana evaluasi daring di AWS EC2
+
+**Status pengujian belum dilaporkan.** Tabel 9–11 disiapkan untuk pengisian setelah pengujian mandiri. Tanda — berarti belum tersedia. Gunakan 0 hanya untuk nilai nol yang terukur dan NA untuk metrik yang tidak terdefinisi. Hasil SageMaker pada Tabel 7–8 berasal dari pemutaran ulang data dan tidak mengisi tabel ini.
+
+**Pertanyaan evaluasi.** Apakah P3 mengurangi permintaan label terhadap P2 tanpa mengubah keputusan deteksi pada arus data yang sama? Berapa latensi dan beban komputasi yang menyertai keputusan tersebut?
+
+**Rancangan.** Pisahkan trafik normal langsung, pemutaran ulang rekaman berlabel, dan sesi campuran. Laporkan sumber label dan komposisi tiap sesi. Catat waktu penerimaan aliran dan waktu keputusan dengan acuan waktu yang sama. Simpan urutan aliran untuk memasangkan P1, P2, dan P3. Gunakan satu salinan [lembar pencatatan](notebook4/aws_online/sesi.csv) per rangkaian pengukuran dan ikuti [protokol evaluasi](notebook4/aws_online/README.md). Sajikan setiap skenario dan asal model secara terpisah.
+
+<a id="arsitektur-aws"></a>
+
+### A.1 Arsitektur dan alur data
+
+Rincian peran pada Gambar 3 dan konfigurasi awal pengujian disajikan di bawah ini.
+
+| Komponen | Jumlah | Peran dan keluaran |
+| --- | ---: | --- |
+| EC2 sumber (*attacker*) | 1 | Menjalankan skenario trafik normal dan uji terkontrol dalam jaringan percobaan. Mencatat waktu dan identitas skenario sebagai acuan pelabelan. |
+| EC2 target | 1 | Menyediakan layanan uji dan merekam trafik dua arah yang benar-benar mencapai target. |
+| EC2 pengolah (*analyzer*) | 1 | Menyusun rekaman menjadi catatan aliran, memeriksa kelengkapan data, dan menyimpan hasil per sesi ke S3. |
+| Amazon S3 | Layanan penyimpanan | Menyimpan catatan sesi dan hasil evaluasi. Dataset acuan tetap dibaca dari lokasi asal. |
+| Amazon SageMaker | Layanan komputasi | Menghitung fitur, menjalankan model dasar dan kebijakan adaptasi, lalu membandingkan prediksi dengan label acuan. |
+
+Ketiga instans direncanakan menggunakan tipe awal `t3.medium` sesuai [rancangan AWS Paper 4](aws4/rencana.md). Catat tipe aktual setiap instans dan lingkungan SageMaker secara terpisah. Satu sumber trafik membatasi kesimpulan pada skenario sumber tunggal.
+
+### A.2 Pencatatan dan interpretasi pengukuran
+
+Ukur kehilangan aliran pada tahap pengumpulan. Laporkan CPU, memori, dan laju pemrosesan menurut komponen yang diukur. Untuk analisis setelah sesi, latensi inferensi pada Tabel 9 diukur di SageMaker. Isi kolom latensi ujung ke ujung pada Tabel 11 dengan NA jika keputusan baru tersedia setelah sesi selesai. Waktu pemutaran ulang tidak mengukur waktu respons detektor terhadap trafik langsung.
+
+**Identitas rangkaian pengujian**
+
+| Skenario dan ID sesi | Tanggal UTC | Region dan tipe EC2 | Asal dan versi model | Sumber label | Durasi (s) | Aliran berlabel / diterima |
+| --- | --- | --- | --- | --- | ---: | ---: |
+| — | — | — | — | — | — | — |
+
+**Tabel 9.** Kinerja model dasar tanpa adaptasi pada ambang 0,5. Latensi dihitung sejak fitur tersedia hingga keputusan klasifikasi.
+
+| Model | Sesi lengkap | MCC₀ | Recall | FPR | Latensi p50 (ms) | Latensi p95 (ms) | Aliran/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LR | — | — | — | — | — | — | — |
+| RF | — | — | — | — | — | — | — |
+| XGB | — | — | — | — | — | — | — |
+
+**Tabel 10.** Kinerja kebijakan pada sesi berpasangan. Gunakan rerata per sesi untuk MCC₀, recall, FPR, dan label. Laporkan jumlah kejadian untuk empat kolom terakhir. Kolom Henti mencatat penghentian karena kuota tidak lagi memungkinkan verifikasi.
+
+| Kuota | Aturan | Sesi | MCC₀ | Recall | FPR | Label | Buntu | Henti | Diuji | Lolos |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1% | P1 | — | — | — | — | — | — | — | — | — |
+| 1% | P2 | — | — | — | — | — | — | — | — | — |
+| 1% | P3 | — | — | — | — | — | — | — | — | — |
+| 5% | P1 | — | — | — | — | — | — | — | — | — |
+| 5% | P2 | — | — | — | — | — | — | — | — | — |
+| 5% | P3 | — | — | — | — | — | — | — | — | — |
+
+**Pemeriksaan P2–P3.** Kuota 1% — pasangan dengan matriks kebingungan dan jumlah pembaruan sama / — pasangan lengkap, penghematan — label per sesi (—%). Kuota 5% — / — pasangan, penghematan — label per sesi (—%). Laporkan setiap perbedaan bersama ID sesi, waktu keputusan, dan jumlah bukti yang tersedia.
+
+**Tabel 11.** Beban proses deteksi dan adaptasi per kuota. Latensi ujung ke ujung diukur sejak aliran diterima hingga keputusan tersedia. Waktu verifikasi dan pembaruan hanya mencakup kejadian yang berlangsung.
+
+| Kuota | Aturan | CPU rerata (%) | RAM puncak (MiB) | Verifikasi p50 (ms) | Pembaruan p50 (ms) | Latensi p95 (ms) | Aliran/s | Aliran hilang / diterima |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1% | P1 | — | — | — | — | — | — | — |
+| 1% | P2 | — | — | — | — | — | — | — |
+| 1% | P3 | — | — | — | — | — | — | — |
+| 5% | P1 | — | — | — | — | — | — | — |
+| 5% | P2 | — | — | — | — | — | — | — |
+| 5% | P3 | — | — | — | — | — | — | — |
