@@ -1,5 +1,7 @@
 # Alur Eksperimen Replikasi Paper 4 di AWS SageMaker
 
+**Batas eksekusi** ? Setiap notebook memakai satu sel kerja di Linux dengan GNU timeout. Batas gabungan seluruh proses adalah 28 menit per notebook, termasuk transfer data dalam sel. Jalankan satu per satu. Bila terhenti, cek log dan ulangi tahap tersebut. Berkas parsial mungkin tersisa. Batas ini tidak mematikan instance atau kernel SageMaker. Waktu persiapan kernel terpisah.
+
 Dokumen ini menjelaskan keseluruhan proses replikasi **Paper 4** (*Diagnosis Kegagalan Adaptasi Model dan Kelayakan Verifikasi pada Sistem Deteksi Intrusi Jaringan dengan Keterbatasan Data Berlabel*, [`paper4.md`](../../paper4.md)) di AWS SageMaker melalui **10 notebook berurutan** (`01` sampai `10`).
 
 Tujuan utama rangkaian notebook ini adalah **menjalankan logika, algoritma, benih acak, dan versi pustaka yang sama persis dengan eksekusi localhost** (`notebook4/localhost/p01_data.py`–`p26_figures.py`), lalu **membandingkan secara otomatis seluruh 15 tabel hasil** terhadap acuan localhost dan mengunggah arsip akhirnya ke Amazon S3 agar mudah diunduh kembali ke localhost.
@@ -14,7 +16,7 @@ Tujuan utama rangkaian notebook ini adalah **menjalankan logika, algoritma, beni
 4. **Versi pustaka acuan localhost:**
    - `Python 3.14` (atau Python 3.11+ yang kompatibel di kernel SageMaker; catatan beda minor *floating-point* dibahas di Bagian 5)
    - `numpy==2.5.1`, `pandas==3.0.3`, `scipy==1.18.0`, `scikit-learn==1.9.0`, `xgboost==3.3.0`, `matplotlib==3.11.0`, `river==0.27.0`, `boto3>=1.34`
-   - Sel 1 pada `01_lingkungan_dan_data.ipynb` menyediakan perintah `%pip install` siap pakai (hilangkan `#`, jalankan, lalu **Restart Kernel**).
+   - Salin perintah %pip dari notebook 01 ke sel terpisah untuk persiapan kernel jika diperlukan.
 
 ---
 
@@ -60,7 +62,7 @@ Sebelum menjalankan tahap `01`, siapkan tepat **12 berkas CSV** berikut di folde
 ## 4. Rincian Proses Tahap demi Tahap (`01`–`10`)
 
 ### Tahap 01 — `01_lingkungan_dan_data.ipynb`
-- **Proses:** Memasang versi pustaka identik localhost (opsional di Sel 1), mengatur `S3_DATA`/`AWS_REGION`, mencatat versi Python dan pustaka aktif ke `run_p4/environment.json`, mengekstrak 26 modul `p01`–`p26` (terverifikasi SHA-256) ke `run_p4/src/` serta arsip referensi localhost (`run_p4/localhost_p4_ref.zip`), lalu memverifikasi keberadaan 12 berkas CSV mentah (mengunduh dari S3 jika `S3_DATA` diisi).
+- **Proses:** Mencatat versi pustaka, mengatur `S3_DATA`/`AWS_REGION`, mencatat versi Python dan pustaka aktif ke `run_p4/environment.json`, mengekstrak 26 modul `p01`–`p26` (terverifikasi SHA-256) ke `run_p4/src/` serta arsip referensi localhost (`run_p4/localhost_p4_ref.zip`), lalu memverifikasi keberadaan 12 berkas CSV mentah (mengunduh dari S3 jika `S3_DATA` diisi).
 - **Output:** `run_p4/src/p01–p26`, `run_p4/localhost_p4_ref.zip`, `run_p4/environment.json`, `run_p4/data_paths.json`, `run_p4/stage = 1`.
 
 ### Tahap 02 — `02_cache_dasar_dan_aliran_awal.ipynb`
@@ -80,7 +82,7 @@ Sebelum menjalankan tahap `01`, siapkan tepat **12 berkas CSV** berikut di folde
 - **Output:** `run_p4/revision4/stage2/{runs,events,daily,paired}.csv` (Subbab 5.5).
 
 ### Tahap 06 — `06_gerbang_kelayakan_dan_sensitivitas.ipynb`
-- **Proses:** Terbagi dalam 3 sel kerja terpisah agar tiap langkah mudah dipantau:
+- **Proses:** Terbagi dalam 3 bagian dalam satu sel agar tiap langkah mudah dipantau:
   1. `p18_r3_cost.py`: mengukur kinerja dan biaya waktu komputasi 1 pembaruan (ambang, *target-only*, *joint*, *weighted*) pada CPU SageMaker.
   2. `p19_r3_policy.py` (normal dan `--within`): menjalankan `P1` (statis), `P2` (pembaruan terverifikasi tanpa gerbang), `P3` (gerbang kelayakan), 10 varian sensitivitas parameter (`original.csv`: `2.730` baris), serta kontrol deduplikasi per hari (`within.csv`: `210` baris).
   3. `p20_r3_audit.py`: memverifikasi kesamaan 210 pasangan `P2–P3`, menjalankan analisis hapus-satu-hari (`lodo.csv`), merangkum waktu latih (`timing.csv`), dan menyusun `summary.csv`.
@@ -98,7 +100,7 @@ Sebelum menjalankan tahap `01`, siapkan tepat **12 berkas CSV** berikut di folde
   1. `p24_compare_report.py`: mengaudit seluruh 2.100 simulasi, menghitung 18 uji pembalikan tanda + koreksi Holm (**Tabel 5**), dan membuat `fig7_comparison.png` (**Figure 4**).
   2. `p25_diagrams.py`: membuat diagram metode (`method1_framework.png`–`method4_protocols.png`, **Figure 1–2**).
   3. `p26_figures.py`: membuat grafik harian, penggunaan label, dan ablasi (`fig1_daily.png`–`fig6_ablation.png`, **Figure 3**).
-  4. Sel 3 mencetak pratinjau lengkap **Tabel 2, Tabel 3, Tabel 4, Tabel 5, dan Tabel 6** langsung di layar.
+  4. Bagian 3 mencetak pratinjau lengkap **Tabel 2, Tabel 3, Tabel 4, Tabel 5, dan Tabel 6** langsung di layar.
 - **Output:** `run_p4/paper4_results/{summary,days,paired,figure11}.csv` dan seluruh gambar di `run_p4/figure-p4-focused/`.
 
 ### Tahap 09 — `09_perbandingan_localhost.ipynb`
@@ -129,3 +131,16 @@ Expand-Archive .\hasil_sagemaker_p4.zip -DestinationPath .\hasil_sagemaker_p4 -F
 ```
 
 Setelah diekstrak, buka `hasil_sagemaker_p4\ringkasan_p4.csv` dan `hasil_sagemaker_p4\selisih_p4.csv` untuk konfirmasi akhir, serta bandingkan angka atau grafik jika diperlukan untuk pembaruan `paper4.md`.
+
+## 7. Perbandingan model dasar localhost dan SageMaker
+
+Notebook 01 mengekstrak 26 modul dan export_models.py. Jalankan ulang 01 jika memakai arsip lama. Notebook 06 melatih ulang model dasar sesuai pembagian data p19 sebelum adaptasi, lalu menyimpan 15 model beserta metadata dan probabilitas tujuh hari. Notebook 10 menyertakan folder models_p4 dalam ZIP. Model hasil pembaruan per sesi tidak disimpan.
+
+Dari direktori unswnb-15, gunakan cache lokal yang sama dengan eksperimen Paper 4. Perintah pertama hanya diperlukan untuk membuat ulang acuan lokal. Jalankan perintah kedua setelah mengekstrak ZIP sesuai bagian 6.
+
+~~~powershell
+python notebook4/localhost/export_models.py
+python notebook4/localhost/export_models.py --compare hasil_sagemaker_p4/models_p4
+~~~
+
+Pembanding memeriksa kesamaan fitur dan checksum data latih serta uji, lalu membaca probabilitas tanpa membuka model dari ZIP. File model_comparison.csv berisi 105 baris. Kolom match bernilai True jika selisih maksimum probabilitas tidak melebihi 1e-8 dan tidak ada keputusan berbeda pada ambang 0,5. Pemeriksaan ini melengkapi perbandingan hasil kebijakan di notebook 09.
