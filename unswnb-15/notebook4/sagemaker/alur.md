@@ -39,7 +39,9 @@ Tujuan utama rangkaian notebook ini adalah **menjalankan logika, algoritma, beni
 
 ## 3. Data Mentah yang Diperlukan (12 Berkas CSV)
 
-Sebelum menjalankan tahap `01`, siapkan tepat **12 berkas CSV** berikut di folder `data/` sejajar dengan notebook SageMaker, **atau** unggah ke satu prefix Amazon S3 lalu isi variabel `S3_DATA` pada Sel 2 notebook `01` (misalnya `s3://ssh-detection-features-232032302717/paper4/input/`). Jika notebook dijalankan langsung dari klon repositori penuh (`kiro-ssh`), notebook `01` juga dapat mendeteksi lokasi repo secara otomatis (`CICDDoS2018/data/`, `unswnb-15/data/`, `unswnb-15/notebooks/aws_labeled/`).
+Notebook 01 memakai CSV dari direktori proyek atau `data/` di SageMaker dan memeriksa SHA-256 terhadap 12 CSV localhost. Secara default, jalankan notebook dari checkout repo yang menyertakan kedua CSV di `unswnb-15/notebooks/aws_labeled/` (atau letakkan kedua file tersebut di `data/`). Kedua versi akhir baris Git LF dan Windows CRLF telah diverifikasi. Di bucket `ssh-detection-features-232032302717`, sembilan CSV memakai `datasets/CICD2018/` dan satu CSV memakai `unswnb-15/UNSW_NB15_training-set.csv`. Pemetaan ini tidak membutuhkan pemindaian bucket atau salinan baru di S3. Notebook 10 hanya mengunggah arsip hasil.
+
+Pencarian otomatis menggunakan ListBucket dan dapat menimbulkan biaya permintaan. Batasi cakupan dengan `S3_PREFIX` atau isi `S3_FILES` dengan pasangan nama file dan URI objek yang sudah ada, termasuk jika berbeda bucket. Jika semua file yang belum tersedia dipetakan, pencarian tidak dijalankan. Jika tidak ada kandidat atau ada lebih dari satu, tentukan URI asli di `S3_FILES`. Akses baca objek diperlukan untuk mengunduh. File yang tidak cocok dengan acuan menghentikan tahap 01.
 
 1. **9 berkas CSE-CIC-IDS2018:**
    - `Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv` (sumber latih `30.000` aliran & kontrol sumber)
