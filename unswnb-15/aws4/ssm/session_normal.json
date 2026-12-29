@@ -1,0 +1,11 @@
+{
+  "comment": "Jalankan di ATTACKER. Trafik normal HTTP ke IP privat target. Ganti TARGET_IP dan DURATION.",
+  "commands": [
+    "set -x",
+    "TARGET_IP=${TARGET_IP:?isi IP privat target}",
+    "DURATION=${DURATION:-300}",
+    "END=$(( $(date +%s) + DURATION ))",
+    "while [ $(date +%s) -lt $END ]; do curl -s -o /dev/null http://${TARGET_IP}:8080/ || true; sleep 0.5; done",
+    "echo sesi NORMAL selesai"
+  ]
+}

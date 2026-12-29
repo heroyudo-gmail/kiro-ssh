@@ -1,0 +1,10 @@
+{
+  "comment": "Jaring pengaman: pasang ulang alat bila bootstrap user data gagal. Jalankan di ATTACKER.",
+  "commands": [
+    "set -x",
+    "which nmap hping3 hydra ab >/dev/null 2>&1 && echo ALAT_SUDAH_ADA || true",
+    "sudo dnf install -y nmap nmap-ncat hping3 httpd-tools hydra git gcc make 2>&1 | tail -5",
+    "command -v hydra >/dev/null || { cd /tmp && git clone https://github.com/vanhauser-thc/thc-hydra.git && cd thc-hydra && ./configure && make && sudo make install; }",
+    "for b in nmap hping3 hydra ab; do printf '%s: ' $b; command -v $b || echo TIDAK_ADA; done"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "comment": "Jalankan di ATTACKER. Port scan ke IP privat target. Ganti TARGET_IP.",
+  "commands": [
+    "set -x",
+    "TARGET_IP=${TARGET_IP:?isi IP privat target}",
+    "nmap -sT -p 1-1024 $TARGET_IP || true",
+    "nmap -sS -p 1-65535 --max-rate 500 $TARGET_IP || true",
+    "echo sesi SCAN selesai"
+  ]
+}

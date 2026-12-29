@@ -241,6 +241,7 @@ ransomware/aws/results-windows/aes_key.bin
 *.json
 !package.json
 !package-lock.json
+!unswnb-15/aws4/ssm/*.json
 *.joblib
 *.pkl
 

@@ -1,0 +1,11 @@
+{
+  "comment": "Jalankan di ATTACKER. Flooding intensitas TERBATAS ke IP privat target, seluruhnya di dalam VPC. Ganti TARGET_IP dan DURATION. Untuk intensitas lebih tinggi, ikuti prosedur simulasi DoS AWS lebih dulu.",
+  "commands": [
+    "set -x",
+    "TARGET_IP=${TARGET_IP:?isi IP privat target}",
+    "DURATION=${DURATION:-120}",
+    "sudo timeout $DURATION hping3 -S -p 8080 -i u2000 $TARGET_IP || true",
+    "command -v ab >/dev/null && ab -t $DURATION -c 20 http://${TARGET_IP}:8080/ || true",
+    "echo sesi FLOOD selesai"
+  ]
+}

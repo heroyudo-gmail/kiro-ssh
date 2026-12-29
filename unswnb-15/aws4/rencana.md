@@ -237,6 +237,25 @@ hasil offline.
   Unggahan S3 memakai jalur NAT atau VPC endpoint; jika NAT dimatikan saat sesi,
   tambahkan VPC Gateway Endpoint untuk S3 (gratis) agar unggahan tetap jalan.
 
+## 9b. Pelajaran dari testbed sebelumnya
+
+Repo sudah punya testbed AWS untuk paper konferensi SSH di `../../aws`
+(`DEPLOY_GUIDE.md`, `ssm_*.json`, `flow_extractor.py`). Pelajaran yang dipakai di `aws4`:
+
+- **Perintah lewat SSM document JSON**, bukan menempel skrip panjang ke `send-command`.
+  Lihat `aws4/ssm/*.json`. Lebih mudah diulang dan diaudit.
+- **Pasang alat sebagai langkah SSM tersendiri** (`ssm/install_tools.json`) sebagai jaring
+  pengaman bila bootstrap user data gagal. Testbed lama memisahkan `ssm_install_hping.json`.
+- **Unggah skrip ke S3 lalu tarik di mesin**, bukan salin-tempel di sesi SSM.
+- **Satuan fitur sudah terbukti konsisten**: `aws/flow_extractor.py` dan
+  `aws/unsw_extract_infer.py` sepakat duration mikrodetik dan laju per detik.
+  `aws4/scripts/extract_flows.py` mengikuti pola yang sama.
+- **Semua dapat dijalankan dari localhost** memakai AWS CLI + SSM tanpa SSH. Runbook
+  PowerShell ada di `runbook-powershell.md`.
+- **Traffic Mirroring** (dipakai testbed lama) adalah alternatif memindah pcap manual.
+  Belum dipakai di `aws4` demi kesederhanaan; bisa ditambah bila capture di target
+  dianggap mengganggu beban target.
+
 ## 10. Struktur folder yang dibangun
 
 ```

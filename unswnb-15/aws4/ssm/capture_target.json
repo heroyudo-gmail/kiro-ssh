@@ -1,0 +1,13 @@
+{
+  "comment": "Jalankan di TARGET. Mulai tcpdump satu sesi. Ganti SESSION dan SECONDS sebelum kirim.",
+  "commands": [
+    "set -x",
+    "SESSION=${SESSION:-S1_normal}",
+    "SECONDS_CAP=${SECONDS_CAP:-300}",
+    "mkdir -p /opt/capture",
+    "IFACE=$(ip -o -4 route show to default | awk '{print $5}')",
+    "echo capture sesi=$SESSION iface=$IFACE durasi=${SECONDS_CAP}s",
+    "sudo timeout $SECONDS_CAP tcpdump -i $IFACE -w /opt/capture/${SESSION}.pcap 'tcp port 22 or tcp port 8080' || true",
+    "ls -lh /opt/capture/${SESSION}.pcap"
+  ]
+}
