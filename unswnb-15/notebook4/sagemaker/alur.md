@@ -20,6 +20,21 @@ Tujuan utama rangkaian notebook ini adalah **menjalankan logika, algoritma, beni
 
 ---
 
+## Versi lingkungan yang dipakai di SageMaker
+
+Kernel bawaan SageMaker memakai Python 3.10, sedangkan acuan localhost memakai Python 3.14. Paket versi acuan tidak tersedia untuk Python 3.10, sehingga sel instalasi di notebook 01 memasang versi tertinggi yang masih mendukung Python 3.10:
+
+| Paket | Acuan localhost | Dipakai di SageMaker (Python 3.10) |
+|---|---|---|
+| numpy | 2.5.1 | 2.2.6 |
+| pandas | 3.0.3 | 2.3.3 |
+| scipy | 1.18.0 | 1.15.3 |
+| scikit-learn | 1.9.0 | 1.7.2 |
+| xgboost | 3.3.0 | 3.2.0 |
+| matplotlib | 3.11.0 | 3.10.9 |
+| river | 0.27.0 | 0.22.0 |
+
+Karena versi Python dan seluruh pustaka berbeda, jalankan ini sebagai **uji ketahanan lintas versi**, bukan replikasi identik. Perbedaan di notebook 09 (`ringkasan_p4.csv`, `selisih_p4.csv`) dan di perbandingan model (`model_comparison.csv`) diharapkan muncul, dan perlu dibaca sebagai dampak versi pustaka, bukan kesalahan kode. Kode `p01`-`p26` tidak diubah dan lolos pemeriksaan sintaks Python 3.10. Untuk replikasi identik, buat kernel Python 3.14 dengan versi acuan.
 ## Struktur sel dan penanganan galat
 
 Setiap notebook dipecah menjadi sel-sel kecil. Sel pertama memuat konfigurasi dan fungsi pembantu (termasuk `begin_step()`), lalu setiap langkah berikutnya berada di sel sendiri dengan komentar `Tahap NN sel MM`. Sel terakhir memuat `finish_step()` dan mencetak `=== Tahap NN selesai ... ===`.
