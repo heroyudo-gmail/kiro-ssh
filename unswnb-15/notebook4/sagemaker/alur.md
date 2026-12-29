@@ -35,6 +35,8 @@ Kernel bawaan SageMaker memakai Python 3.10, sedangkan acuan localhost memakai P
 | river | 0.27.0 | 0.22.0 |
 
 Karena versi Python dan seluruh pustaka berbeda, jalankan ini sebagai **uji ketahanan lintas versi**, bukan replikasi identik. Perbedaan di notebook 09 (`ringkasan_p4.csv`, `selisih_p4.csv`) dan di perbandingan model (`model_comparison.csv`) diharapkan muncul, dan perlu dibaca sebagai dampak versi pustaka, bukan kesalahan kode. Kode `p01`-`p26` tidak diubah dan lolos pemeriksaan sintaks Python 3.10. Untuk replikasi identik, buat kernel Python 3.14 dengan versi acuan.
+
+`p01_data.py` dan `p07_holdout.py` memakai `hashlib.file_digest`, yang baru ada sejak Python 3.11. Fungsi `run_script` menjalankan setiap skrip lewat `PY310_SHIM`, yang menambahkan pengganti `file_digest` dengan hasil SHA-256 yang sama bila fungsi itu belum ada. Kode `p01`-`p26` tetap tidak diubah.
 ## Struktur sel dan penanganan galat
 
 Setiap notebook dipecah menjadi sel-sel kecil. Sel pertama memuat konfigurasi dan fungsi pembantu (termasuk `begin_step()`), lalu setiap langkah berikutnya berada di sel sendiri dengan komentar `Tahap NN sel MM`. Sel terakhir memuat `finish_step()` dan mencetak `=== Tahap NN selesai ... ===`.
