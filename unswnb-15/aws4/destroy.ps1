@@ -20,6 +20,12 @@ $PROJECT = "paper4-aws"
 $EC2_STACKS = @("$PROJECT-analyzer", "$PROJECT-attacker", "$PROJECT-target")
 $NET_STACK = "$PROJECT-network"
 
+# PENTING: data sesi (pcap + application log) hanya ada di EC2. Sebelum destroy,
+# pastikan sudah selamat di S3 dengan collect_results.ps1 -> Assert-Saved.
+# Uji pertama kehilangan data karena destroy dijalankan sebelum data persisten di S3.
+Write-Host "INGAT: jalankan Assert-Saved (collect_results.ps1) dan pastikan TRUE sebelum ini."
+Start-Sleep 2
+
 function Stack-Status {
     param([string]$Name)
     try {

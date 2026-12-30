@@ -464,3 +464,34 @@ mencatat APA yang diterima (`application.jsonl`). chrony menyinkronkan waktu aga
 korelasi keduanya sahih. Alat serangan: nmap (scan), nping (SYN flood, pengganti
 hping3), ssh_probe (brute SSH, pengganti hydra), curl (brute login aplikasi).
 deploy.ps1 mengunggah `app/`, `scripts/`, dan `attacker/` ke S3 sebelum stack dibuat.
+
+---
+
+## 15. Pilihan A: ekstraksi di SageMaker, analyzer dicadangkan
+
+Uji end-to-end pertama berhasil membuktikan rantai (web target -> trafik nyata ->
+capture -> fitur -> ground truth korelasi application log: 4.062 attack / 1.396 benign
+dari 5.458 aliran). Tetapi muncul tiga kendala yang membuat data hilang:
+
+1. **pip nfstream merusak AWS CLI di EC2** (dateutil hilang), sehingga `aws s3 cp`
+   di analyzer gagal dan data tidak persisten.
+2. **Analyzer jadi mubazir**: ekstraksi terpaksa di target, analyzer menganggur.
+3. **Data E2E hilang** saat destroy karena belum sempat terunggah ke S3. Set-Content
+   -Encoding utf8 juga menambah BOM yang ditolak AWS CLI (pakai UTF8Encoding($false)).
+
+**Keputusan (Pilihan A):**
+- EC2 TIDAK mengekstrak. Target hanya mengunggah **pcap mentah + application log** ke S3.
+- Ekstraksi 9 fitur + korelasi ground truth + model P1/P2/P3 dilakukan **di SageMaker**
+  (notebook 11 sel 2), sesuai aturan repo. NFStream dipasang di kernel SageMaker, bukan
+  di EC2, sehingga tidak merusak AWS CLI.
+- `collect_results.ps1`: `Save-Session` unggah + **verifikasi objek S3** (head-object,
+  ukuran > 0); `Assert-Saved` memastikan semua data selamat SEBELUM `destroy.ps1`.
+- Instans analyzer dicadangkan (tidak memproses). Deskripsi Lampiran A.1 paper4.md
+  disesuaikan. Pilihan B (analyzer mengekstrak via virtualenv terpisah) dicoba nanti
+  setelah Pilihan A terbukti mengisi Tabel 9/10/11.
+
+**Alur mengisi Tabel 9/10/11:**
+deploy.ps1 -> jalankan sesi (padat, 5 benih) -> Save-Session tiap sesi + Save-Logs ->
+Assert-Saved (harus TRUE) -> destroy.ps1 -> SageMaker: notebook 01 lalu notebook 11
+(tarik pcap dari S3, ekstrak, korelasi ground truth, jalankan model) -> tabel9.csv,
+tabel10.csv -> isi paper4.md.

@@ -590,12 +590,12 @@ Rincian peran pada Gambar 4 dan konfigurasi awal pengujian disajikan di bawah in
 | Komponen | Jumlah | Peran dan keluaran |
 | --- | ---: | --- |
 | EC2 sumber (*attacker*) | 1 | Menjalankan skenario trafik normal dan uji terkontrol dalam jaringan percobaan. Mencatat waktu dan identitas skenario sebagai acuan pelabelan. |
-| EC2 target | 1 | Menyediakan layanan uji dan merekam trafik dua arah yang benar-benar mencapai target. |
-| EC2 pengolah (*analyzer*) | 1 | Menyusun rekaman menjadi catatan aliran, memeriksa kelengkapan data, dan menyimpan hasil per sesi ke S3. |
-| Amazon S3 | Layanan penyimpanan | Menyimpan catatan sesi dan hasil evaluasi. Dataset acuan tetap dibaca dari lokasi asal. |
-| Amazon SageMaker | Layanan komputasi | Menghitung fitur, menjalankan model dasar dan kebijakan adaptasi, lalu membandingkan prediksi dengan label acuan. |
+| EC2 target | 1 | Menyediakan layanan uji, merekam trafik dua arah yang mencapai target, mencatat application log berlabel, dan mengunggah rekaman mentah per sesi ke S3. |
+| EC2 pengolah (*analyzer*) | 1 (dicadangkan) | Pada implementasi saat ini, ekstraksi aliran dipindahkan ke SageMaker agar seluruh komputasi terpusat; peran pengolah di EC2 dicadangkan untuk pemrosesan tepi di masa depan. |
+| Amazon S3 | Layanan penyimpanan | Menyimpan rekaman mentah, application log, dan hasil evaluasi per sesi. Dataset acuan tetap dibaca dari lokasi asal. |
+| Amazon SageMaker | Layanan komputasi | Menyusun rekaman menjadi catatan aliran sembilan fitur, menjalankan model dasar dan kebijakan adaptasi, lalu membandingkan prediksi dengan label acuan. |
 
-Ketiga instans direncanakan menggunakan tipe awal `t3.medium`. Catat tipe aktual setiap instans dan lingkungan SageMaker secara terpisah. Satu sumber trafik membatasi kesimpulan pada skenario sumber tunggal.
+Instans menggunakan tipe awal `t3.medium`. Catat tipe aktual setiap instans dan lingkungan SageMaker secara terpisah. Satu sumber trafik membatasi kesimpulan pada skenario sumber tunggal. Pada implementasi saat ini, ekstraksi fitur dilakukan di SageMaker dari rekaman mentah yang diunggah target; instans pengolah tidak memproses data.
 
 ### A.2 Pencatatan dan interpretasi pengukuran
 
