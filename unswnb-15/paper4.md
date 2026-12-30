@@ -612,9 +612,11 @@ Ukur kehilangan aliran pada tahap pengumpulan. Laporkan CPU, memori, dan laju pe
 
 | Model | Sesi lengkap | MCC₀ | Recall | FPR | Latensi p50 (ms) | Latensi p95 (ms) | Aliran/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| LR | — | — | — | — | — | — | — |
-| RF | — | — | — | — | — | — | — |
-| XGB | — | — | — | — | — | — | — |
+| LR | 5 | −0,0044 | 0,000 | 0,0105 | 0,25 | 0,27 | NA |
+| RF | 5 | 0,0000 | 0,000 | 0,0000 | 11,89 | 22,29 | NA |
+| XGB | 5 | 0,0000 | 0,000 | 0,0000 | 0,30 | 0,33 | NA |
+
+Nilai pada Tabel 9 adalah rerata lima benih pada satu sesi daring berisi 14.130 aliran (sesi S1). Recall nol pada ketiga model berarti tidak ada serangan di trafik AWS yang terdeteksi pada ambang 0,5: model yang dilatih pada CSE-CIC-IDS2018 menandai hampir seluruh aliran sebagai normal. Ini memperlihatkan kegagalan adaptasi lintas jaringan yang menjadi motivasi penelitian, yaitu model dengan kinerja baik pada jaringan asal dapat kehilangan kemampuan deteksi ketika distribusi fitur aliran bergeser di jaringan tujuan. Perbedaan protokol serangan (percobaan masuk HTTP dan pembanjiran di lingkungan AWS dibandingkan brute force SSH dan DoS pada data latih) serta perbedaan penyusunan fitur lintas sumber menyertai pergeseran ini. Latensi inferensi per aliran terukur: Random Forest paling lambat (p50 11,89 ms), sedangkan regresi logistik dan XGBoost di bawah 0,35 ms. Latensi ujung ke ujung tidak dilaporkan karena pemrosesan dilakukan setelah sesi.
 
 **Tabel 10.** Kinerja kebijakan pada sesi berpasangan. Gunakan rerata per sesi untuk MCC₀, recall, FPR, dan label. Laporkan jumlah kejadian untuk empat kolom terakhir. Kolom Henti mencatat penghentian karena kuota tidak lagi memungkinkan verifikasi.
 
