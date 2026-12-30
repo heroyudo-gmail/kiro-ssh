@@ -151,13 +151,35 @@ Notebook ini dibuat terpisah setelah data sesi nyata tersedia.
 
 ## 9. Hentikan dan hapus (biaya kembali nol)
 
+**Urutan wajib: hapus 3 EC2 dan pastikan tuntas, baru hapus network (VPC/NAT).**
+Network tidak boleh dihapus selama masih ada EC2 hidup. Di Windows, pakai
+`destroy.ps1` yang sudah memverifikasi tiap tahap. Padanan Bash:
+
 ```bash
-for s in analyzer target attacker network; do
+# 1) hapus EC2 dulu, tunggu TIAP stack benar-benar hilang (satu per satu)
+for s in analyzer attacker target; do
   aws cloudformation delete-stack --region $REGION --stack-name ${PROJECT}-$s
-  aws cloudformation wait stack-delete-complete --region $REGION --stack-name ${PROJECT}-$s
 done
-# Pastikan tak ada NAT/EIP tertinggal:
+for s in analyzer attacker target; do
+  aws cloudformation wait stack-delete-complete --region $REGION --stack-name ${PROJECT}-$s \
+    || { echo "GAGAL: ${PROJECT}-$s belum terhapus. JANGAN hapus network."; exit 1; }
+done
+
+# 2) verifikasi tidak ada EC2 testbed yang masih hidup
+LIVE=$(aws ec2 describe-instances --region $REGION \
+  --filters "Name=tag:Role,Values=attacker,target,analyzer" \
+            "Name=instance-state-name,Values=pending,running,stopping,stopped" \
+  --query "length(Reservations[].Instances[])" --output text)
+[ "$LIVE" = "0" ] || { echo "BERHENTI: masih ada $LIVE EC2. Jangan hapus network."; exit 1; }
+
+# 3) baru hapus network, tunggu NAT lepas
+aws cloudformation delete-stack --region $REGION --stack-name ${PROJECT}-network
+aws cloudformation wait stack-delete-complete --region $REGION --stack-name ${PROJECT}-network
+
+# 4) pastikan tak ada EIP/NAT tertinggal
 aws ec2 describe-addresses --region $REGION --query "Addresses[].PublicIp"
+aws ec2 describe-nat-gateways --region $REGION --filter "Name=state,Values=available,pending" \
+  --query "NatGateways[].NatGatewayId"
 ```
 
 ## 10. Kontrol biaya dan kepatuhan (wajib)

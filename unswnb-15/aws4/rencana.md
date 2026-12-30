@@ -322,10 +322,22 @@ diagnostik), tetapi satu pcap sesi penuh belum tersimpan. Kendala dan perbaikann
    `--parameters`. **Pola andal** (dipakai `Send-SSM`): tulis daftar perintah sebagai
    JSON ke file lalu `--parameters file://`, baca hasil dengan `--output json`.
 
-**Cara pakai setelah deploy ulang:**
+6. **Urutan penghapusan stack (KRITIS).** Pada percobaan pertama, perintah hapus
+   dijalankan sebagai loop `delete-stack` + `wait` gabungan yang sempat terputus,
+   sehingga satu EC2 belum tuntas terhapus ketika perintah hapus stack network sudah
+   dikirim. Stack network (VPC/NAT) tidak bisa dihapus selama masih ada EC2 hidup,
+   akibatnya NAT dan Elastic IP tertahan dan harus dihapus manual lewat konsol AWS.
+   **Perbaikan:** `destroy.ps1` menghapus 3 EC2 dulu, menunggu TIAP stack benar-benar
+   `DELETE_COMPLETE` satu per satu, memverifikasi tidak ada EC2 tersisa, BARU menghapus
+   network, lalu memeriksa sisa EIP/NAT. Skrip berhenti dengan peringatan bila ada
+   tahap yang gagal, jadi network tidak pernah dihapus saat EC2 masih ada. Deploy juga
+   dibakukan lewat `deploy.ps1` (network dulu karena EC2 meng-Import nilainya).
+
+**Cara pakai (deploy, jalankan sesi, hapus):**
 
 ```powershell
 cd unswnb-15/aws4
+.\deploy.ps1                              # network dulu, lalu 3 EC2
 . .\run_session.ps1
 Set-Testbed
 Install-SshProbe
@@ -340,8 +352,10 @@ Collect-Session -Name S2_scan   -Label 1
 Collect-Session -Name S3_brute  -Label 1
 Collect-Session -Name S4_flood  -Label 1
 Upload-Csv
+.\destroy.ps1                             # URUTAN AMAN: EC2 dulu, verifikasi, baru network
 ```
 
 Saran: setelah deploy, jalankan **S1 dulu sampai pcap terverifikasi berisi paket**
-sebelum lanjut S2-S4, agar tidak boros waktu saat stack menyala.
+sebelum lanjut S2-S4, agar tidak boros waktu saat stack menyala. Selalu akhiri dengan
+`destroy.ps1` dan pastikan laporannya menunjukkan 0 Elastic IP dan 0 NAT.
 

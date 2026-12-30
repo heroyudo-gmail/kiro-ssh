@@ -153,12 +153,18 @@ Tabel 9-11 di Lampiran A `paper4.md`.
 ## 9. Hentikan dan hapus (biaya nol)
 
 ```powershell
-foreach ($s in "analyzer","target","attacker","network") {
-  aws cloudformation delete-stack --region $REGION --stack-name "$PROJECT-$s"
-  aws cloudformation wait stack-delete-complete --region $REGION --stack-name "$PROJECT-$s"
-}
-aws ec2 describe-addresses --region $REGION --query "Addresses[].PublicIp"
+# WAJIB pakai destroy.ps1. Jangan hapus manual dengan loop delete+wait biasa:
+# network (VPC/NAT) tidak boleh dihapus selama masih ada EC2 hidup. destroy.ps1
+# menghapus 3 EC2 dulu, memverifikasi semuanya DELETE_COMPLETE dan tidak ada EC2
+# tersisa, baru menghapus network, lalu memeriksa sisa EIP/NAT.
+.\destroy.ps1
 ```
+
+**Kenapa tidak loop delete+wait biasa?** Pada percobaan pertama, loop seperti itu
+sempat terputus sehingga satu EC2 belum tuntas terhapus ketika perintah hapus network
+sudah dikirim. Akibatnya NAT dan Elastic IP tertahan dan harus dihapus manual lewat
+konsol. `destroy.ps1` mencegah ini dengan memverifikasi setiap tahap dan berhenti bila
+masih ada EC2 yang hidup.
 
 ## 10. Kontrol biaya dan kepatuhan
 
