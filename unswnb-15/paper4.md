@@ -77,21 +77,31 @@ Celah yang kami teliti muncul setelah sistem mendeteksi perubahan dan sebelum si
 
 ## 3. Proposed Method
 
+### 3.1 Datasets and classification models
+
+Kami menggunakan tiga model klasifikasi biner untuk membedakan trafik normal dari serangan, yaitu **regresi logistik (LR)**, **Random Forest (RF)**, dan **XGBoost (XGB)**. Setiap model diuji secara terpisah dengan sembilan fitur aliran jaringan, termasuk durasi, jumlah paket, dan volume data pada kedua arah komunikasi. Model menghasilkan skor serangan yang kemudian dibandingkan dengan ambang keputusan. Kebijakan P1, P2, dan P3 mengatur kapan sistem meminta label dan bagaimana sistem menilai usulan pembaruan detektor.
+
+Gambar 1 membedakan dua tahap penelitian. Pada tahap awal, kami menggabungkan aliran dari **CSE-CIC-IDS2018**, **UNSW-NB15**, dan **rekaman trafik AWS berlabel** untuk mengamati perubahan distribusi antarsumber. Eksperimen utama menggunakan CSE-CIC-IDS2018. Kami melatih model dasar pada trafik 14 Februari 2018 dan mengevaluasi adaptasi pada tujuh hari pengamatan berikutnya, masing-masing sebagai sesi terpisah. Bagian 4.1 merinci pemilihan sampel dan konfigurasi model.
+
+![Tiga sumber data pada tahap awal dan evaluasi terpisah LR, RF, serta XGB pada CSE-CIC-IDS2018](gambar4/dataset_model.svg)
+
+**Figure 1.** Sumber data dan model klasifikasi pada dua tahap penelitian. Pada eksperimen utama, kombinasi tiga model, lima benih acak, dan tujuh sesi harian menghasilkan 105 simulasi per kebijakan untuk setiap kuota label.
+
 Dalam setiap sesi, sistem memprediksi kelas sebelum menerima anotasi. Tujuan operasionalnya adalah menguji kandidat dengan sisa anggaran terbatas sambil mengendalikan alarm palsu dan kehilangan deteksi. Kami membedakan aliran yang membentuk kandidat dari aliran yang memverifikasi kandidat tersebut. Luas di bawah kurva ROC (AUC) mengukur peluang skor serangan melampaui skor normal dengan setengah bobot untuk skor seri. Pembalikan $1-p$ mengubah AUC menjadi satu dikurangi AUC awal.
 
-Gambar 1 memperlihatkan alur deteksi dan adaptasi model. Setiap kali muncul alarm pergeseran distribusi trafik, sistem menerapkan kebijakan permintaan label yang dipilih untuk sesi tersebut. Jika jumlah contoh berlabel pada salah satu kelas belum mencukupi, sistem menyimpan sampel penyesuaian dan verifikasi hingga alarm berikutnya. Detektor aktif tetap memproses aliran baru meskipun P3 telah menghentikan permintaan label.
+Gambar 2 memperlihatkan alur deteksi dan adaptasi model. Setiap kali muncul alarm pergeseran distribusi trafik, sistem menerapkan kebijakan permintaan label yang dipilih untuk sesi tersebut. Jika jumlah contoh berlabel pada salah satu kelas belum mencukupi, sistem menyimpan sampel penyesuaian dan verifikasi hingga alarm berikutnya. Detektor aktif tetap memproses aliran baru meskipun P3 telah menghentikan permintaan label.
 
 ![Repeated detection and adaptation under policies P1, P2, and P3](gambar4/method1_framework.png)
 
-**Figure 1.** Detection and adaptation under policies P1, P2, and P3.
+**Figure 2.** Detection and adaptation under policies P1, P2, and P3.
 
-### 3.1 Failure Taxonomy
+### 3.2 Failure Taxonomy
 
 Eksperimen tambahan memisahkan empat kemungkinan yang dapat muncul bersamaan. F1 menandai pemeringkatan yang lemah jika AUC pada sampel penyesuaian berada dalam rentang 0,4 sampai 0,6. Sistem menguji pelatihan ulang pada sampel target itu saja. F2 menandai dugaan orientasi terbalik jika AUC di bawah 0,4. Sistem mencoba skor 1-p. F3 menandai kemungkinan salah ambang ketika pemeringkatan masih berguna. Sistem mencari ambang pada skor unik setelah menentukan orientasi. F4 menandai keterbatasan bukti ketika cakupan kelas atau ketelitian estimasi tidak memadai. Sistem mempertahankan keputusan lama bila kandidat tidak lolos. Label F1 sampai F4 adalah petunjuk operasional, bukan identifikasi pasti penyebab.
 
 Penyesuaian ambang keputusan mengubah klasifikasi tanpa mengalibrasi ulang probabilitas. Pembalikan skor merupakan tindakan terpisah. Seluruh batas berikut adalah asumsi eksploratif untuk membandingkan keputusan, bukan standar layanan yang sudah divalidasi.
 
-### 3.2 Minimum Evidence for Candidate Verification
+### 3.3 Minimum Evidence for Candidate Verification
 
 **Proposisi 1 (syarat perlu untuk verifikasi).** Untuk $0<\alpha,\rho<1$, suatu kandidat hanya dapat memenuhi kedua batas Wilson dan aturan cakupan kelas jika kelompok verifikasi memuat sedikitnya $N_0$ contoh normal dan $N_1$ serangan sebagaimana dirumuskan di bawah.
 
@@ -123,7 +133,7 @@ Tabel 1 memperlihatkan pengaruh batas FPR terhadap jumlah label yang harus terse
 
 Pada kuota 1% dari 18.000 aliran, tersedia 180 label. Batas FPR 10% memerlukan sedikitnya 90 label sehingga tersisa ruang untuk 90 label tambahan jika komposisi kelas belum sesuai. Ketika batas diperketat menjadi 5%, kebutuhan awal meningkat menjadi 166 label. Hanya 14 label yang tersisa untuk menutup kekurangan kelas. Pada batas 1%, bahkan urutan kedatangan kelas yang paling menguntungkan memerlukan 782 label. Dalam kondisi terakhir, P3 dapat menghentikan permintaan sebelum anotasi pertama.
 
-### 3.3 Pre-Adaptation Verification Feasibility Gate
+### 3.4 Pre-Adaptation Verification Feasibility Gate
 
 **Proposisi 2 (batas bawah label tambahan).** Misalkan $u_j$ dan $v_j$ menyatakan jumlah contoh kelas $j$ pada kelompok penyesuaian dan verifikasi, dengan $j=0$ untuk trafik normal dan $j=1$ untuk serangan. Tuliskan $[x]_+=\max(0,x)$. Jika setiap pasangan label menambahkan satu contoh pada masing-masing kelompok, kebutuhan tambahan paling sedikit adalah $B_{\min}$ label.
 
@@ -137,17 +147,17 @@ $$
 
 **Bukti.** P2 dapat menambah paling banyak $\lfloor B/2\rfloor$ contoh pada setiap kelompok. Menurut Proposisi 2, setidaknya satu kelompok tetap kekurangan contoh bahkan jika seluruh label tambahan berasal dari kelas yang diperlukan. P2 tidak dapat menguji kandidat berikutnya. Kedua kebijakan karena itu menggunakan detektor aktif yang sama pada aliran tersisa. Kesimpulan ini terbatas pada sesi tersebut. Jika label dapat digunakan kembali pada sesi berikutnya, nilai anotasi yang dilewatkan perlu dinilai terpisah.
 
-Gambar 2 memperlihatkan cara menghitung kebutuhan tambahan saat kedua kelompok sudah berisi data. Untuk mengilustrasikan perhitungan, misalkan setiap kelompok memuat 40 aliran. Kelompok penyesuaian berisi 31 aliran normal dan sembilan serangan sehingga masih memerlukan satu serangan. Kelompok verifikasi berisi 32 aliran normal dan delapan serangan sehingga masih memerlukan tiga aliran normal dan dua serangan. Hitungan ini merupakan contoh aritmetika. Pada eksperimen, permintaan awal berjumlah 90 label jika kuota mencukupi.
+Gambar 3 memperlihatkan cara menghitung kebutuhan tambahan saat kedua kelompok sudah berisi data. Untuk mengilustrasikan perhitungan, misalkan setiap kelompok memuat 40 aliran. Kelompok penyesuaian berisi 31 aliran normal dan sembilan serangan sehingga masih memerlukan satu serangan. Kelompok verifikasi berisi 32 aliran normal dan delapan serangan sehingga masih memerlukan tiga aliran normal dan dua serangan. Hitungan ini merupakan contoh aritmetika. Pada eksperimen, permintaan awal berjumlah 90 label jika kuota mencukupi.
 
 Kekurangan kedua kelompok tidak dapat langsung dijumlahkan. Jika sistem hanya meminta enam label, pembagian sama rata akan memberikan tiga contoh kepada kelompok verifikasi, padahal kelompok ini memerlukan lima. Dengan lima pasang label, kedua kelompok masing-masing memperoleh lima contoh. Karena itu, batas bawah permintaan tambahan adalah $B_{\min}=2\max(1,5)=10$ label.
 
 ![Minimum additional label budget for P3 with two partially filled sets](gambar4/method3_gate.png)
 
-**Figure 2.** Minimum additional labels required by P3.
+**Figure 3.** Minimum additional labels required by P3.
 
-Jika tersisa delapan label, kelompok verifikasi hanya dapat menerima empat contoh. P3 menghentikan permintaan dan detektor aktif tetap memproses trafik. Jika tersisa tepat sepuluh label, verifikasi masih mungkin dilakukan. Lima aliran tambahan untuk verifikasi harus terdiri dari tepat tiga aliran normal dan dua serangan. Kelompok penyesuaian juga harus memperoleh sedikitnya satu serangan. Jika tersedia lebih dari sepuluh label, P3 mengikuti aturan ukuran permintaan P2 pada Bagian 3.4. Dengan demikian, $B_{\min}$ menentukan apakah permintaan masih layak dilakukan, sedangkan P2 menentukan berapa label yang diminta.
+Jika tersisa delapan label, kelompok verifikasi hanya dapat menerima empat contoh. P3 menghentikan permintaan dan detektor aktif tetap memproses trafik. Jika tersisa tepat sepuluh label, verifikasi masih mungkin dilakukan. Lima aliran tambahan untuk verifikasi harus terdiri dari tepat tiga aliran normal dan dua serangan. Kelompok penyesuaian juga harus memperoleh sedikitnya satu serangan. Jika tersedia lebih dari sepuluh label, P3 mengikuti aturan ukuran permintaan P2 pada Bagian 3.5. Dengan demikian, $B_{\min}$ menentukan apakah permintaan masih layak dilakukan, sedangkan P2 menentukan berapa label yang diminta.
 
-### 3.4 Label Acquisition and Candidate Verification
+### 3.5 Label Acquisition and Candidate Verification
 
 P1 meminta 90 label acak per alarm atau seluruh sisa kuota jika lebih kecil. P2 mengubah besar permintaan berdasarkan kekurangan kelas. P3 menambahkan pemeriksaan $B_{\min}$ sebelum setiap permintaan P2. Dalam ketiganya, pemantau CUSUM memakai rata-rata jarak Wasserstein sembilan fitur yang dinormalisasi. Acuan dan kalibrasi memakai 5.000 dan 12.000 aliran sumber di luar data latih. Statistik mengakumulasi kelebihan terhadap rerata ditambah setengah simpangan baku, dibatasi di bawah oleh nol. Alarm muncul saat akumulasi melampaui lima simpangan baku.
 
@@ -157,19 +167,19 @@ Kami mengakumulasi bukti sampai sampel penyesuaian memuat sedikitnya sepuluh con
 
 Jika cakupan terpenuhi, kami menguji kandidat terhadap prediksi aktif pada kelompok verifikasi. Kandidat harus meningkatkan MCC₀, memenuhi batas atas Wilson FPR 10% dan batas bawah recall 50%. Kami memilih dua batas ini untuk menyelidiki persyaratan berbeda bagi alarm palsu dan deteksi minimal separuh serangan. Keduanya merupakan skenario analisis. Sesudah keputusan, kedua kelompok dikosongkan. Kandidat berlaku hanya untuk aliran berikutnya.
 
-Sebagai kelanjutan ilustrasi pada Gambar 2, misalkan kelompok verifikasi akhirnya memuat 35 aliran normal dan sepuluh serangan. Dengan $z=1{,}96$, tanpa alarm palsu, batas atas Wilson untuk FPR adalah 9,89%. Satu alarm palsu saja menaikkan batas atas menjadi 14,53%, meskipun FPR teramati hanya 2,86%. Kandidat tersebut gagal memenuhi batas 10%.
+Sebagai kelanjutan ilustrasi pada Gambar 3, misalkan kelompok verifikasi akhirnya memuat 35 aliran normal dan sepuluh serangan. Dengan $z=1{,}96$, tanpa alarm palsu, batas atas Wilson untuk FPR adalah 9,89%. Satu alarm palsu saja menaikkan batas atas menjadi 14,53%, meskipun FPR teramati hanya 2,86%. Kandidat tersebut gagal memenuhi batas 10%.
 
 Pada sepuluh serangan yang sama, delapan deteksi benar menghasilkan recall teramati 80%, tetapi batas bawah Wilson hanya 49,02%. Sembilan deteksi benar menaikkan batas bawah menjadi 59,58%. Pada komposisi ini, kandidat harus mendeteksi sedikitnya sembilan serangan tanpa menghasilkan alarm palsu dan tetap meningkatkan MCC₀ terhadap model aktif. Contoh ini membedakan keputusan menghentikan anotasi karena bukti tidak mungkin terkumpul dari keputusan menolak kandidat setelah kinerjanya dapat dinilai.
 
 Keputusan utama memakai skor sumber yang dibekukan untuk membentuk kandidat baru. Setelah pelatihan ulang, skor ini menggambarkan kesesuaian model asal dan dapat berbeda dari kemampuan model aktif. Varian skor aktif memakai skor dari model terakhir yang diterima, termasuk orientasinya. Ambang saja tidak mengubah urutan skor. Verifikasi kedua varian selalu membandingkan kandidat terhadap prediksi yang sedang berlaku.
 
-### 3.5 Proposed AWS testbed
+### 3.6 Proposed AWS testbed
 
-Untuk menilai kebijakan adaptasi pada trafik yang dikumpulkan secara langsung, kami merancang lingkungan uji dengan **tiga instans EC2** dalam satu jaringan privat AWS (Gambar 3). Satu instans berperan sebagai sumber trafik uji (*attacker*), satu sebagai target layanan, dan satu sebagai pengolah rekaman (*analyzer*). Jumlah sumber dipertahankan tetap agar perbandingan antarsesi berfokus pada perubahan komposisi trafik.
+Untuk menilai kebijakan adaptasi pada trafik yang dikumpulkan secara langsung, kami merancang lingkungan uji dengan **tiga instans EC2** dalam satu jaringan privat AWS (Gambar 4). Satu instans berperan sebagai sumber trafik uji (*attacker*), satu sebagai target layanan, dan satu sebagai pengolah rekaman (*analyzer*). Jumlah sumber dipertahankan tetap agar perbandingan antarsesi berfokus pada perubahan komposisi trafik.
 
 ![Tiga server EC2 untuk sumber trafik, target, dan pengolah rekaman, dengan penyimpanan di S3 dan analisis di SageMaker](gambar4/aws_testbed.svg)
 
-**Figure 3.** Rancangan pengumpulan dan analisis trafik di AWS. Panah dua arah menunjukkan pertukaran trafik layanan. Garis putus-putus menunjukkan salinan rekaman untuk analisis. S3 dan SageMaker berada di luar hitungan tiga instans EC2.
+**Figure 4.** Rancangan pengumpulan dan analisis trafik di AWS. Panah dua arah menunjukkan pertukaran trafik layanan. Garis putus-putus menunjukkan salinan rekaman untuk analisis. S3 dan SageMaker berada di luar hitungan tiga instans EC2.
 
 Titik pengamatan berada di sisi target. Instans pengolah menerima salinan rekaman sehingga pemrosesan aliran berada di luar jalur komunikasi antara sumber dan target. Setelah sesi selesai, SageMaker menghitung sembilan fitur dan menjalankan deteksi serta evaluasi kebijakan P1–P3 pada urutan aliran yang sama. Rancangan ini memisahkan pengumpulan trafik langsung dari analisis setelah sesi. Hasil pada Bagian 5 berasal dari eksperimen pemutaran ulang yang telah selesai. Rincian konfigurasi, skenario trafik, dan lembar pengukuran disajikan di [Lampiran A](#arsitektur-aws).
 
@@ -245,7 +255,7 @@ Pada 21 Februari dengan kuota 5%, tidak satu pun sampel verifikasi memiliki 35 c
 
 ### 5.2 Label use and verification under repeated updates
 
-Tabel 3 membedakan pengaruh ukuran permintaan (P1 ke P2) dari pemeriksaan kelayakan (P2 ke P3). Gambar 4 menunjukkan mengapa penurunan terbesar dalam penggunaan label pada kuota 5% berasal dari perubahan ukuran permintaan. Pemeriksaan kelayakan menghilangkan sisa permintaan yang sudah tidak dapat menghasilkan bukti yang cukup.
+Tabel 3 membedakan pengaruh ukuran permintaan (P1 ke P2) dari pemeriksaan kelayakan (P2 ke P3). Gambar 5 menunjukkan mengapa penurunan terbesar dalam penggunaan label pada kuota 5% berasal dari perubahan ukuran permintaan. Pemeriksaan kelayakan menghilangkan sisa permintaan yang sudah tidak dapat menghasilkan bukti yang cukup.
 
 **Tabel 3.** Kinerja pada 105 simulasi per baris. Label adalah rerata per sesi. Buntu menghitung permintaan saat kuota sudah tidak mencukupi. Dua kolom terakhir menghitung kandidat.
 
@@ -260,7 +270,7 @@ Tabel 3 membedakan pengaruh ukuran permintaan (P1 ke P2) dari pemeriksaan kelaya
 
 ![Label use and infeasible requests under P1, P2, and P3](gambar4/fig3_labels_vertical.png)
 
-**Figure 4.** Label use and infeasible requests by policy.
+**Figure 5.** Label use and infeasible requests by policy.
 
 P3 menghentikan permintaan pada 66 dari 105 simulasi berkuota 1% dan 12 dari 105 simulasi berkuota 5%. Penghematan terhadap P2 masing-masing mencapai 7,05% dan 0,36%. Dalam 210 pasangan simulasi, matriks kebingungan dan jumlah kandidat yang diuji serta diterima identik. Ketika cakupan kelas sudah mustahil tercapai, tambahan label yang hanya dipakai untuk pembaruan itu tidak dapat mengubah keputusan.
 
@@ -300,11 +310,11 @@ Tabel 5 menempatkan kontrol internal P1, P2 dan P7 di awal, diikuti pembanding b
 | P3+ | Pemilihan sampel campuran | Varian eksploratif | 0,1148 | 0,1221 |
 | **P3** | **Pemeriksaan kelayakan** | **Usulan utama** | **0,1138** | **0,1396** |
 
-Gambar 5 membandingkan MCC₀ dan jumlah label pada kedua kuota. Pada kuota 5%, P1 mencapai MCC₀ tertinggi (0,1542) dengan 804,86 label per sesi. P3 menggunakan 538,74 label atau 33,06% lebih sedikit dengan MCC₀ 0,1396. P4 tidak memicu alarm dan satu alarm P5 per pasangan hari dan benih tidak menghasilkan sampel yang cukup untuk menguji kandidat. Keduanya mempertahankan prediksi statis.
+Gambar 6 membandingkan MCC₀ dan jumlah label pada kedua kuota. Pada kuota 5%, P1 mencapai MCC₀ tertinggi (0,1542) dengan 804,86 label per sesi. P3 menggunakan 538,74 label atau 33,06% lebih sedikit dengan MCC₀ 0,1396. P4 tidak memicu alarm dan satu alarm P5 per pasangan hari dan benih tidak menghasilkan sampel yang cukup untuk menguji kandidat. Keduanya mempertahankan prediksi statis.
 
 ![Detection performance and label use by policy](gambar4/fig7_comparison.png)
 
-**Figure 5.** Detection performance and label use by policy.
+**Figure 6.** Detection performance and label use by policy.
 
 Pada kuota 1%, P7 mencapai MCC₀ 0,1221 dibandingkan dengan 0,1138 untuk P3. Pada kuota 5%, selisihnya berbalik dan kecil (0,1389 untuk P7 dan 0,1396 untuk P3), sementara P3 menggunakan rata-rata 60,40 label lebih sedikit. P6 menghasilkan MCC₀ lebih rendah daripada P3 pada kedua kuota. Memusatkan sampel penyesuaian di dekat ambang tidak selalu menyediakan contoh yang sesuai untuk tindakan berikutnya.
 
@@ -575,7 +585,7 @@ Penelitian lanjutan perlu menguji pembaruan berkelanjutan pada jaringan independ
 
 ### A.1 Arsitektur dan alur data
 
-Rincian peran pada Gambar 3 dan konfigurasi awal pengujian disajikan di bawah ini.
+Rincian peran pada Gambar 4 dan konfigurasi awal pengujian disajikan di bawah ini.
 
 | Komponen | Jumlah | Peran dan keluaran |
 | --- | ---: | --- |
@@ -595,7 +605,8 @@ Ukur kehilangan aliran pada tahap pengumpulan. Laporkan CPU, memori, dan laju pe
 
 | Skenario dan ID sesi | Tanggal UTC | Region dan tipe EC2 | Asal dan versi model | Sumber label | Durasi (s) | Aliran berlabel / diterima |
 | --- | --- | --- | --- | --- | ---: | ---: |
-| — | — | — | — | — | — | — |
+| Kelayakan E2E (normal+brute) / E2E | 2026-12-30 | ap-southeast-1, t3.medium | belum (uji kelayakan rantai) | Application log korelasi waktu | 100 | 5.458 / 5.458 |
+| Rangkaian penuh P1–P3 (5 benih) | — | — | — | — | — | — |
 
 **Tabel 9.** Kinerja model dasar tanpa adaptasi pada ambang 0,5. Latensi dihitung sejak fitur tersedia hingga keputusan klasifikasi.
 
@@ -628,3 +639,30 @@ Ukur kehilangan aliran pada tahap pengumpulan. Laporkan CPU, memori, dan laju pe
 | 5% | P1 | — | — | — | — | — | — | — |
 | 5% | P2 | — | — | — | — | — | — | — |
 | 5% | P3 | — | — | — | — | — | — | — |
+
+<a id="lampiran-b"></a>
+
+## Lampiran kerja B. Bukti kelayakan rantai pengujian daring satu sesi
+
+Lampiran ini melaporkan satu sesi pengujian end-to-end di AWS EC2 yang menguji **kelayakan rantai**: dari trafik aplikasi nyata hingga label ground truth per-aliran. Sesi ini belum menjalankan kebijakan P1–P3 dan belum memakai lima benih, sehingga Tabel 9–11 pada Lampiran A belum terisi penuh. Tujuan Lampiran B adalah menunjukkan bahwa seluruh tahap pengumpulan dan pelabelan berfungsi dan menghasilkan ground truth yang sahih, bukan dari jadwal melainkan dari perilaku server yang tercatat.
+
+### B.1 Lingkungan dan komponen
+
+Tiga instans `t3.medium` di `ap-southeast-1`, satu subnet privat, dikelola lewat SSM tanpa SSH publik. Target menjalankan Nginx (port 8080) sebagai reverse proxy ke FastAPI/uvicorn (port 8000) dengan endpoint `/`, `/health`, `/login`, `/logout`, `/upload`, `/download`, `/dashboard`, dan basis data SQLite. Setiap permintaan dicatat ke application log dengan label perilaku. Waktu antarmesin disinkronkan dengan chrony; pada sesi ini penyimpangan terhadap acuan waktu terukur sekitar 3 mikrodetik. Satu instans sumber membangkitkan trafik aplikasi normal (login sah, dashboard, unggah, unduh) dan serangan (percobaan masuk beruntun). Satu instans dialokasikan untuk pemrosesan rekaman.
+
+### B.2 Trafik dan pelabelan ground truth
+
+Sesi berlangsung sekitar 100 detik: satu segmen aktivitas normal diikuti satu segmen percobaan masuk beruntun ke endpoint login. Application log target mencatat 5.570 permintaan, terdiri atas 4.123 permintaan bertanda serangan (percobaan masuk gagal beruntun dari satu sumber, berstatus 401) dan 1.447 permintaan sah. Penandaan berasal dari perilaku pada sisi server, bukan dari hasil detektor maupun dari jadwal.
+
+Rekaman trafik di sisi target menghasilkan berkas sepanjang 58.512 paket. Ekstraksi aliran dengan sembilan fitur yang sama seperti eksperimen utama menghasilkan 5.458 aliran. Proses pelabelan membentuk jendela waktu serangan dari application log, lalu menandai setiap aliran yang waktu mulainya jatuh di dalam jendela tersebut. Hasil korelasi: **4.062 aliran serangan dan 1.396 aliran sah**, dengan sumber label tercatat sebagai korelasi application log. Jumlah ini konsisten dengan komposisi trafik yang dikirim.
+
+**Tabel B.1.** Komposisi satu sesi kelayakan end-to-end. Permintaan dihitung dari application log target; aliran dihitung dari rekaman paket sisi target.
+
+| Besaran | Serangan | Sah | Total |
+| --- | ---: | ---: | ---: |
+| Permintaan aplikasi (application log) | 4.123 | 1.447 | 5.570 |
+| Aliran berlabel (korelasi waktu) | 4.062 | 1.396 | 5.458 |
+
+### B.3 Batasan sesi ini
+
+Sesi ini bersifat uji kelayakan rantai, bukan evaluasi kebijakan. Angka kinerja model dasar (Tabel 9), hasil kebijakan P1–P3 (Tabel 10), dan beban proses (Tabel 11) memerlukan rangkaian lengkap lima benih dengan jumlah aliran per sesi yang memadai, dan dihitung pada tahap analisis di SageMaker. Hasil berasal dari satu sumber trafik dan serangan yang dibangkitkan sendiri di dalam jaringan percobaan privat, sehingga tidak mewakili serangan nyata dari internet. Latensi ujung ke ujung tidak diukur karena pemrosesan dilakukan setelah sesi, bukan pada jalur deteksi langsung.
