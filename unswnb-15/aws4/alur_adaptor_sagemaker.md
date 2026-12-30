@@ -4,8 +4,8 @@
 untuk **Tabel 9** dan **Tabel 10** Paper 4. Dijalankan di SageMaker, bukan localhost.
 
 **Lokasi notebook:** `notebook4/sagemaker/11_aws_online.ipynb` (satu folder dengan
-notebook 01-10 agar `run_p4/` konsisten). Folder `aws_online/` ini hanya menyimpan
-dokumen protokol (README, alur, sesi.csv).
+notebook 01-10 agar `run_p4/` konsisten). Dokumen protokol pengukuran ada di
+`aws4/protokol_pengukuran.md` dan templat lembar di `aws4/sesi_template.csv`.
 
 ## Prasyarat
 
