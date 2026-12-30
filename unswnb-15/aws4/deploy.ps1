@@ -13,6 +13,7 @@ $APP_PREFIX = "paper4/aws/app"
 Write-Host "== 0/4 unggah kode aplikasi dan skrip ke S3 =="
 aws s3 cp "$PSScriptRoot\app\server.py" "s3://$BUCKET/$APP_PREFIX/server.py" --region $REGION | Out-Null
 aws s3 cp "$PSScriptRoot\app\monitor_resource.sh" "s3://$BUCKET/$APP_PREFIX/monitor_resource.sh" --region $REGION | Out-Null
+aws s3 cp "$PSScriptRoot\app\build_ground_truth.py" "s3://$BUCKET/$APP_PREFIX/build_ground_truth.py" --region $REGION | Out-Null
 aws s3 cp "$PSScriptRoot\scripts" "s3://$BUCKET/paper4/aws/scripts" --recursive --exclude "*" --include "*.sh" --include "*.py" --region $REGION | Out-Null
 aws s3 cp "$PSScriptRoot\attacker" "s3://$BUCKET/paper4/aws/attacker" --recursive --exclude "*" --include "*.sh" --region $REGION | Out-Null
 Write-Host "  app/, scripts/, attacker/ terunggah ke s3://$BUCKET/paper4/aws/"

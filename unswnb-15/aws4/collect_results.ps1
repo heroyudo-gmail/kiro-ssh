@@ -53,3 +53,18 @@ function Upload-Csv {
     $id = Send-SSM -InstanceId $script:ANALYZER_ID -Commands $cmds
     (Wait-SSM -CommandId $id -InstanceId $script:ANALYZER_ID -TimeoutSec 180).Out
 }
+
+function Upload-Logs {
+    # Unggah ground truth: application log target + manifest attacker ke S3 logs/.
+    # Dipakai build_ground_truth.py di notebook 11 untuk melabeli aliran.
+    $t = Send-SSM -InstanceId $script:TARGET_ID -Commands @(
+        "aws s3 cp /opt/app/logs/application.jsonl s3://$($script:BUCKET)/$($script:PREFIX)/logs/application.jsonl --region $($script:REGION) && echo applog_terunggah",
+        "aws s3 cp /opt/app/logs/ s3://$($script:BUCKET)/$($script:PREFIX)/logs/ --recursive --exclude '*' --include 'resource_*.csv' --region $($script:REGION)"
+    )
+    (Wait-SSM -CommandId $t -InstanceId $script:TARGET_ID -TimeoutSec 120).Out | Write-Host
+    $a = Send-SSM -InstanceId $script:ATTACKER_ID -Commands @(
+        "aws s3 cp /opt/attack/logs/manifest.jsonl s3://$($script:BUCKET)/$($script:PREFIX)/logs/manifest.jsonl --region $($script:REGION) && echo manifest_terunggah",
+        "aws s3 cp /opt/attack/logs/ s3://$($script:BUCKET)/$($script:PREFIX)/logs/ --recursive --exclude '*' --include 'resource_*.csv' --region $($script:REGION)"
+    )
+    (Wait-SSM -CommandId $a -InstanceId $script:ATTACKER_ID -TimeoutSec 120).Out
+}

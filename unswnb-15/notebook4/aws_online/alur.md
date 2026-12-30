@@ -19,13 +19,23 @@ Target menjalankan Nginx (port 8080) sebagai reverse proxy ke FastAPI/uvicorn (p
 dengan label ground truth (benign/attack) berdasarkan perilaku: login gagal beruntun
 dari satu IP (brute force), unggahan sangat besar (anomali volume), dan seterusnya.
 
-## Ground truth dari application log
+## Ground truth dari application log (proses)
 
-Label aliran ditetapkan dari **jenis sesi** (sesi appnormal -> benign, sesi appbrute/
-scan/flood -> attack pada segmen serangannya), lalu **diverifikasi** dengan application
-log target (mis. sesi appbrute benar menghasilkan sekian login gagal yang ditandai
-attack). Dengan begitu hasil pengujian dapat dilaporkan sebagai hasil serangan nyata,
-bukan tebakan jadwal. chrony menyinkronkan waktu agar korelasi lintas mesin sahih.
+Label aliran dibentuk oleh `aws4/app/build_ground_truth.py`, bukan tebakan jadwal:
+
+1. `extract_flows.py` menulis `flow_start_epoch` (waktu mulai tiap aliran) di CSV.
+2. Application log target (`application.jsonl`) menandai tiap request benign/attack
+   dari perilaku (login gagal beruntun = brute force, unggahan besar = anomali).
+3. `build_ground_truth.py` membentuk jendela waktu attack dari application log, lalu
+   menandai aliran yang waktunya jatuh di jendela itu sebagai attack. Kolom `label`
+   CSV diganti hasil korelasi ini (`label_source=application_log_correlation`).
+4. Manifest attacker (`manifest.jsonl`) memverifikasi rentang tiap sesi. chrony
+   menyinkronkan waktu agar korelasi lintas mesin sahih.
+
+Notebook 11 sel 2b menjalankan proses ini otomatis setelah mengunduh log dari S3.
+Jadi label `y` yang masuk ke Tabel 9/10 berasal dari bukti perilaku nyata di server,
+dan hasil dapat dilaporkan sebagai hasil serangan nyata. Uji unit korelasi sudah
+dilakukan di localhost (request attack detik 50-55 -> aliran index 49-56 dengan pad 1s).
 
 ## Strategi (opsi 2+3 di aws4/rencana.md)
 

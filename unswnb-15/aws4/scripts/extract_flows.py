@@ -32,7 +32,7 @@ def extract(pcap):
     from nfstream import NFStreamer
     df = NFStreamer(source=pcap, statistical_analysis=True).to_pandas()
     if len(df) == 0:
-        return None, None
+        return None, None, None
     dur_ms = df.get("bidirectional_duration_ms", pd.Series(np.zeros(len(df))))
     dur_feat_us = dur_ms * 1000.0
     dur_s = (dur_ms / 1000.0).replace(0, np.nan)
@@ -48,8 +48,13 @@ def extract(pcap):
         "dst_load": (df.get("dst2src_packets", 0) / dur_s).replace([np.inf, -np.inf], 0).fillna(0),
     })[CANON].replace([np.inf, -np.inf], 0).fillna(0).astype(float)
     fs = df.get("bidirectional_first_seen_ms")
-    elapsed = ((fs - fs.min()) / 1000.0).values if fs is not None else np.arange(len(df)) * 0.5
-    return out, elapsed
+    if fs is not None:
+        elapsed = ((fs - fs.min()) / 1000.0).values
+        epoch = (fs / 1000.0).values              # epoch detik absolut per aliran
+    else:
+        elapsed = np.arange(len(df)) * 0.5
+        epoch = np.full(len(df), np.nan)
+    return out, elapsed, epoch
 
 
 def main():
@@ -60,15 +65,16 @@ def main():
     out_csv = sys.argv[4] if len(sys.argv) > 4 else f"/opt/analyzer/csv/{session}.csv"
     os.makedirs(os.path.dirname(out_csv), exist_ok=True)
 
-    feats, elapsed = extract(pcap)
+    feats, elapsed, epoch = extract(pcap)
     if feats is None:
         print("0 aliran. Pastikan capture memakai -i <iface>, bukan -i any.")
         sys.exit(0)
     feats["elapsed_sec"] = np.round(np.asarray(elapsed, float), 3)
+    feats["flow_start_epoch"] = np.round(np.asarray(epoch, float), 3)  # untuk korelasi ground truth
     feats["session"] = session
-    feats["label"] = label
+    feats["label"] = label  # label sesi kasar; diganti build_ground_truth.py dari application log
     feats.to_csv(out_csv, index=False)
-    print(f"{len(feats)} aliran -> {out_csv} (sesi={session}, label={label})")
+    print(f"{len(feats)} aliran -> {out_csv} (sesi={session}, label sesi={label})")
 
 
 if __name__ == "__main__":
