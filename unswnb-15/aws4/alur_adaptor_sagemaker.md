@@ -36,6 +36,20 @@ Label aliran dibentuk oleh `aws4/app/build_ground_truth.py`, bukan tebakan jadwa
 4. Manifest attacker (`manifest.jsonl`) memverifikasi rentang tiap sesi. chrony
    menyinkronkan waktu agar korelasi lintas mesin sahih.
 
+## Penyesuaian pemicu CUSUM untuk data daring
+
+`replay()` (p19) mengambil label dari jendela `arange(t-1000, t)` tiap pemicu, dan
+mensyaratkan jendela antar-pemicu tak tumpang tindih serta ada 1000 aliran riwayat.
+Pada data CSE-CIC-IDS2018 (18.000 aliran/hari) syarat ini selalu terpenuhi. Pada sesi
+AWS yang lebih padat dan berfluktuasi, pemantau CUSUM bisa menghasilkan pemicu yang
+terlalu dekat atau terlalu awal, sehingga `replay()` gagal pada assertion internal.
+
+Notebook 11 sel kebijakan menyaring pemicu sebelum memanggil `replay()`: hanya pemicu
+dengan `t >= 1000` dan jarak antar-pemicu `>= 1000 + DELAY` yang dipakai. Penyaringan
+ini tidak mengubah logika kebijakan maupun kode p19; ia hanya membuang pemicu yang
+melanggar prasyarat, yang di eksperimen offline memang tak pernah muncul. Catat hal ini
+sebagai perbedaan lingkungan daring saat menulis paper.
+
 Notebook 11 sel 2b menjalankan proses ini otomatis setelah mengunduh log dari S3.
 Jadi label `y` yang masuk ke Tabel 9/10 berasal dari bukti perilaku nyata di server,
 dan hasil dapat dilaporkan sebagai hasil serangan nyata. Uji unit korelasi sudah
