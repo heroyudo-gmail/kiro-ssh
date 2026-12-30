@@ -1,0 +1,46 @@
+# Alur adaptor evaluasi daring AWS (notebook 11)
+
+`11_aws_online.ipynb` mengubah CSV sesi trafik AWS (hasil folder `aws4`) menjadi angka
+untuk **Tabel 9** dan **Tabel 10** Paper 4. Dijalankan di SageMaker, bukan localhost.
+
+## Prasyarat
+
+1. Notebook `sagemaker/01_lingkungan_dan_data.ipynb` sudah dijalankan di lingkungan
+   yang sama, sehingga `run_p4/src/` (p01..p26) dan `run_p4/out_p3/c14.npz` tersedia.
+   Notebook 11 memakai ulang kode dan cache sumber itu.
+2. Sesi AWS sudah dijalankan lewat `aws4` dan CSV sesi sudah ada di
+   `s3://ssh-detection-features-232032302717/paper4/aws/`.
+
+## Strategi (opsi 2+3 di aws4/rencana.md)
+
+- Sesi AWS diperlakukan sebagai **hari uji nyata**, memakai konvensi `(x, y, end)` yang
+  sama seperti hari CSE-CIC-IDS2018. Model dasar tetap dilatih dari sumber 14 Feb.
+- **Tabel 9:** kinerja model dasar (MCC0, recall, FPR) + latensi inferensi murni pada
+  trafik AWS. Ini sah karena mengukur fitur-tersedia sampai keputusan.
+- **Tabel 10:** kebijakan P1/P2/P3 dengan logika identik `p19_r3_policy.py`. Hanya
+  dijalankan untuk sesi yang cukup besar (>=1200 aliran, >=20 serangan, >=50 normal);
+  sesi kecil dilewati dengan pesan, bukan diisi angka palsu.
+- **Latensi ujung ke ujung = NA.** Pemrosesan pasca-sesi (pemutaran ulang), bukan live.
+  Sesuai izin di README.md dan Lampiran A.2 paper4.md.
+
+## Keluaran
+
+- `run_p4/tabel9.csv` : baris static per (sesi, model, benih).
+- `run_p4/tabel10.csv`: ringkasan kebijakan per (kuota, P1/P2/P3) + penghematan P3 vs P2.
+- `run_p4/tabel10_raw.csv`: baris mentah per (sesi, model, benih, kuota).
+- Semua diunggah ke `s3://.../paper4/aws/hasil/`.
+
+## Mengisi paper
+
+Unduh `tabel9.csv` dan `tabel10.csv` dari S3 ke localhost, lalu isikan ke Tabel 9 dan
+Tabel 10 di `paper4.md` Lampiran A. Kolom yang tidak terukur dibiarkan kosong; kolom
+latensi ujung ke ujung dan throughput live ditulis `NA`. Jangan menggabungkan hasil
+pemutaran ulang dengan klaim serangan langsung.
+
+## Batasan yang harus ditulis jujur di paper
+
+- Hasil berasal dari pemutaran ulang di SageMaker, bukan deteksi live.
+- Satu sumber trafik (satu attacker); kesimpulan terbatas pada skenario sumber tunggal.
+- Serangan dibangkitkan sendiri, bukan serangan nyata dari internet.
+- Bila sesi tidak mencapai skala yang cukup, Tabel 10 dilaporkan apa adanya (sebagian
+  kebijakan mungkin selalu "stop"/buntu), dan itu temuan yang sah, bukan kegagalan.

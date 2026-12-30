@@ -359,3 +359,57 @@ Saran: setelah deploy, jalankan **S1 dulu sampai pcap terverifikasi berisi paket
 sebelum lanjut S2-S4, agar tidak boros waktu saat stack menyala. Selalu akhiri dengan
 `destroy.ps1` dan pastikan laporannya menunjukkan 0 Elastic IP dan 0 NAT.
 
+
+---
+
+## 12. Analisis skala data: berapa aliran yang dibutuhkan tiap sesi
+
+Setelah membaca ulang kode kebijakan (`p19_r3_policy.py`, `p15_stage2.py`), muncul
+kendala desain yang menentukan strategi sesi AWS. Kebijakan P1/P2/P3 TIDAK bisa jalan
+pada sesi kecil. Alasannya dari kode:
+
+- `limit = len(y) * pct // 100`. Pada kuota 1%, sesi 500 aliran hanya memberi 5 label.
+  Satu permintaan verifikasi saja butuh puluhan label. Jadi sesi kecil langsung buntu.
+- Verifikasi butuh `n0 = ceil(1.96^2 (1-fpr)/fpr)` contoh normal (~173 pada fpr 10%)
+  dan `n1` serangan. Tanpa itu, tiap kandidat gagal di tahap cakupan, bukan karena
+  kebijakannya, melainkan karena datanya kurang.
+- `ids = arange(t-1000, t)`: tiap titik pemicu menarik dari jendela 1000 aliran
+  sebelumnya. Sesi harus jauh lebih besar dari 1000 aliran.
+- Eksperimen offline memakai **18.000 aliran per hari**. Itu skala acuannya.
+
+Konsekuensi: sesi 150 detik dengan curl tiap 0,3 detik (~500 aliran) JAUH terlalu
+kecil. Inilah sebab lain kenapa percobaan kemarin tidak akan mengisi Tabel 10 meski
+capture berhasil.
+
+### Pilihan strategi (perlu keputusan)
+
+1. **Sesi besar dan padat (disarankan untuk mengisi tabel apa adanya).** Bangkitkan
+   ribuan aliran per sesi: banyak koneksi HTTP paralel (mis. `ab -n 20000 -c 50`),
+   port scan rentang penuh (ribuan aliran pendek), dan ssh_probe ratusan koneksi.
+   Target realistis beberapa ribu aliran per sesi, bukan 18.000, lalu kuota dan ambang
+   `n0/n1` disesuaikan di notebook agar proporsional dengan ukuran sesi.
+
+2. **Gabungkan trafik AWS sebagai "hari tambahan" ke cache offline.** Perlakukan sesi
+   AWS sebagai sumber uji nyata yang ditambahkan ke panel 7 hari yang sudah ada, bukan
+   menggantikannya. P1/P2/P3 tetap jalan pada skala penuh, dan kontribusi AWS adalah
+   menunjukkan perilaku pada trafik yang benar-benar dikumpulkan sendiri. Ini paling
+   jujur secara metodologis dan paling mungkin menghasilkan angka yang bermakna.
+
+3. **Ubah klaim tabel AWS menjadi deskriptif, bukan P1/P2/P3 penuh.** Laporkan ciri
+   aliran per sesi (jumlah, proporsi serangan, AUC model dasar pada trafik nyata) dan
+   latensi inferensi, tanpa memaksakan simulasi kebijakan berkuota. Tabel 9 (model
+   dasar) realistis; Tabel 10 (kebijakan) diganti deskripsi.
+
+### Catatan kolom latensi (Tabel 9 dan 11)
+
+Desain memproses fitur dan model di SageMaker SETELAH sesi (pemutaran ulang), bukan
+live di jalur deteksi. Jadi latensi "ujung ke ujung" tidak terukur dari desain ini.
+Lampiran A.2 `paper4.md` sudah mengizinkan NA untuk kolom ini. Latensi inferensi murni
+(fitur tersedia -> keputusan) tetap bisa diukur di SageMaker dan sah untuk Tabel 9.
+
+### Rekomendasi
+
+Opsi 2 untuk Tabel 10 (jalankan P1/P2/P3 pada skala penuh dengan AWS sebagai hari uji
+nyata) ditambah opsi deskriptif untuk Tabel 9 (kinerja model dasar + latensi inferensi
+pada trafik AWS). Ini menghasilkan angka yang sahih tanpa mengarang, dan jujur soal
+kolom yang NA. Notebook adaptor SageMaker akan dibangun untuk pola ini.
