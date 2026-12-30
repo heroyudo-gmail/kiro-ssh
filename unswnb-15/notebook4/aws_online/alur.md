@@ -1,7 +1,11 @@
 # Alur adaptor evaluasi daring AWS (notebook 11)
 
-`11_aws_online.ipynb` mengubah CSV sesi trafik AWS (hasil folder `aws4`) menjadi angka
+`11_aws_online.ipynb` mengubah PCAP sesi trafik AWS (hasil folder `aws4`) menjadi angka
 untuk **Tabel 9** dan **Tabel 10** Paper 4. Dijalankan di SageMaker, bukan localhost.
+
+**Lokasi notebook:** `notebook4/sagemaker/11_aws_online.ipynb` (satu folder dengan
+notebook 01-10 agar `run_p4/` konsisten). Folder `aws_online/` ini hanya menyimpan
+dokumen protokol (README, alur, sesi.csv).
 
 ## Prasyarat
 
