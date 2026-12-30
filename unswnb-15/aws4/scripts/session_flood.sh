@@ -11,9 +11,9 @@ DURATION="${2:-120}"
 
 echo "Sesi FLOOD (terbatas) -> $TARGET selama ${DURATION}s"
 
-# SYN flood intensitas rendah ke port HTTP. --faster bukan --flood: laju terkendali.
-# Catatan kepatuhan: untuk intensitas lebih tinggi, ikuti prosedur simulasi DoS AWS.
-sudo timeout "$DURATION" hping3 -S -p 8080 -i u2000 "$TARGET" || true
+# SYN flood laju terbatas via nping (hping3 tidak ada di repo AL2023). Laju terkendali,
+# bukan --flood. Kepatuhan: untuk intensitas lebih tinggi, ikuti prosedur simulasi DoS AWS.
+sudo timeout "$DURATION" nping --tcp -p 8080 --flags SYN --rate 400 -c 1000000 "$TARGET" 2>&1 | tail -5 || true
 
 # Tambahan beban HTTP sah berlaju lebih tinggi (ab) sebagai pergeseran distribusi.
 command -v ab >/dev/null && ab -t "$DURATION" -c 20 "http://${TARGET}:8080/" || true

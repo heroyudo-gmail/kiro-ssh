@@ -439,3 +439,28 @@ Alur label: jenis sesi menetapkan label aliran (appnormal -> benign; appbrute/sc
 flood -> attack), lalu application log memverifikasi (jumlah login gagal, unggahan
 besar, dll). deploy.ps1 mengunggah `app/` ke S3 sebelum stack target; bootstrap target
 menariknya. Skrip sesi aplikasi: `session_appnormal.sh`, `session_appbrute.sh`.
+
+---
+
+## 14. Komponen attacker (pembaruan)
+
+| Komponen | Status | Lokasi |
+|---|---|---|
+| Python 3 | Terpasang | bootstrap `02-attacker.yaml` |
+| HTTP client (curl) | Terpasang | bawaan AMI |
+| Normal traffic generator | Terpasang | `scripts/session_appnormal.sh` |
+| Labeled traffic replay | Kerangka (opsional) | `attacker/replay_labeled.sh` |
+| Session controller | Utama di localhost (`run_session.ps1`); wrapper di attacker | `attacker/run_session_local.sh` |
+| Ground truth logger | Terpasang | `attacker/log_session.sh` -> `manifest.jsonl` |
+| Chrony | Terpasang | bootstrap, `chronyc makestep` |
+| Resource monitor | Terpasang | `attacker/monitor_resource.sh` (CPU/RAM/jaringan) |
+| AWS CLI | Terpasang | bawaan AMI |
+| SSM Agent | Terpasang | bawaan AMI + IAM role |
+| Automatic timeout keras | Terpasang | systemd timer `paper4guard.timer` -> `guard_timeout.sh` |
+| Experiment dashboard | Dilewati (opsional) | — |
+
+Ground truth dua sisi: attacker mencatat APA yang dikirim (`manifest.jsonl`), target
+mencatat APA yang diterima (`application.jsonl`). chrony menyinkronkan waktu agar
+korelasi keduanya sahih. Alat serangan: nmap (scan), nping (SYN flood, pengganti
+hping3), ssh_probe (brute SSH, pengganti hydra), curl (brute login aplikasi).
+deploy.ps1 mengunggah `app/`, `scripts/`, dan `attacker/` ke S3 sebelum stack dibuat.
