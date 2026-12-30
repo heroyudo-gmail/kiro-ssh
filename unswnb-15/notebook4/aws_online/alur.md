@@ -11,6 +11,22 @@ untuk **Tabel 9** dan **Tabel 10** Paper 4. Dijalankan di SageMaker, bukan local
 2. Sesi AWS sudah dijalankan lewat `aws4` dan CSV sesi sudah ada di
    `s3://ssh-detection-features-232032302717/paper4/aws/`.
 
+## Server target (arsitektur web)
+
+Target menjalankan Nginx (port 8080) sebagai reverse proxy ke FastAPI/uvicorn (port
+8000), dengan SQLite, endpoint login/logout, upload/download, dan dashboard. Lihat
+`aws4/app/server.py`. Tiap permintaan dicatat ke `/opt/app/logs/application.jsonl`
+dengan label ground truth (benign/attack) berdasarkan perilaku: login gagal beruntun
+dari satu IP (brute force), unggahan sangat besar (anomali volume), dan seterusnya.
+
+## Ground truth dari application log
+
+Label aliran ditetapkan dari **jenis sesi** (sesi appnormal -> benign, sesi appbrute/
+scan/flood -> attack pada segmen serangannya), lalu **diverifikasi** dengan application
+log target (mis. sesi appbrute benar menghasilkan sekian login gagal yang ditandai
+attack). Dengan begitu hasil pengujian dapat dilaporkan sebagai hasil serangan nyata,
+bukan tebakan jadwal. chrony menyinkronkan waktu agar korelasi lintas mesin sahih.
+
 ## Strategi (opsi 2+3 di aws4/rencana.md)
 
 - Sesi AWS diperlakukan sebagai **hari uji nyata**, memakai konvensi `(x, y, end)` yang

@@ -413,3 +413,29 @@ Opsi 2 untuk Tabel 10 (jalankan P1/P2/P3 pada skala penuh dengan AWS sebagai har
 nyata) ditambah opsi deskriptif untuk Tabel 9 (kinerja model dasar + latensi inferensi
 pada trafik AWS). Ini menghasilkan angka yang sahih tanpa mengarang, dan jujur soal
 kolom yang NA. Notebook adaptor SageMaker akan dibangun untuk pola ini.
+
+---
+
+## 13. Server target web (pembaruan): Nginx + FastAPI + log ground truth
+
+Agar hasil pengujian dapat dilaporkan sebagai hasil serangan nyata, target bukan lagi
+sekadar halaman statis. Komponen yang dipasang (`03-target.yaml`, `app/server.py`):
+
+| Komponen | Status | Kegunaan |
+|---|---|---|
+| Nginx (port 8080) | Wajib, terpasang | Reverse proxy, access log, layanan trafik normal |
+| FastAPI/uvicorn (port 8000) | Tinggi, terpasang (systemd) | Variasi transaksi aplikasi |
+| SQLite | Opsional, terpasang | Data sintetis (files, events) |
+| Login/logout | Tinggi, terpasang | Variasi autentikasi; login gagal beruntun = brute force |
+| Upload/download | Tinggi, terpasang | Variasi volume; unggahan sangat besar = anomali |
+| Dashboard | Opsional, terpasang | Demonstrasi |
+| Traffic capture | Wajib | tcpdump di target (lewat SSM), sudah terbukti |
+| Access log | Wajib | Nginx access log aktif |
+| Application log | Tinggi, terpasang | `application.jsonl` berlabel ground truth per permintaan |
+| Sinkronisasi waktu | Wajib, terpasang | chrony aktif, makestep saat boot |
+| Monitoring resource | Tinggi, terpasang | `monitor_resource.sh` CPU/RAM untuk Tabel 11 |
+
+Alur label: jenis sesi menetapkan label aliran (appnormal -> benign; appbrute/scan/
+flood -> attack), lalu application log memverifikasi (jumlah login gagal, unggahan
+besar, dll). deploy.ps1 mengunggah `app/` ke S3 sebelum stack target; bootstrap target
+menariknya. Skrip sesi aplikasi: `session_appnormal.sh`, `session_appbrute.sh`.

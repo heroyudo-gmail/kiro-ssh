@@ -1,7 +1,10 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >
-  Paper 4 AWS testbed - EC2 target (subnet privat). Menjalankan SSH (22) dan HTTP (8080)
-  untuk menerima trafik normal dan serangan dari attacker via IP privat. Dikelola lewat SSM.
+  Paper 4 AWS testbed - EC2 target (subnet privat). Server web realistis untuk trafik
+  normal dan serangan: Nginx reverse proxy (port 8080) -> FastAPI/uvicorn (port 8000)
+  dengan login/logout, upload/download, dashboard, dan SQLite. Application log mencatat
+  label ground truth tiap permintaan. chrony menyinkronkan waktu. Dikelola lewat SSM.
+  Kode aplikasi (server.py, monitor_resource.sh) ditarik dari S3 saat bootstrap.
 
 Parameters:
   ProjectName:
@@ -15,6 +18,15 @@ Parameters:
   InstanceAmiId:
     Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
     Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+  CodeBucket:
+    Type: String
+    Default: ssh-detection-features-232032302717
+    Description: Bucket tempat app/ diunggah (deploy.ps1 mengunggahnya sebelum stack ini).
+
+  CodePrefix:
+    Type: String
+    Default: paper4/aws/app
 
 Resources:
   TargetInstance:
@@ -36,19 +48,64 @@ Resources:
           #!/bin/bash
           set -x
           dnf update -y
-          dnf install -y httpd python3
+          dnf install -y nginx python3 python3-pip chrony tcpdump
+          pip3 install fastapi "uvicorn[standard]" python-multipart
 
-          # Layanan HTTP di port 8080 (halaman statis sederhana sebagai sasaran sah).
-          sed -i 's/^Listen 80$/Listen 8080/' /etc/httpd/conf/httpd.conf
-          echo "<html><body>paper4 target</body></html>" > /var/www/html/index.html
-          systemctl enable --now httpd
+          # Sinkronisasi waktu (WAJIB untuk korelasi antarmesin).
+          systemctl enable --now chronyd
+          chronyc makestep || true
 
-          # SSH sudah aktif bawaan AMI di port 22. Buat akun umpan untuk brute force,
-          # dengan password acak panjang yang TIDAK ada di daftar attacker.
+          # Ambil kode aplikasi dari S3 (diunggah deploy.ps1).
+          mkdir -p /opt/app/logs /opt/app/data /opt/scripts
+          aws s3 cp s3://${CodeBucket}/${CodePrefix}/server.py /opt/app/server.py
+          aws s3 cp s3://${CodeBucket}/${CodePrefix}/monitor_resource.sh /opt/scripts/monitor_resource.sh
+          chmod +x /opt/scripts/monitor_resource.sh
+
+          # FastAPI sebagai service systemd di port 8000 (loopback + privat).
+          cat > /etc/systemd/system/paper4app.service << 'UNIT'
+          [Unit]
+          Description=Paper4 FastAPI target
+          After=network.target
+          [Service]
+          WorkingDirectory=/opt/app
+          ExecStart=/usr/bin/python3 -m uvicorn server:app --host 127.0.0.1 --port 8000
+          Restart=always
+          [Install]
+          WantedBy=multi-user.target
+          UNIT
+          systemctl daemon-reload
+          systemctl enable --now paper4app
+
+          # Nginx reverse proxy port 8080 -> FastAPI 8000. Access log aktif (WAJIB).
+          cat > /etc/nginx/conf.d/paper4.conf << 'NGINX'
+          server {
+            listen 8080;
+            server_name _;
+            access_log /var/log/nginx/paper4_access.log;
+            client_max_body_size 20m;
+            location / {
+              proxy_pass http://127.0.0.1:8000;
+              proxy_set_header Host $host;
+              proxy_set_header X-Forwarded-For $remote_addr;
+            }
+          }
+          NGINX
+          # Nonaktifkan server default agar port 8080 bersih.
+          sed -i 's/listen       80;/listen 18080;/' /etc/nginx/nginx.conf || true
+          systemctl enable --now nginx
+          systemctl restart nginx
+
+          # Akun SSH umpan untuk brute force (password acak panjang, bukan di daftar attacker).
           useradd -m testuser 2>/dev/null || true
           RNDPW="$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9 | head -c 20)"
           echo "testuser:${!RNDPW}" | chpasswd
-          echo "TARGET READY" > /opt/setup_done
+
+          # Tunggu layanan siap, tulis penanda.
+          for i in $(seq 1 30); do
+            curl -s -o /dev/null http://127.0.0.1:8080/health && break
+            sleep 2
+          done
+          echo "TARGET READY nginx+fastapi+chrony" > /opt/setup_done
       Tags:
         - Key: Name
           Value: !Sub "${ProjectName}-target"
