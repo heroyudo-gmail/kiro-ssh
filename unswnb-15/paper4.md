@@ -631,6 +631,8 @@ Nilai pada Tabel 9 adalah rerata lima benih pada satu sesi daring berisi 14.130 
 
 **Pemeriksaan P2–P3.** Kuota 1% — pasangan dengan matriks kebingungan dan jumlah pembaruan sama / — pasangan lengkap, penghematan — label per sesi (—%). Kuota 5% — / — pasangan, penghematan — label per sesi (—%). Laporkan setiap perbedaan bersama ID sesi, waktu keputusan, dan jumlah bukti yang tersedia.
 
+Pada sesi daring tunggal yang tersedia (S1, 14.130 aliran), Tabel 10 belum dapat diisi. Kebijakan P1–P3 memerlukan contoh kedua kelas yang memadai pada kelompok penyesuaian dan verifikasi sesuai batas bukti minimum Subbab 3.2 dan 3.3. Karena komposisi kelas sesi tunggal ini belum memenuhi ambang tersebut untuk kuota 1% dan 5%, prosedur evaluasi melewati sesi dan tidak menghasilkan baris berpasangan. Hal ini sejalan dengan Tabel 9: ketika model dasar tidak mendeteksi serangan pada jaringan tujuan, sistem tidak memperoleh kandidat yang dapat diverifikasi. Pengisian Tabel 10 memerlukan rangkaian beberapa sesi dengan lima benih dan komposisi kelas yang memadai per sesi; ini menjadi langkah lanjutan.
+
 **Tabel 11.** Beban proses deteksi dan adaptasi per kuota. Latensi ujung ke ujung diukur sejak aliran diterima hingga keputusan tersedia. Waktu verifikasi dan pembaruan hanya mencakup kejadian yang berlangsung.
 
 | Kuota | Aturan | CPU rerata (%) | RAM puncak (MiB) | Verifikasi p50 (ms) | Pembaruan p50 (ms) | Latensi p95 (ms) | Aliran/s | Aliran hilang / diterima |
@@ -641,6 +643,8 @@ Nilai pada Tabel 9 adalah rerata lima benih pada satu sesi daring berisi 14.130 
 | 5% | P1 | — | — | — | — | — | — | — |
 | 5% | P2 | — | — | — | — | — | — | — |
 | 5% | P3 | — | — | — | — | — | — | — |
+
+Tabel 11 belum diisi karena beban proses kebijakan hanya bermakna ketika kebijakan dijalankan; pada sesi tunggal ini Tabel 10 belum menghasilkan baris. Catatan beban yang tersedia dari sesi daring adalah latensi inferensi model dasar pada Tabel 9. Rekaman pemakaian CPU dan memori per sesi dikumpulkan oleh pemantau sumber daya dan dilaporkan setelah rangkaian sesi lengkap tersedia.
 
 <a id="lampiran-b"></a>
 
