@@ -2,34 +2,30 @@
 """
 Pembuat ground truth per-aliran untuk Paper 4 testbed AWS.
 
-Sumber kebenaran: application log target (/opt/app/logs/application.jsonl), yang
-menandai tiap permintaan HTTP benign/attack dari PERILAKU (login gagal beruntun =
-brute force, unggahan sangat besar = anomali volume). Manifest attacker
-(/opt/attack/logs/manifest.jsonl) dipakai memverifikasi rentang waktu tiap sesi.
+Dua mode pelabelan, sesuai jenis serangan:
 
-Proses:
-  1. Baca application log, bentuk daftar jendela waktu ber-label attack (monotonic).
-  2. Untuk tiap aliran di CSV sesi (punya kolom waktu absolut/relatif), tandai attack
-     bila waktunya jatuh di salah satu jendela attack; selain itu benign.
-  3. Tulis ulang kolom 'label' CSV dengan hasil korelasi ini (bukan label sesi kasar).
+1. Mode application log (--applog): untuk serangan yang lewat aplikasi HTTP
+   (brute force login HTTP). Application log target menandai tiap permintaan
+   benign/attack dari PERILAKU (login gagal beruntun = brute force). Jendela waktu
+   attack dibentuk dari kolom 'monotonic' application log.
 
-Korelasi memakai waktu. Karena hanya ada satu attacker dan sesi dijalankan terpisah,
-korelasi berbasis waktu sudah kuat. Opsi --by-ip menambah syarat IP sumber bila CSV
-menyertakan kolom src_ip.
+2. Mode manifest (--from-manifest): untuk serangan NON-HTTP (brute force SSH, port
+   scan, SYN flood) yang tidak tercatat di application log. Jendela waktu attack
+   dibentuk dari manifest attacker (log_session.sh mencatat begin/end tiap sesi
+   serangan dengan stempel epoch 'mono'). Aliran yang waktu mulainya jatuh di jendela
+   sesi serangan ditandai attack.
+
+Kedua mode memakai 'flow_start_epoch' (epoch detik absolut per aliran) yang ditulis
+extract_flows.py. chrony menjaga jam antarmesin tetap sinkron sehingga korelasi sahih.
 
 Pemakaian:
-  build_ground_truth.py --applog application.jsonl --csv S3_scan.csv \
-      [--manifest manifest.jsonl] [--pad 1.0] [--out S3_scan.csv]
-
-CSV sesi harus punya kolom waktu. Dua skema didukung:
-  - 'flow_start_epoch' (epoch detik absolut) : paling akurat, langsung dibandingkan.
-  - 'elapsed_sec' (detik relatif awal capture) + --capture-start <epoch> : digeser.
-Bila hanya ada 'elapsed_sec' tanpa capture-start, korelasi absolut tidak mungkin;
-skrip jatuh ke label sesi dari manifest (kurang presisi) dan memberi peringatan.
+  # Skema 1 brute force HTTP (lewat aplikasi):
+  build_ground_truth.py --csv S.csv --applog application.jsonl --pad 1.0
+  # Skema 1 brute force SSH / Skema 2 scan+flood (non-HTTP):
+  build_ground_truth.py --csv S.csv --from-manifest manifest.jsonl --attack-kinds bruteforce,scan,flood --pad 2.0
 """
 import argparse
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -51,30 +47,50 @@ def read_jsonl(path):
     return rows
 
 
-def attack_windows(applog, pad):
-    """Jendela waktu [mulai-pad, selesai+pad] (monotonic) untuk request ber-label attack.
-
-    Memakai kolom 'monotonic' dari application log. Request attack yang berdekatan
-    digabung menjadi satu jendela agar aliran di sekitarnya ikut tertandai.
-    """
-    atk = sorted(r["monotonic"] for r in applog
+def windows_from_applog(applog, pad):
+    """Jendela attack (epoch) dari application log HTTP. Pakai pasangan ts<->mono untuk
+    memetakan 'monotonic' ke epoch, lalu gabungkan request attack berdekatan."""
+    import datetime as dt
+    pairs = [(dt.datetime.fromisoformat(r["ts"].replace("Z", "+00:00")).timestamp(), r["monotonic"])
+             for r in applog if "ts" in r and "monotonic" in r]
+    if not pairs:
+        return []
+    e0, m0 = pairs[0]
+    atk = sorted(r["monotonic"] - m0 + e0 for r in applog
                  if r.get("label") == "attack" and "monotonic" in r)
     if not atk:
         return []
-    windows = []
-    start = prev = atk[0]
+    wins, start, prev = [], atk[0], atk[0]
     for t in atk[1:]:
-        if t - prev <= 2 * pad:          # masih satu rentetan
+        if t - prev <= 2 * pad:
             prev = t
         else:
-            windows.append((start - pad, prev + pad))
-            start = prev = t
-    windows.append((start - pad, prev + pad))
-    return windows
+            wins.append((start - pad, prev + pad)); start = prev = t
+    wins.append((start - pad, prev + pad))
+    return wins
+
+
+def windows_from_manifest(manifest, attack_kinds, pad):
+    """Jendela attack (epoch) dari manifest attacker: pasangan begin/end tiap sesi
+    serangan dengan kind di attack_kinds. 'mono' pada manifest adalah epoch (date +%s)."""
+    begins = {}
+    wins = []
+    for r in manifest:
+        kind = r.get("kind", "")
+        if kind not in attack_kinds:
+            continue
+        sid = r.get("session_id", "") + "|" + kind
+        if r.get("event") == "begin":
+            begins[sid] = float(r.get("mono", 0))
+        elif r.get("event") == "end" and sid in begins:
+            lo = begins.pop(sid) - pad
+            hi = float(r.get("mono", 0)) + pad
+            if hi > lo:
+                wins.append((lo, hi))
+    return wins
 
 
 def label_flows(times, windows):
-    """1 bila waktu aliran jatuh di salah satu jendela attack, selain itu 0."""
     y = np.zeros(len(times), dtype=int)
     for lo, hi in windows:
         y |= ((times >= lo) & (times <= hi)).astype(int)
@@ -83,66 +99,40 @@ def label_flows(times, windows):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--applog", required=True)
     ap.add_argument("--csv", required=True)
-    ap.add_argument("--manifest", default="")
-    ap.add_argument("--pad", type=float, default=1.0, help="toleransi detik di tepi jendela")
-    ap.add_argument("--capture-start", type=float, default=None,
-                    help="epoch awal capture, untuk CSV yang hanya punya elapsed_sec")
+    ap.add_argument("--applog", default="", help="mode application log (serangan HTTP)")
+    ap.add_argument("--from-manifest", default="", help="mode manifest (serangan non-HTTP)")
+    ap.add_argument("--attack-kinds", default="bruteforce,scan,flood",
+                    help="jenis sesi serangan di manifest (dipisah koma)")
+    ap.add_argument("--pad", type=float, default=2.0, help="toleransi detik di tepi jendela")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
 
-    applog = read_jsonl(args.applog)
     df = pd.read_csv(args.csv)
     n = len(df)
     out = args.out or args.csv
 
-    n_atk_req = sum(1 for r in applog if r.get("label") == "attack")
-    print(f"application log: {len(applog)} permintaan, {n_atk_req} ber-label attack")
+    if "flow_start_epoch" not in df.columns:
+        raise SystemExit("CSV tidak punya kolom flow_start_epoch; jalankan extract_flows.py versi terbaru.")
+    times = df["flow_start_epoch"].to_numpy(float)
 
-    windows = attack_windows(applog, args.pad)
-    print(f"jendela attack (monotonic): {len(windows)}")
-
-    # Tentukan waktu tiap aliran dalam basis monotonic yang sama dengan application log.
-    if "flow_start_monotonic" in df.columns:
-        times = df["flow_start_monotonic"].to_numpy(float)
-    elif "flow_start_epoch" in df.columns and applog and "ts" in applog[0]:
-        # application log monotonic != epoch; perlu offset. Pakai pasangan ts<->monotonic.
-        import datetime as dt
-        ep = [(dt.datetime.fromisoformat(r["ts"].replace("Z", "+00:00")).timestamp(), r["monotonic"])
-              for r in applog if "ts" in r and "monotonic" in r]
-        if ep:
-            e0, m0 = ep[0]
-            times = df["flow_start_epoch"].to_numpy(float) - e0 + m0
-        else:
-            times = None
-    elif "elapsed_sec" in df.columns and args.capture_start is not None and applog:
-        import datetime as dt
-        ep = [(dt.datetime.fromisoformat(r["ts"].replace("Z", "+00:00")).timestamp(), r["monotonic"])
-              for r in applog if "ts" in r and "monotonic" in r]
-        e0, m0 = ep[0]
-        times = df["elapsed_sec"].to_numpy(float) + args.capture_start - e0 + m0
+    if args.applog:
+        wins = windows_from_applog(read_jsonl(args.applog), args.pad)
+        mode = "application_log_correlation"
+    elif args.from_manifest:
+        kinds = set(k.strip() for k in args.attack_kinds.split(",") if k.strip())
+        wins = windows_from_manifest(read_jsonl(args.from_manifest), kinds, args.pad)
+        mode = "manifest_time_window"
     else:
-        times = None
+        raise SystemExit("Pilih salah satu: --applog atau --from-manifest")
 
-    if times is None or not windows:
-        # Jatuh ke label sesi dari manifest (kurang presisi). Peringatkan.
-        kind = ""
-        if args.manifest:
-            man = read_jsonl(args.manifest)
-            sid = Path(args.csv).stem
-            kind = next((m.get("kind", "") for m in man if m.get("session_id") == sid), "")
-        session_attack = kind in ("appbrute", "scan", "flood", "bruteforce")
-        if "label" not in df.columns:
-            df["label"] = int(session_attack)
-        print(f"PERINGATAN: korelasi waktu tak tersedia (times={times is not None}, "
-              f"jendela={len(windows)}). Pakai label sesi kasar: "
-              f"{'attack' if session_attack else 'benign'} ({kind}).")
-    else:
-        y = label_flows(times, windows)
-        df["label"] = y
-        df["label_source"] = "application_log_correlation"
-        print(f"ground truth per-aliran: attack={int(y.sum())}, benign={int((y==0).sum())} dari {n}")
+    print(f"jendela attack: {len(wins)} (mode {mode})")
+    if not wins:
+        print("PERINGATAN: tidak ada jendela attack terbentuk; semua aliran dilabeli benign.")
+    y = label_flows(times, wins)
+    df["label"] = y
+    df["label_source"] = mode
+    print(f"ground truth per-aliran: attack={int(y.sum())}, benign={int((y==0).sum())} dari {n}")
 
     df.to_csv(out, index=False)
     print("ditulis:", out)

@@ -495,3 +495,41 @@ deploy.ps1 -> jalankan sesi (padat, 5 benih) -> Save-Session tiap sesi + Save-Lo
 Assert-Saved (harus TRUE) -> destroy.ps1 -> SageMaker: notebook 01 lalu notebook 11
 (tarik pcap dari S3, ekstrak, korelasi ground truth, jalankan model) -> tabel9.csv,
 tabel10.csv -> isi paper4.md.
+
+---
+
+## 16. Dua skema pengujian (Skema 1 dan Skema 2)
+
+Pengujian online AWS dibagi dua skema, selaras Subbab 4.2 paper4.md. Model dasar (15:
+LR/RF/XGB x 5 seed) dilatih di SageMaker dari CIC+UNSW (tanpa data AWS), lalu diuji
+pada trafik AWS nyata.
+
+| Skema | Serangan | Selaras data latih? | Skrip | Pelabelan ground truth |
+|---|---|---|---|---|
+| 1 | Brute force SSH (port 22) | Ya (CIC SSH-Bruteforce) | `scripts/session_bruteforce.sh` (ssh_probe, bukan hydra) | `build_ground_truth.py --from-manifest --attack-kinds bruteforce` |
+| 2 | Port scan + SYN flood | Tidak (jenis baru) | `scripts/session_scan.sh`, `scripts/session_flood.sh` | `build_ground_truth.py --from-manifest --attack-kinds scan,flood` |
+
+Tujuan: Skema 1 menguji deteksi saat serangan dikenal (harap recall tinggi -> kebijakan
+P1/P2/P3 jalan -> isi Tabel 6). Skema 2 menguji saat serangan baru (lihat seberapa
+turun -> isi Tabel 7). Kontras keduanya adalah temуan paper.
+
+### Perubahan skrip untuk skema
+
+- `session_bruteforce.sh`: diganti dari hydra (tak ada di AL2023) ke `ssh_probe.py`,
+  menyerang port 22 berulang selama durasi. Ini Skema 1.
+- `attacker/run_skema.sh`: orkestrator baru. `run_skema.sh 1 <ip> <sid> <dn> <da>` untuk
+  Skema 1; `run_skema.sh 2 <ip> <sid> <dn> <ds> <df>` untuk Skema 2. Mencatat manifest
+  begin/end tiap segmen (normal/bruteforce/scan/flood).
+- `build_ground_truth.py`: dua mode. `--applog` untuk serangan HTTP (lama). `--from-manifest`
+  (baru) untuk serangan non-HTTP (SSH brute, scan, flood): jendela attack dari pasangan
+  begin/end manifest attacker, dicocokkan ke `flow_start_epoch` aliran. chrony menjaga
+  jam sinkron. Teruji: sesi brute 80-200 dtk -> aliran 78-202 ditandai attack, normal benign.
+
+### Catatan jujur sebelum eksekusi
+
+Sesi S1 lama (brute HTTP) menghasilkan recall 0 karena bentuk aliran HTTP berbeda dari
+data latih. Skema 1 memakai brute SSH agar lebih selaras, tetapi ekstraksi fitur dari
+trafik SSH nyata AWS tetap bisa berbeda dari fitur CIC (beda alat ekstraksi, beda
+jaringan). Jadi recall tinggi belum dijamin; recall rendah pun temuan sah (batas
+transfer). Yang penting: label ground truth sahih sehingga Tabel 6/7 dapat diisi apa
+adanya setelah sesi dijalankan.
