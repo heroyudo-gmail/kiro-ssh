@@ -50,6 +50,19 @@ ini tidak mengubah logika kebijakan maupun kode p19; ia hanya membuang pemicu ya
 melanggar prasyarat, yang di eksperimen offline memang tak pernah muncul. Catat hal ini
 sebagai perbedaan lingkungan daring saat menulis paper.
 
+## Pemrosesan dua skema di notebook 11
+
+Notebook 11 kini memproses dua pcap sekaligus dan memisahkan hasil per skema:
+
+- Sel 2: ekstraksi `SK1.pcap` dan `SK2.pcap` -> CSV 9 fitur (di SageMaker).
+- Sel 2b: pelabelan `--from-manifest`. Pemetaan `KINDS = {'SK1':'bruteforce', 'SK2':'scan,flood'}`
+  menentukan jenis serangan tiap sesi; jendela waktu dari manifest attacker dicocokkan
+  ke `flow_start_epoch`.
+- Sel 6: jalankan P1/P2/P3 (kolom `session` membedakan SK1 vs SK2).
+- Sel 7: ringkas `SK1 -> tabel6.csv` (Tabel 6, Skema 1) dan `SK2 -> tabel7.csv` (Tabel 7,
+  Skema 2), lengkap dengan penghematan P3 vs P2 per skema.
+- Sel 8: unggah `tabel9.csv`, `tabel6.csv`, `tabel7.csv` ke S3 hasil.
+
 Notebook 11 sel 2b menjalankan proses ini otomatis setelah mengunduh log dari S3.
 Jadi label `y` yang masuk ke Tabel 9/10 berasal dari bukti perilaku nyata di server,
 dan hasil dapat dilaporkan sebagai hasil serangan nyata. Uji unit korelasi sudah
